@@ -1,4 +1,9 @@
-"""Tenders routes — list, detail, matches, and ingest."""
+"""Tenders routes — list, matches, detail, and ingest.
+
+Route order matters: literal paths (/matches, /ingest) MUST be declared
+before the parametric /{tender_id} so FastAPI doesn't capture them as
+an id lookup.
+"""
 from __future__ import annotations
 
 import logging
@@ -158,62 +163,7 @@ async def list_tenders(
     return TenderListResponse(items=items, next_offset=next_offset, total=total)
 
 
-# ── Detail ──────────────────────────────────────────────────────────────────
-
-@router.get("/{tender_id}", response_model=TenderResponse)
-async def get_tender_detail(
-    tender_id: str,
-    current_user: dict = Depends(get_current_user),
-    supabase: Client = Depends(get_supabase),
-) -> TenderResponse:
-    """Tender detail. Requires auth.
-
-    Paid tier sees contact_*, document_urls, and full scope/criteria.
-    Free tier sees those fields nulled out with `tier_gated=True` so the
-    frontend can render an upgrade CTA in those slots.
-    """
-    try:
-        res = (
-            supabase.table("tenders")
-            .select("*")
-            .eq("id", tender_id)
-            .limit(1)
-            .execute()
-        )
-    except Exception as exc:
-        logger.exception("tender detail query failed for id=%s", tender_id)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Tender detail is temporarily unavailable.",
-        ) from exc
-
-    if not res.data:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Tender not found.",
-        )
-
-    row = res.data[0]
-    paid = _is_paid_tier(current_user)
-
-    if not paid:
-        # Strip the paid-tier-only fields. Schema will accept None and
-        # the tier_gated flag tells the frontend to show upgrade UI.
-        row["contact_name"] = None
-        row["contact_email"] = None
-        row["contact_phone"] = None
-        row["document_urls"] = None
-        # Long-form fields are partially gated: keep scope_of_work because
-        # it's marketing-useful, but redact eligibility/evaluation criteria
-        # which are the core "do I qualify to bid" signal.
-        row["eligibility_criteria"] = None
-        row["evaluation_criteria"] = None
-
-    row["tier_gated"] = not paid
-    return TenderResponse(**row)
-
-
-# ── Matches ─────────────────────────────────────────────────────────────────
+# ── Matches (literal path — MUST come before /{tender_id}) ──────────────────
 
 @router.get("/matches")
 async def get_tender_matches(
@@ -286,7 +236,7 @@ async def get_tender_matches(
     return rpc_res.data or []
 
 
-# ── Ingest (admin / scraper) ────────────────────────────────────────────────
+# ── Ingest (literal path — also before /{tender_id}) ────────────────────────
 
 @router.post("/ingest", response_model=TenderIngestResponse)
 async def ingest_tenders(
@@ -390,3 +340,58 @@ async def ingest_tenders(
         duplicates=duplicates,
         errors=errors
     )
+
+
+# ── Detail (parametric — MUST be registered LAST among GET /tenders/*) ──────
+
+@router.get("/{tender_id}", response_model=TenderResponse)
+async def get_tender_detail(
+    tender_id: str,
+    current_user: dict = Depends(get_current_user),
+    supabase: Client = Depends(get_supabase),
+) -> TenderResponse:
+    """Tender detail. Requires auth.
+
+    Paid tier sees contact_*, document_urls, and full scope/criteria.
+    Free tier sees those fields nulled out with `tier_gated=True` so the
+    frontend can render an upgrade CTA in those slots.
+    """
+    try:
+        res = (
+            supabase.table("tenders")
+            .select("*")
+            .eq("id", tender_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception("tender detail query failed for id=%s", tender_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tender detail is temporarily unavailable.",
+        ) from exc
+
+    if not res.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tender not found.",
+        )
+
+    row = res.data[0]
+    paid = _is_paid_tier(current_user)
+
+    if not paid:
+        # Strip the paid-tier-only fields. Schema will accept None and
+        # the tier_gated flag tells the frontend to show upgrade UI.
+        row["contact_name"] = None
+        row["contact_email"] = None
+        row["contact_phone"] = None
+        row["document_urls"] = None
+        # Long-form fields are partially gated: keep scope_of_work because
+        # it's marketing-useful, but redact eligibility/evaluation criteria
+        # which are the core "do I qualify to bid" signal.
+        row["eligibility_criteria"] = None
+        row["evaluation_criteria"] = None
+
+    row["tier_gated"] = not paid
+    return TenderResponse(**row)
