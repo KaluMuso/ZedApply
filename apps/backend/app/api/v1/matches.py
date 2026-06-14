@@ -90,6 +90,11 @@ _AUTO_MATCH_CADENCE_HOURS: dict[str, int | None] = {
     "super_standard": 12,
 }
 
+# Maximum lookback for the digest window. We look back to the user's
+# last_notification_at (so they catch up after a missed run) but cap at
+# this value to avoid surfacing very stale matches.
+_DIGEST_LOOKBACK_MAX = timedelta(days=7)
+
 
 def _require_ingest_header(
     settings: Settings,
@@ -137,6 +142,21 @@ def _row_needs_auto_match(row: dict, now: datetime) -> bool:
 def _notification_due(row: dict, now: datetime) -> bool:
     last = _parse_dt(row.get("last_notification_at"))
     return last is None or last <= now - timedelta(hours=24)
+
+
+def _digest_lookback_start(row: dict, now: datetime) -> datetime:
+    """Earliest credited_at that a digest run should consider for this user.
+
+    We look back to the user's last_notification_at so users catch up
+    after a missed run (quiet hours blocked the send, WAHA was down,
+    tier briefly flipped to free, etc.). Capped at _DIGEST_LOOKBACK_MAX
+    to keep stale matches out.
+    """
+    last_notif = _parse_dt(row.get("last_notification_at"))
+    floor = now - _DIGEST_LOOKBACK_MAX
+    if last_notif is None:
+        return floor
+    return max(last_notif, floor)
 
 
 async def _load_user_preferences(user_id: str, supabase) -> dict | None:
@@ -243,13 +263,14 @@ async def _match_and_credit_user(user_id: str, cv_id: str, supabase) -> int:
 async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
     if not _notification_due(user, now):
         return False
+    lookback_start = _digest_lookback_start(user, now)
     rows = (
         supabase.table("matches")
         .select("job_id, score, matched_skills, credited_at, jobs(title, company, apply_url, source_url)")
         .eq("user_id", user["id"])
-        .gte("credited_at", (now - timedelta(hours=24)).isoformat())
+        .gte("credited_at", lookback_start.isoformat())
         .order("score", desc=True)
-        .limit(5)
+        .limit(10)
         .execute()
     )
     matches = dedupe_match_rows_by_listing(rows.data or [])
