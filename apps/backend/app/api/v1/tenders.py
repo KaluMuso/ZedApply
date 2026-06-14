@@ -1,20 +1,27 @@
-"""Tenders routes — matches and ingests tenders."""
+"""Tenders routes — list, detail, matches, and ingest."""
 from __future__ import annotations
 
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from supabase import Client
 
 from app.core.deps import (
+    get_current_user,
     get_current_user_id,
     get_supabase,
     require_admin_api_key_or_superadmin,
 )
 from app.services.embedding import generate_embedding
 from app.schemas.tenders import (
+    TenderAuthenticityStatus,
+    TenderIngestErrorItem,
     TenderIngestRequest,
     TenderIngestResponse,
-    TenderIngestErrorItem,
+    TenderListItem,
+    TenderListResponse,
+    TenderResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,6 +39,181 @@ _TENDER_MATCH_SIMILARITY_FLOOR = 0.40
 # legitimate matches for users with broad industry_tags.
 _TENDER_MATCH_COUNT_CAP = 50
 
+# Columns selected for the lightweight list view. Sensitive fields
+# (contact_*, document_urls, scope_of_work, requirements, description)
+# are deliberately excluded — those come from GET /tenders/{id} after
+# tier gating, not from the list.
+_TENDER_LIST_COLUMNS = (
+    "id, title, procuring_entity, procuring_entity_verified, category, "
+    "sector, tender_type, funding_source, reference_number, province, "
+    "closing_date, opening_date, pre_bid_meeting_at, "
+    "estimated_value_min_ngwee, estimated_value_max_ngwee, "
+    "bid_security_amount_ngwee, bid_security_currency, document_fee_ngwee, "
+    "authenticity_status, is_active, created_at"
+)
+
+# Hard cap on page size to prevent unbounded reads.
+_TENDER_LIST_MAX_LIMIT = 100
+
+# Maximum closing-window filter — anything more than this is almost
+# certainly user error (e.g., they want all open tenders, not "closing
+# in 9999 days"). Frontend should treat None as "no limit".
+_TENDER_CLOSING_WINDOW_MAX_DAYS = 365
+
+
+def _is_paid_tier(user: dict | None) -> bool:
+    """Anything other than free counts as a paying tender-tier user.
+
+    For now this mirrors the matches/notification tier model. We'll
+    swap to a tender-product tier_config lookup once tender pricing
+    rows ship in a follow-up migration (see PR N2).
+    """
+    if not user:
+        return False
+    tier = (user.get("subscription_tier") or "free").strip().lower()
+    return tier != "free"
+
+
+# ── List ────────────────────────────────────────────────────────────────────
+
+@router.get("", response_model=TenderListResponse)
+async def list_tenders(
+    sector: str | None = Query(None, description="Exact sector match (Construction, ICT, Health, …)."),
+    tender_type: str | None = Query(None, description="Open, Selective, RFP, …"),
+    province: str | None = Query(None, description="Exact Zambian province match."),
+    authenticity_status: TenderAuthenticityStatus | None = Query(
+        None,
+        description=(
+            "Filter by verification state. RLS already hides "
+            "suspicious/fraudulent from non-admins, so the practical "
+            "useful values for public clients are 'verified' and "
+            "'unverified'."
+        ),
+    ),
+    closing_within_days: int | None = Query(
+        None,
+        ge=1,
+        le=_TENDER_CLOSING_WINDOW_MAX_DAYS,
+        description="Only tenders closing within this many days from now.",
+    ),
+    q: str | None = Query(
+        None,
+        max_length=200,
+        description="Free-text search across title + procuring_entity (ILIKE).",
+    ),
+    include_inactive: bool = Query(
+        False, description="Admin-only knob; non-admins always see active-only."
+    ),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=_TENDER_LIST_MAX_LIMIT),
+    supabase: Client = Depends(get_supabase),
+) -> TenderListResponse:
+    """Public tender browse endpoint. No auth required."""
+    query = (
+        supabase.table("tenders")
+        .select(_TENDER_LIST_COLUMNS, count="estimated")
+    )
+    if not include_inactive:
+        query = query.eq("is_active", True)
+    if sector:
+        query = query.eq("sector", sector)
+    if tender_type:
+        query = query.eq("tender_type", tender_type)
+    if province:
+        query = query.eq("province", province)
+    if authenticity_status:
+        query = query.eq("authenticity_status", authenticity_status)
+    if closing_within_days is not None:
+        horizon = datetime.now(timezone.utc) + timedelta(days=closing_within_days)
+        query = query.lte("closing_date", horizon.isoformat())
+        # Also drop tenders that have already closed — pointless to show.
+        query = query.gte("closing_date", datetime.now(timezone.utc).isoformat())
+    if q:
+        # ILIKE via PostgREST `or` filter. Using `*` wildcards.
+        needle = q.replace("%", "").replace("*", "").strip()
+        if needle:
+            pattern = f"%{needle}%"
+            query = query.or_(
+                f"title.ilike.{pattern},procuring_entity.ilike.{pattern}"
+            )
+
+    query = query.order("closing_date", desc=False).range(offset, offset + limit - 1)
+
+    try:
+        res = query.execute()
+    except Exception as exc:
+        logger.exception("tenders list query failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tender list is temporarily unavailable.",
+        ) from exc
+
+    rows = res.data or []
+    total: int | None = None
+    if hasattr(res, "count"):
+        total = res.count if isinstance(res.count, int) else None
+
+    items = [TenderListItem(**row) for row in rows]
+    next_offset = offset + limit if len(rows) == limit else None
+    return TenderListResponse(items=items, next_offset=next_offset, total=total)
+
+
+# ── Detail ──────────────────────────────────────────────────────────────────
+
+@router.get("/{tender_id}", response_model=TenderResponse)
+async def get_tender_detail(
+    tender_id: str,
+    current_user: dict = Depends(get_current_user),
+    supabase: Client = Depends(get_supabase),
+) -> TenderResponse:
+    """Tender detail. Requires auth.
+
+    Paid tier sees contact_*, document_urls, and full scope/criteria.
+    Free tier sees those fields nulled out with `tier_gated=True` so the
+    frontend can render an upgrade CTA in those slots.
+    """
+    try:
+        res = (
+            supabase.table("tenders")
+            .select("*")
+            .eq("id", tender_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception("tender detail query failed for id=%s", tender_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tender detail is temporarily unavailable.",
+        ) from exc
+
+    if not res.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tender not found.",
+        )
+
+    row = res.data[0]
+    paid = _is_paid_tier(current_user)
+
+    if not paid:
+        # Strip the paid-tier-only fields. Schema will accept None and
+        # the tier_gated flag tells the frontend to show upgrade UI.
+        row["contact_name"] = None
+        row["contact_email"] = None
+        row["contact_phone"] = None
+        row["document_urls"] = None
+        # Long-form fields are partially gated: keep scope_of_work because
+        # it's marketing-useful, but redact eligibility/evaluation criteria
+        # which are the core "do I qualify to bid" signal.
+        row["eligibility_criteria"] = None
+        row["evaluation_criteria"] = None
+
+    row["tier_gated"] = not paid
+    return TenderResponse(**row)
+
+
+# ── Matches ─────────────────────────────────────────────────────────────────
 
 @router.get("/matches")
 async def get_tender_matches(
@@ -104,6 +286,8 @@ async def get_tender_matches(
     return rpc_res.data or []
 
 
+# ── Ingest (admin / scraper) ────────────────────────────────────────────────
+
 @router.post("/ingest", response_model=TenderIngestResponse)
 async def ingest_tenders(
     body: TenderIngestRequest,
@@ -124,7 +308,7 @@ async def ingest_tenders(
         try:
             # 1. Deduplicate by procuring_entity, title, and closing_date
             closing_str = raw_tender.closing_date.isoformat()
-            
+
             existing = (
                 supabase.table("tenders")
                 .select("id")
@@ -133,11 +317,11 @@ async def ingest_tenders(
                 .eq("closing_date", closing_str)
                 .execute()
             )
-            
+
             if existing.data:
                 duplicates += 1
                 continue
-                
+
             # 2. Insert tender metadata
             insert_data = {
                 "procuring_entity": raw_tender.procuring_entity,
@@ -149,13 +333,13 @@ async def ingest_tenders(
                 "province": raw_tender.province,
                 "source_url": raw_tender.source_url,
             }
-            
+
             res = supabase.table("tenders").insert(insert_data).execute()
             if not res.data:
                 raise Exception("Failed to insert tender metadata")
-                
+
             tender_id = res.data[0]["id"]
-            
+
             # 3. Build text for embedding
             desc = raw_tender.description or ""
             reqs = raw_tender.requirements or ""
@@ -167,7 +351,7 @@ async def ingest_tenders(
                 f"Description: {desc}\n"
                 f"Requirements: {reqs}"
             )
-            
+
             # 4. Generate embedding (using gemini-embedding-001 768 dimensions)
             try:
                 embedding = await generate_embedding(embed_text, supabase=supabase)
@@ -175,7 +359,7 @@ async def ingest_tenders(
                 # Cleanup metadata if embedding fails
                 supabase.table("tenders").delete().eq("id", tender_id).execute()
                 raise Exception(f"Failed to generate embedding: {str(e)}") from e
-                
+
             # 5. Insert embedding
             embed_res = (
                 supabase.table("tender_embeddings")
@@ -188,9 +372,9 @@ async def ingest_tenders(
             )
             if not embed_res.data:
                 raise Exception("Failed to insert tender embedding")
-                
+
             ingested += 1
-            
+
         except Exception as exc:
             logger.exception("Failed to ingest tender at index %d: %s", idx, str(exc))
             errors.append(
@@ -200,7 +384,7 @@ async def ingest_tenders(
                     reason=str(exc)
                 )
             )
-            
+
     return TenderIngestResponse(
         ingested=ingested,
         duplicates=duplicates,
