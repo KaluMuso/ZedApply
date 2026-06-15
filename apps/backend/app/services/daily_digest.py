@@ -79,7 +79,7 @@ def format_daily_digest_message(
         lines.append("\nOpen ZedApply to review your application board.")
 
     if referral_code:
-        lines.append(f"\nForward this job to a friend to get more matches! Your link: https://zedcv.com/m/invite?ref={referral_code}")
+        lines.append(f"\nForward this job to a friend to get more matches! Your link: https://zedapply.com/m/invite?ref={referral_code}")
 
     return "\n".join(lines)
 

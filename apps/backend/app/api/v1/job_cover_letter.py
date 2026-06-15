@@ -43,7 +43,7 @@ async def generate_job_cover_letter(
                 status_code=403,
                 detail=(
                     "Cover letter generation requires the Professional plan (K250/mo). "
-                    "Upgrade at zedcv.com/pricing"
+                    "Upgrade at zedapply.com/pricing"
                 ),
             )
 
