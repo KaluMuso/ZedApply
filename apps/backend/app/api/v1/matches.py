@@ -159,6 +159,17 @@ def _digest_lookback_start(row: dict, now: datetime) -> datetime:
     return max(last_notif, floor)
 
 
+def _is_paid_tier_for_premium_llm(tier: str | None) -> bool:
+    """PR V: any tier other than 'free' is eligible for the premium LLM.
+
+    Centralised so PR V.5 (cover letter) and any future caller share the
+    same gate. Kept liberal — we don't differentiate Starter vs Professional
+    vs Super Standard for premium-model access today; that tuning can
+    happen later by reading tier_config flags.
+    """
+    return (tier or "free").strip().lower() != "free"
+
+
 async def _load_user_preferences(user_id: str, supabase) -> dict | None:
     try:
         pref_res = (
@@ -391,6 +402,10 @@ class MatchTailorCvResponse(BaseModel):
     estimated_cost_usd: Optional[float] = None
     prompt_tokens: Optional[int] = None
     completion_tokens: Optional[int] = None
+    # PR V: surface which model produced the output so the frontend can
+    # render a small "Generated with Gemini 2.5 Pro" badge for paid users.
+    # Optional so legacy/cached rows that pre-date PR V still serialize.
+    model: Optional[str] = None
 
 
 def _resolve_owned_match_row(
@@ -483,7 +498,13 @@ async def tailor_cv_for_match(
     current_user: dict = Depends(get_current_user),
     supabase=Depends(get_supabase),
 ):
-    """Generate a markdown CV tailored to the matched job (Professional+)."""
+    """Generate a markdown CV tailored to the matched job (Professional+).
+
+    PR V: paid tiers (anything not 'free') are routed through
+    settings.llm_model_premium (default Gemini 2.5 Pro). Free-trial
+    superadmin overrides still get the baseline model unless their
+    subscription_tier itself is paid.
+    """
     user_id = current_user["id"]
 
     await verify_tier_access(
@@ -492,6 +513,21 @@ async def tailor_cv_for_match(
         supabase,
         is_superadmin=is_superadmin(current_user),
     )
+
+    # PR V: get_current_user only selects id/phone/role — fetch the
+    # subscription_tier inline. One extra SELECT per tailor request;
+    # the endpoint is rate-limited at 5/minute so the cost is bounded.
+    tier_res = (
+        supabase.table("users")
+        .select("subscription_tier")
+        .eq("id", user_id)
+        .limit(1)
+        .execute()
+    )
+    user_tier = (
+        tier_res.data[0].get("subscription_tier") if tier_res.data else None
+    )
+    is_premium = _is_paid_tier_for_premium_llm(user_tier)
 
     match_res = (
         supabase.table("matches")
@@ -559,6 +595,7 @@ async def tailor_cv_for_match(
             skills_required=[str(s) for s in job_skills],
             overlapping_skills=[str(s) for s in (match_row.get("matched_skills") or [])],
             missing_skills=[str(s) for s in (match_row.get("missing_skills") or [])],
+            is_premium_tier=is_premium,
         )
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -575,7 +612,12 @@ async def tailor_cv_for_match(
         "company": company,
         "content": result["content"],
         "word_count": result["word_count"],
-        "metadata": {"match_id": match_id, "format": "markdown"},
+        "metadata": {
+            "match_id": match_id,
+            "format": "markdown",
+            "model": result.get("model"),
+            "is_premium_tier": is_premium,
+        },
     }).execute()
     if not insert_res.data:
         raise HTTPException(status_code=500, detail="Failed to store tailored CV")
@@ -592,6 +634,7 @@ async def tailor_cv_for_match(
         estimated_cost_usd=result.get("estimated_cost_usd"),
         prompt_tokens=result.get("prompt_tokens"),
         completion_tokens=result.get("completion_tokens"),
+        model=result.get("model"),
     )
 
 
