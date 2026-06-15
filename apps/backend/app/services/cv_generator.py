@@ -1,11 +1,17 @@
-"""CV analysis and tailored-CV generation via OpenRouter (google/gemini-flash-2.0).
+"""CV analysis and tailored-CV generation via OpenRouter.
 
-Mirrors the cover_letter service: same client, same error mapping, same
-model. Public functions:
+Public functions:
 
   - analyze_cv(cv_text) -> {overall, skills, format, impact, strengths[], improvements[]}
   - generate_cv(cv_text, job_title, company?, job_description?) -> {content, word_count}
-  - generate_tailored_cv_for_match(...) -> {content, word_count, usage}
+  - generate_cv_structured(...) -> {sections, content, word_count}
+  - generate_tailored_cv_for_match(..., is_premium_tier=False) -> {content, word_count, usage, model}
+
+Model routing (PR V):
+  - Baseline (free tier, /cv/generate, /cv/analyze): settings.llm_model
+    (Gemini 2.5 Flash today).
+  - Paid tier tailored-for-match path: settings.llm_model_premium
+    (Gemini 2.5 Pro today) when is_premium_tier=True.
 """
 import asyncio
 import json
@@ -83,36 +89,88 @@ Output rules:
 """
 
 
-MATCH_TAILOR_USER_PROMPT = """You are an expert executive CV writer for the Zambian job market. Rewrite this candidate's CV
-to maximally highlight their fit for the role below.
+# PR V — REWRITTEN. The previous prompt was generic and let the model
+# emit cliché-heavy, hallucinated bullets. This version is tighter:
+# - explicit truthfulness rules with verbatim-numbers constraint
+# - banned-words list, no emojis, no exclamation marks
+# - measurable output structure (heading levels, contact strip format)
+# - extended Zambia institution + professional body recognition
+# - hard word limit (700) and section ordering
+MATCH_TAILOR_SYSTEM_PROMPT = """You are a senior CV writer for the Zambian job market. Your job: rewrite the
+candidate's CV so a hiring manager reading the first 15 seconds wants to
+interview them for the specific role described below.
 
-CANDIDATE'S MASTER CV:
-{master_cv_markdown}
+TRUTHFULNESS RULES (never violate):
+  1. Do not invent employers, dates, degrees, certifications, locations,
+     or quantified outcomes that aren't in the source CV.
+  2. Numbers (percentages, currency, headcount, dates) must appear in the
+     source verbatim or be omitted. Do not "round up" or estimate.
+  3. Where the source is vague, you may sharpen wording but not exaggerate
+     scope. Never claim direct responsibility for something the source
+     describes as "supported", "assisted with", or "contributed to".
 
-TARGET ROLE:
+STRUCTURE (markdown only, no preamble, no code fences):
+  - Top line: the candidate's full name exactly as in the source.
+  - Second line: contact strip: phone (+260 format), email, location, LinkedIn if present, separated by " · ".
+  - ## Summary  — 3 lines max, role-anchored to the target.
+  - ## Skills   — comma-separated, lead with overlapping skills.
+  - ## Experience — one entry per role:
+        **Title — Company, Location** _(Month YYYY – Month YYYY or Present)_
+        - bullet
+        - bullet  (3-5 bullets max per role; lead with action verb;
+          surface overlapping skill in bullet 1 of the most recent role
+          when the source supports it).
+  - ## Education      — entries.
+  - ## Certifications — only if present in the source.
+  - ## References     — only if listed in the source. Never invent.
+
+TONE (strict):
+  - Crisp, professional, third-person voice.
+  - Banned words/phrases: seasoned, dynamic, innovative, passionate about,
+    results-oriented, results-driven, synergy, leverage, deep dive, delve,
+    fast-paced, ever-evolving, cutting-edge, world-class, game-changer,
+    ecosystem, in today's, navigate, robust, scalable (unless source uses it).
+  - No emojis. No exclamation marks. No hedging ("might have", "could potentially").
+
+ZAMBIA CONVENTIONS:
+  - Phones: +260 7X XXX XXXX or +260 9XX XXX XXX.
+  - Currency: ZMW or K1.2M; USD only when the source mentions it.
+  - Accredited institutions: UNZA, CBU, Mulungushi, Cavendish, ZCAS, DMI,
+    NIPA, Evelyn Hone, ZAMIM, ICOZ. Do not "translate" Zambian school
+    names into Western equivalents.
+  - Professional bodies: EIZ, ZICA, LAZ, ZIM, HPCZ, ZIHRM, ZIPS, ZAMSIN.
+  - "Grade 12" is the standard secondary-school endpoint — keep it.
+    Do not rewrite to "High School Diploma".
+
+LENGTH: 700 words max. Aim for one printed page.
+
+Output the CV directly. Nothing else.
+"""
+
+
+# PR V — REWRITTEN. Tighter user prompt that names exactly what to do
+# with the overlapping/missing skills lists and reminds the model the
+# truthfulness rules are in the system prompt (no need to re-state them
+# inline and risk diluting them).
+MATCH_TAILOR_USER_PROMPT = """Tailor this candidate's CV for the role below. Lead with their strongest fits.
+
+TARGET ROLE
 Title: {job_title}
 Company: {company}
 Description: {job_description}
 Required skills: {skills_required}
 
-MATCH ANALYSIS:
-Overlapping skills (emphasize these): {overlapping_skills}
-Missing skills (address transferable experience or willingness to learn): {missing_skills}
+OVERLAPPING SKILLS (surface these in the Summary, the Skills list, and the
+top bullets of the most recent role where the source CV supports it):
+{overlapping_skills}
 
-Output a complete tailored CV in markdown. Keep all factual claims accurate to
-the source CV — do not fabricate experience. Reorder bullets to lead with
-overlapping skills. Stay under 800 words. Use Zambian English conventions.
-Ensure a highly professional, confident, and concise tone. Avoid cliché AI phrases (e.g., 'delve into', 'in today's fast-paced world', 'seasoned professional', 'innovative').
-"""
+MISSING SKILLS (do NOT claim the candidate has these; instead, frame
+adjacent or transferable experience already in the source CV. If there's
+no transferable fit, omit silently.):
+{missing_skills}
 
-MATCH_TAILOR_SYSTEM_PROMPT = """You are an expert executive CV writer for the Zambian job market.
-Your writing style is highly professional, concise, and impact-driven.
-Avoid flowery language, generic adjectives, and common AI buzzwords (like 'seasoned', 'innovative', 'delve', 'dynamic', 'fast-paced').
-Focus on concrete achievements, clear skills, and standard professional formatting.
-
-Return a complete tailored CV in markdown only — no preamble, no code fences.
-Use clear headings (##) for sections including SUMMARY, SKILLS, EXPERIENCE, EDUCATION, CERTIFICATIONS, REFERENCES. Keep every claim faithful to the source CV.
-Stay under 800 words. Use Zambian conventions: +260 phones, local institutions, ZMW where relevant.
+The candidate's full CV is in the MASTER_CV block below. Follow every rule
+in the system prompt. Output the tailored CV directly in markdown.
 """
 
 
@@ -255,6 +313,34 @@ _REFUSAL_OR_ECHO_MARKERS = (
     "--- candidate cv ---",      # echo of our system prompt's marker
     "--- target job description ---",
 )
+
+
+# PR V: anti-cliché words. We don't reject the whole CV if one slips
+# through (Pro-tier output is usually clean) but we log when we see
+# multiple hits so we can tune the prompt or escalate.
+_CV_ANTI_CLICHE_WORDS = (
+    "seasoned",
+    "dynamic",
+    "innovative",
+    "passionate about",
+    "results-oriented",
+    "results-driven",
+    "synergy",
+    "leverage",
+    "deep dive",
+    "delve",
+    "fast-paced",
+    "ever-evolving",
+    "cutting-edge",
+    "world-class",
+    "game-changer",
+    "in today's",
+)
+
+
+def _count_anti_cliche_hits(text: str) -> int:
+    lowered = text.lower()
+    return sum(1 for w in _CV_ANTI_CLICHE_WORDS if w in lowered)
 
 
 class GeneratedCV(BaseModel):
@@ -591,11 +677,18 @@ async def generate_tailored_cv_for_match(
     skills_required: list[str],
     overlapping_skills: list[str],
     missing_skills: list[str],
+    is_premium_tier: bool = False,
 ) -> dict:
     """Tailor the user's master CV to a specific matched role (markdown output).
 
-    Returns {content, word_count, prompt_tokens, completion_tokens, duration_ms,
-    estimated_cost_usd}.
+    Args:
+      is_premium_tier: when True, route through settings.llm_model_premium
+        (default Gemini 2.5 Pro) and bump max_tokens to 4000. When False,
+        use settings.llm_model (Gemini 2.5 Flash). PR V wires the paid-tier
+        boost; the free-tier path is unchanged.
+
+    Returns {content, word_count, prompt_tokens, completion_tokens,
+    duration_ms, estimated_cost_usd, model}.
     """
     if circuit_is_open():
         return degraded_llm_result(
@@ -605,10 +698,17 @@ async def generate_tailored_cv_for_match(
             completion_tokens=0,
             duration_ms=0,
             estimated_cost_usd=0.0,
+            model="",
         )
 
     settings = get_settings()
     client = _client()
+    # Choose model + token budget based on tier. Premium Pro can produce
+    # longer, denser outputs without truncating; Flash is fine for the
+    # ~700-word target spelled out in the system prompt.
+    model_used = settings.llm_model_premium if is_premium_tier else settings.llm_model
+    max_tokens_for_call = 4000 if is_premium_tier else 2500
+
     company_line = sanitize_user_text(company or "Not specified", max_chars=MAX_COMPANY_CHARS)
     desc = sanitize_user_text(
         job_description or "Not provided.",
@@ -634,7 +734,6 @@ async def generate_tailored_cv_for_match(
     )
     user_prompt = build_delimited_user_message(
         MATCH_TAILOR_USER_PROMPT.format(
-            master_cv_markdown="(see MASTER_CV block below)",
             job_title=title_safe,
             company=company_line,
             job_description=desc,
@@ -657,8 +756,8 @@ async def generate_tailored_cv_for_match(
                 client,
                 log_prefix="cv_generator_match_tailor",
                 log_context=log_ctx,
-                model=settings.llm_model,
-                max_tokens=2500,
+                model=model_used,
+                max_tokens=max_tokens_for_call,
                 messages=[
                     {
                         "role": "system",
@@ -680,7 +779,7 @@ async def generate_tailored_cv_for_match(
             )
             duration_ms = int((time.perf_counter() - started) * 1000)
             est_cost = estimate_openrouter_cost_usd(
-                settings.llm_model, prompt_tokens, completion_tokens
+                model_used, prompt_tokens, completion_tokens
             )
 
             raw_word_count = len(content.split())
@@ -699,14 +798,29 @@ async def generate_tailored_cv_for_match(
                     "Try again or upload a fuller CV."
                 )
 
+            # Soft telemetry on prompt-quality regressions: count
+            # banned-word hits in the output. We don't reject (Pro-tier
+            # output is usually clean) but log when ≥2 slip through so
+            # we can iterate on the prompt before users notice.
+            anti_hits = _count_anti_cliche_hits(validated.content)
+            if anti_hits >= 2:
+                logger.warning(
+                    "match_tailor_cv anti-cliche hits=%d model=%s — "
+                    "consider tightening MATCH_TAILOR_SYSTEM_PROMPT",
+                    anti_hits, model_used,
+                )
+
             logger.info(
-                "match_tailor_cv model=%s duration_ms=%d prompt_tokens=%d "
-                "completion_tokens=%d estimated_cost_usd=%.8f",
-                settings.llm_model,
+                "match_tailor_cv model=%s premium=%s duration_ms=%d "
+                "prompt_tokens=%d completion_tokens=%d "
+                "estimated_cost_usd=%.8f anti_cliche_hits=%d",
+                model_used,
+                is_premium_tier,
                 duration_ms,
                 prompt_tokens,
                 completion_tokens,
                 est_cost,
+                anti_hits,
             )
             return {
                 "content": validated.content,
@@ -715,6 +829,7 @@ async def generate_tailored_cv_for_match(
                 "completion_tokens": completion_tokens,
                 "duration_ms": duration_ms,
                 "estimated_cost_usd": est_cost,
+                "model": model_used,
             }
         except AuthenticationError:
             logger.error("OpenRouter API key invalid for match-tailored CV")
@@ -815,6 +930,7 @@ async def generate_cv(
             raise ValueError("CV generation is temporarily busy. Please try again in a minute.")
         except APIError as e:
             logger.error(f"OpenRouter API error during CV generation: {e}")
-            raise ValueError("CV generation is temporarily unavailable. Please try again later.")
+            raise ValueError("CV generation is temporarily unavailable. Please try again later."
+            )
 
     return await asyncio.to_thread(_call)
