@@ -1,6 +1,7 @@
 """Webhook handlers for WAHA WhatsApp and DPO Pay."""
 import hmac
 import logging
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Request, Depends
 from app.core.config import get_settings
 from app.core.deps import get_supabase
@@ -18,6 +19,53 @@ router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 
 COMMANDS = {"hi": "welcome", "hello": "welcome", "menu": "menu", "help": "menu",
             "matches": "matches", "jobs": "matches", "cv": "cv_info", "plan": "subscription", "upgrade": "subscription", "more": "more_matches"}
+
+# PR Q: lookback window for resolving "reply with a number" against the
+# user_notifications log. Digest cron fires every 24h; we add an hour of
+# slack for any queue-delay between WAHA send and the user replying late.
+_DIGEST_REPLY_LOOKBACK_HOURS = 25
+
+
+def _resolve_digest_reply_job(supabase, user_id: str, idx: int) -> dict | None:
+    """Find the job_id the user meant when they replied with `idx + 1`.
+
+    Resolves against user_notifications (the actual jobs the user was
+    shown in the most recent whatsapp_auto_match digest), score-ordered
+    so it matches the rendering done by send_match_digest. Returns
+    None if there is no recent digest to map against — caller falls
+    back to top-by-score for graceful degradation.
+    """
+    cutoff = (
+        datetime.now(timezone.utc) - timedelta(hours=_DIGEST_REPLY_LOOKBACK_HOURS)
+    ).isoformat()
+    notif = (
+        supabase.table("user_notifications")
+        .select("job_id, sent_at")
+        .eq("user_id", user_id)
+        .eq("channel", "whatsapp_auto_match")
+        .gte("sent_at", cutoff)
+        .order("sent_at", desc=True)
+        .execute()
+    )
+    job_ids = [row["job_id"] for row in (notif.data or []) if row.get("job_id")]
+    if not job_ids:
+        return None
+    # Re-join to matches+jobs and sort by score DESC to mirror the
+    # digest's render order. Limit defensively — the digest cap is
+    # 3 WhatsApp items, but a user could have layered notifications
+    # across runs.
+    matches = (
+        supabase.table("matches")
+        .select("job_id, score, jobs(title, company)")
+        .eq("user_id", user_id)
+        .in_("job_id", job_ids)
+        .order("score", desc=True)
+        .execute()
+    )
+    rows = matches.data or []
+    if idx < 0 or idx >= len(rows):
+        return None
+    return rows[idx]
 
 
 async def _handle_channel_message(payload: dict, supabase, settings) -> dict:
@@ -206,17 +254,30 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
             else:
                 await send_whatsapp_message(phone, "No more matches right now. We'll keep looking!")
     elif message_body.isdigit() and 1 <= int(message_body) <= get_settings().whatsapp_reply_max_index:
+        # PR Q: resolve the reply index against user_notifications, the
+        # rows actually rendered in the most recent digest. Falls back
+        # to top-by-score when no recent digest exists (covers the path
+        # where the user replied to a 'matches' command, which doesn't
+        # write to user_notifications).
         idx = int(message_body) - 1
         user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
         if not user.data:
             await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedcv.com to create your account.")
         else:
-            mr = supabase.table("matches").select("job_id, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).limit(10).execute()
-            if mr.data and idx < len(mr.data):
-                m = mr.data[idx]
-                job_id = m.get("job_id")
-                title = m.get("jobs", {}).get("title", "Unknown")
-                company = m.get("jobs", {}).get("company", "Unknown")
+            user_id = user.data[0]["id"]
+            resolved = _resolve_digest_reply_job(supabase, user_id, idx)
+            if resolved is None:
+                # Legacy fallback: query matches ordered by score (the
+                # behaviour before PR Q). Keeps "1" working for users
+                # who reply after a `matches` command.
+                mr = supabase.table("matches").select("job_id, jobs(title, company)").eq("user_id", user_id).order("score", desc=True).limit(10).execute()
+                if mr.data and idx < len(mr.data):
+                    resolved = mr.data[idx]
+
+            if resolved:
+                job_id = resolved.get("job_id")
+                title = (resolved.get("jobs") or {}).get("title", "Unknown")
+                company = (resolved.get("jobs") or {}).get("company", "Unknown")
                 await send_whatsapp_message(phone, f"Here is the link to apply for *{title}* at {company}:\n\nhttps://zedcv.com/jobs/{job_id}")
             else:
                 await send_whatsapp_message(phone, f"Could not find job #{message_body}. Try sending 'matches' again.")
