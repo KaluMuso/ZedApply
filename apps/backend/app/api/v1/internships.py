@@ -1,14 +1,12 @@
-"""Dedicated /internships endpoint (PR U1).
+"""Dedicated /internships endpoint (PR U1, fixed in PR X1).
 
 Returns active jobs with employment_type='internship'. Same shape as
 the /jobs list, just pre-filtered, so the frontend can reuse the
 existing JobCard rendering for /internships.
 
-Adds a tiny convenience filter `?verified_only=true` that will (in a
-follow-up PR) only return internships flagged as student-friendly — for
-now it has no effect because we don't yet tag postings as student-only
-on the jobs table. Wired now so frontend can adopt the query param
-without a contract change later.
+PR X1: jobs table doesn't have `province` or `salary_text` columns
+(those are tender fields). Dropped from select + removed the `province`
+filter. Location is a free-text field already populated for most rows.
 """
 from __future__ import annotations
 
@@ -23,11 +21,13 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/internships", tags=["Internships"])
 
-# Same shape the /jobs list returns. Pulled into a constant so
-# JobCard.tsx doesn't drift between routes.
+# Columns that actually exist on public.jobs (verified against
+# information_schema 2026-06-15). If you add a job column and want it
+# surfaced on the internships feed, append it here AND make sure JobCard
+# knows how to render it.
 _INTERNSHIP_COLUMNS = (
-    "id, title, company, location, province, employment_type, "
-    "work_arrangement, salary_min, salary_max, currency, salary_text, "
+    "id, title, company, location, employment_type, "
+    "work_arrangement, salary_min, salary_max, currency, "
     "closing_date, source_url, apply_url, created_at"
 )
 
@@ -36,7 +36,14 @@ _INTERNSHIPS_MAX_LIMIT = 100
 
 @router.get("")
 async def list_internships(
-    province: str | None = Query(None),
+    location: str | None = Query(
+        None,
+        description=(
+            "Free-text location substring filter (city or province). "
+            "Replaces the original `province` param — jobs.province doesn't "
+            "exist; location is a denormalised free-text field."
+        ),
+    ),
     q: str | None = Query(None, max_length=200, description="Free-text title/company search."),
     verified_only: bool = Query(
         False,
@@ -56,8 +63,11 @@ async def list_internships(
         .eq("is_active", True)
         .eq("employment_type", "internship")
     )
-    if province:
-        query = query.eq("province", province)
+    if location:
+        # Substring match so "Lusaka" returns rows with "Lusaka", "Lusaka, Zambia", etc.
+        pattern = f"%{location.replace('%', '').replace('*', '').strip()}%"
+        if pattern != "%%":
+            query = query.ilike("location", pattern)
     if q:
         needle = q.replace("%", "").replace("*", "").strip()
         if needle:
