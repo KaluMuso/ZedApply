@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_model: str = "google/gemini-2.5-flash"
+    # PR V: paid-tier premium model for tailored CV + match cover letter.
+    # Routed via `is_premium_tier=True` in cv_generator.generate_tailored_cv_for_match
+    # and match_cover_letter.generate_match_cover_letter. Free tier keeps using
+    # llm_model. Override via LLM_MODEL_PREMIUM env var.
+    # Default `google/gemini-2.5-pro` because it's the strongest Gemini Pro
+    # slug on OpenRouter at the time of PR V; if 2.5-pro is sunset, only
+    # this string needs to change.
+    llm_model_premium: str = "google/gemini-2.5-pro"
     # Batch/cron LLM (deep_enrich, ingest enrichment): gemini_direct uses
     # GEMINI_API_KEY (AI Studio free tier); openrouter forces OpenRouter only.
     llm_provider_batch: Literal["gemini_direct", "openrouter"] = "gemini_direct"
