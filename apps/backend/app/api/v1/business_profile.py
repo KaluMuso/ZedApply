@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from supabase import Client
 
 from app.core.deps import get_current_user_id, get_supabase
@@ -161,11 +161,16 @@ async def upsert_business_profile(
     return BusinessProfileResponse(**upd_res.data[0])
 
 
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+# response_class=Response (not the default JSONResponse) is REQUIRED for 204.
+# FastAPI 0.111 asserts `is_body_allowed_for_status_code` at route registration,
+# and any return annotation (even `-> None`) makes it synthesise an empty
+# response field, which trips the assertion. Using bare Response bypasses
+# response-model construction. See FastAPI routing.py:468.
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 async def delete_business_profile(
     current_user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase),
-) -> None:
+) -> Response:
     """Clear the authenticated user's business profile.
 
     Hard delete — RLS keeps users from deleting anyone else's. Used when a
@@ -180,3 +185,4 @@ async def delete_business_profile(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not delete profile.",
         ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
