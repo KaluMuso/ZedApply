@@ -221,19 +221,19 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
     command = COMMANDS.get(message_body, "unknown")
 
     if command == "welcome":
-        await send_whatsapp_message(phone, "*Welcome to Zed CV!*\n\nI help you find jobs that match your skills in Zambia.\n\nCommands:\n*matches* - See your job matches\n*cv* - Check your CV status\n*plan* - View subscription info\n*help* - Show this menu")
+        await send_whatsapp_message(phone, "*Welcome to ZedApply!*\n\nI help you find jobs that match your skills in Zambia.\n\nCommands:\n*matches* - See your job matches\n*cv* - Check your CV status\n*plan* - View subscription info\n*help* - Show this menu")
     elif command == "menu":
-        await send_whatsapp_message(phone, "*Zed CV Menu*\n\n*matches* - See your job matches\n*cv* - Check CV status\n*plan* - View your plan\n*upgrade* - Upgrade plan")
+        await send_whatsapp_message(phone, "*ZedApply Menu*\n\n*matches* - See your job matches\n*cv* - Check CV status\n*plan* - View your plan\n*upgrade* - Upgrade plan")
     elif command == "matches":
         user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
         if not user.data:
-            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedcv.com to create your account.")
+            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.")
         else:
             mr = supabase.table("matches").select("*, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).limit(5).execute()
             if mr.data:
                 await send_match_digest(phone, [{"title": m.get("jobs", {}).get("title", "?"), "company": m.get("jobs", {}).get("company", "?"), "score": m["score"], "matched_skills": m.get("matched_skills", [])} for m in mr.data])
             else:
-                await send_whatsapp_message(phone, "No matches yet. Upload your CV at zedcv.com and we'll start matching!")
+                await send_whatsapp_message(phone, "No matches yet. Upload your CV at zedapply.com and we'll start matching!")
     elif command == "subscription":
         user = supabase.table("users").select("id, subscription_tier").eq("phone", phone).limit(1).execute()
         if user.data:
@@ -241,12 +241,12 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
             plan_info = await build_plan_info_by_tier(supabase)
             await send_whatsapp_message(
                 phone,
-                f"*Your Plan:* {plan_info.get(tier, tier)}\n\nVisit zedcv.com/pricing to upgrade.",
+                f"*Your Plan:* {plan_info.get(tier, tier)}\n\nVisit zedapply.com/pricing to upgrade.",
             )
     elif command == "more_matches":
         user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
         if not user.data:
-            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedcv.com to create your account.")
+            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.")
         else:
             mr = supabase.table("matches").select("*, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).range(5, 9).execute()
             if mr.data:
@@ -262,7 +262,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
         idx = int(message_body) - 1
         user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
         if not user.data:
-            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedcv.com to create your account.")
+            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.")
         else:
             user_id = user.data[0]["id"]
             resolved = _resolve_digest_reply_job(supabase, user_id, idx)
@@ -278,7 +278,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
                 job_id = resolved.get("job_id")
                 title = (resolved.get("jobs") or {}).get("title", "Unknown")
                 company = (resolved.get("jobs") or {}).get("company", "Unknown")
-                await send_whatsapp_message(phone, f"Here is the link to apply for *{title}* at {company}:\n\nhttps://zedcv.com/jobs/{job_id}")
+                await send_whatsapp_message(phone, f"Here is the link to apply for *{title}* at {company}:\n\nhttps://zedapply.com/jobs/{job_id}")
             else:
                 await send_whatsapp_message(phone, f"Could not find job #{message_body}. Try sending 'matches' again.")
     else:
@@ -495,7 +495,7 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
             try:
                 await send_whatsapp_message(
                     user.data["phone"],
-                    f"*Zed CV - Payment Confirmed!*\n\n"
+                    f"*ZedApply - Payment Confirmed!*\n\n"
                     f"Your payment of K{amount_ngwee // 100} has been received.\n"
                     f"You are now on the *{tier_name}* plan.\n\n"
                     f"Reply *matches* to see your job matches!"
@@ -767,7 +767,7 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
             try:
                 await send_whatsapp_message(
                     user.data["phone"],
-                    f"*Zed CV - Payment Confirmed!*\n\n"
+                    f"*ZedApply - Payment Confirmed!*\n\n"
                     f"Your payment of K{amount_ngwee // 100} via Lenco has been received.\n"
                     f"You are now on the *{tier_name}* plan.\n\n"
                     f"Reply *matches* to see your job matches!"
