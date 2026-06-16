@@ -1,0 +1,408 @@
+{% import "cv/_macros.html" as macros %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ full_name }} CV</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    @page {
+      size: A4;
+      margin: 0;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 10pt;
+      line-height: 1.5;
+      color: #2d3748;
+      margin: 0;
+      padding: 0;
+      background-color: #ffffff;
+    }
+    .wrapper {
+      display: table;
+      width: 100%;
+      min-height: 297mm;
+    }
+    .main-content {
+      display: table-cell;
+      width: 65%;
+      padding: 18mm 12mm;
+      vertical-align: top;
+    }
+    .sidebar {
+      display: table-cell;
+      width: 35%;
+      background-color: #f7fafc;
+      padding: 18mm 10mm;
+      vertical-align: top;
+      border-left: 1px solid #edf2f7;
+    }
+    
+    /* Header Area */
+    .header-block {
+      margin-bottom: 20px;
+      border-bottom: 2px solid {{ accent_color or '#14b8a6' }};
+      padding-bottom: 12px;
+    }
+    h1 {
+      font-size: 26pt;
+      font-weight: 700;
+      margin: 0 0 6px 0;
+      color: #1a202c;
+      letter-spacing: -0.02em;
+    }
+    .role-headline {
+      font-size: 13pt;
+      color: {{ accent_color or '#14b8a6' }};
+      font-weight: 500;
+      margin: 0;
+    }
+    
+    /* Section Headings with Colored Bar */
+    h2 {
+      font-size: 12pt;
+      font-weight: 700;
+      margin-top: 0;
+      margin-bottom: 14px;
+      color: #1a202c;
+      page-break-after: avoid;
+      position: relative;
+    }
+    h2 .bar {
+      color: {{ accent_color or '#14b8a6' }};
+      margin-right: 4px;
+      font-weight: 900;
+    }
+    .main-section {
+      margin-bottom: 22px;
+    }
+    .summary-text {
+      font-size: 9.5pt;
+      color: #4a5568;
+      text-align: justify;
+      margin-bottom: 10px;
+    }
+    
+    /* Creative Experience left-border styling */
+    .creative-work-entry {
+      border-left: 2px solid {{ accent_color or '#14b8a6' }};
+      padding-left: 10px;
+      margin-left: 2px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+    .entry-item {
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+    .entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 2px;
+    }
+    .entry-title {
+      font-weight: 600;
+      color: #1a202c;
+      font-size: 10pt;
+    }
+    .entry-meta {
+      font-size: 9pt;
+      color: #718096;
+    }
+    .entry-date {
+      font-size: 9pt;
+      color: {{ accent_color or '#14b8a6' }};
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    ul.entry-bullets {
+      margin: 4px 0 0 0;
+      padding-left: 14px;
+      color: #4a5568;
+      font-size: 9pt;
+    }
+    li {
+      margin-bottom: 2.5px;
+    }
+    
+    /* Sidebar Block Styling */
+    .photo-block {
+      background-color: {{ accent_color or '#14b8a6' }}15; /* subtle 8% opacity */
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .profile-photo {
+      width: 110px;
+      height: 110px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 2px solid {{ accent_color or '#14b8a6' }};
+      display: block;
+      margin: 0 auto;
+    }
+    .sidebar-section {
+      margin-bottom: 22px;
+    }
+    .sidebar-title {
+      font-size: 11pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+      color: #1a202c;
+      border-bottom: 1.5px solid {{ accent_color or '#14b8a6' }};
+      padding-bottom: 2px;
+    }
+    .contact-item {
+      font-size: 9.5pt;
+      margin-bottom: 8px;
+      color: #4a5568;
+      word-break: break-all;
+    }
+    
+    /* Sidebar Skills Styled Block */
+    .skills-block {
+      background-color: {{ accent_color or '#14b8a6' }}08;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 20px;
+    }
+    .sidebar-skill {
+      display: inline-block;
+      background-color: {{ accent_color or '#14b8a6' }}18;
+      color: #1a202c;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 8.5pt;
+      margin-right: 4px;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .sidebar-lang {
+      font-size: 9pt;
+      margin-bottom: 6px;
+      color: #4a5568;
+    }
+    .cert-item, .ref-item {
+      margin-bottom: 10px;
+      page-break-inside: avoid;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="wrapper">
+    <!-- Left Main Content -->
+    <div class="main-content">
+      <div class="header-block">
+        <h1>{{ full_name }}</h1>
+        {% if job_title %}
+          <div class="role-headline">{{ job_title }}</div>
+        {% endif %}
+      </div>
+
+      {% if sections.professional_summary and sections.professional_summary.text %}
+        <div class="main-section">
+          <h2><span class="bar">▍</span>Summary</h2>
+          <p class="summary-text">{{ sections.professional_summary.text }}</p>
+        </div>
+      {% endif %}
+
+      {% if sections.work_experience %}
+        <div class="main-section">
+          <h2><span class="bar">▍</span>Experience</h2>
+          {% for w in sections.work_experience %}
+            <div class="creative-work-entry">
+              <div class="entry-header">
+                <span class="entry-title">{{ w.title }}</span>
+                <span class="entry-date">{{ macros.dates_format(w.start_date, w.end_date) }}</span>
+              </div>
+              <div class="entry-meta">
+                {{ w.company }}{% if w.location %} &middot; {{ w.location }}{% endif %}
+              </div>
+              {% if w.achievements %}
+                <ul class="entry-bullets">
+                  {% for bullet in w.achievements %}
+                    <li>{{ bullet }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if sections.education %}
+        <div class="main-section">
+          <h2><span class="bar">▍</span>Education</h2>
+          {% for e in sections.education %}
+            <div class="entry-item" style="padding-left: 2px;">
+              <div class="entry-header">
+                <span class="entry-title">{{ e.degree }}</span>
+                <span class="entry-date">{{ macros.dates_format(e.start_date, e.end_date) }}</span>
+              </div>
+              <div class="entry-meta">
+                {{ e.institution }}{% if e.location %} &middot; {{ e.location }}{% endif %}
+              </div>
+              {% if e.gpa or e.thesis %}
+                <div class="entry-meta" style="margin-top: 2px;">
+                  {% if e.gpa %}<span>GPA: {{ e.gpa }}</span>{% endif %}
+                  {% if e.thesis %}<span> &middot; Thesis: <em>{{ e.thesis }}</em></span>{% endif %}
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if sections.projects %}
+        <div class="main-section">
+          <h2><span class="bar">▍</span>Projects</h2>
+          {% for p in sections.projects %}
+            <div class="entry-item" style="padding-left: 2px;">
+              <div class="entry-header">
+                <span class="entry-title">{{ p.name }}{% if p.role %} &ndash; <em>{{ p.role }}</em>{% endif %}</span>
+              </div>
+              {% if p.outcome %}
+                <p class="summary-text" style="margin-bottom: 4px;">{{ p.outcome }}</p>
+              {% endif %}
+              {% if p.technologies %}
+                <div class="entry-meta"><strong>Stack:</strong> {{ p.technologies | join(", ") }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      
+      {% if include_references %}
+        <div class="main-section">
+          <h2><span class="bar">▍</span>References</h2>
+          {% if sections.references %}
+            {% for r in sections.references %}
+              <div class="ref-item" style="padding-left: 2px;">
+                <strong>{{ r.name }}</strong>{% if r.title %}, {{ r.title }}{% endif %}{% if r.organisation %} &ndash; {{ r.organisation }}{% endif %}
+                {% if r.phone or r.email %}
+                  <div class="entry-meta">{{ [r.phone, r.email] | select | join(" &middot; ") }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="summary-text">References available on request.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right Sidebar -->
+    <div class="sidebar">
+      {% if show_photo and photo_url %}
+        <div class="photo-block">
+          <img src="{{ photo_url }}" alt="Profile Photo" class="profile-photo" />
+        </div>
+      {% endif %}
+      
+      <div class="sidebar-section">
+        <div class="sidebar-title">Contact</div>
+        {% if contact_line %}
+          {% for part in contact_line.split(" · ") %}
+            <div class="contact-item">{{ part }}</div>
+          {% endfor %}
+        {% endif %}
+        {% if sections.header %}
+          {% if sections.header.linkedin_url %}
+            <div class="contact-item">LinkedIn: {{ sections.header.linkedin_url }}</div>
+          {% endif %}
+          {% if sections.header.github_url %}
+            <div class="contact-item">GitHub: {{ sections.header.github_url }}</div>
+          {% endif %}
+          {% if sections.header.portfolio_url %}
+            <div class="contact-item">Portfolio: {{ sections.header.portfolio_url }}</div>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      {% if skills %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Skills</div>
+          <div class="skills-block">
+            {% for skill in skills %}
+              <span class="sidebar-skill">{{ skill }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if sections.certifications %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Certifications</div>
+          {% for c in sections.certifications %}
+            <div class="sidebar-lang" style="margin-bottom: 8px;">
+              <strong>{{ c.name }}</strong>{% if c.issuer %}<br><span style="font-size: 8.5pt; color: #718096;">{{ c.issuer }}</span>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if sections.languages %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Languages</div>
+          {% for l in sections.languages %}
+            <div class="sidebar-lang">
+              <strong>{{ l.name }}</strong> ({{ l.proficiency }})
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      
+      {% if sections.achievements %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Achievements</div>
+          {% for a in sections.achievements %}
+            <div class="sidebar-lang" style="margin-bottom: 6px;">
+              <strong>{{ a.title }}</strong>{% if a.year %} ({{ a.year }}){% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if sections.memberships %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Memberships</div>
+          {% for m in sections.memberships %}
+            <div class="sidebar-lang" style="margin-bottom: 6px;">
+              <strong>{{ m.organisation }}</strong><br><span style="font-size: 8.5pt; color: #718096;">{{ m.role }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if sections.publications %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Publications</div>
+          {% for p in sections.publications %}
+            <div class="sidebar-lang" style="margin-bottom: 8px;">
+              <strong>{{ p.title }}</strong>{% if p.year %}<span style="font-size: 8.5pt; color: #718096;"> ({{ p.year }})</span>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if sections.volunteer_work %}
+        <div class="sidebar-section">
+          <div class="sidebar-title">Volunteer</div>
+          {% for v in sections.volunteer_work %}
+            <div class="sidebar-lang" style="margin-bottom: 8px;">
+              <strong>{{ v.role }}</strong> &ndash; {{ v.organisation }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</body>
+</html>

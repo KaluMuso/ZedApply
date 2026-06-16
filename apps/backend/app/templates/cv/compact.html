@@ -1,0 +1,287 @@
+{% import "cv/_macros.html" as macros %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ full_name }} CV</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    @page {
+      size: A4;
+      margin: 10mm 12mm 10mm 12mm;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.25;
+      color: #222222;
+    }
+    header {
+      margin-bottom: 6pt;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    h1 {
+      font-size: 18pt;
+      font-weight: 700;
+      margin: 0;
+      color: #111111;
+    }
+    .contact-line {
+      font-size: 8.5pt;
+      color: #555555;
+      margin-top: 2pt;
+    }
+    h2 {
+      font-size: 10pt;
+      text-transform: uppercase;
+      font-weight: bold;
+      border-bottom: 1px solid #cccccc;
+      margin-top: 10pt;
+      margin-bottom: 4pt;
+      padding-bottom: 1px;
+      color: #111111;
+      page-break-after: avoid;
+    }
+    .summary-text {
+      margin-bottom: 4pt;
+      text-align: justify;
+      font-size: 9pt;
+      color: #333333;
+    }
+    .work-entry, .education-entry, .project-entry {
+      margin-bottom: 5pt;
+      page-break-inside: avoid;
+    }
+    .entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .entry-title {
+      font-weight: 600;
+      font-size: 9.5pt;
+    }
+    .entry-date {
+      font-size: 8.5pt;
+      color: #555555;
+      white-space: nowrap;
+    }
+    .entry-meta {
+      font-size: 9pt;
+      color: #555555;
+    }
+    ul.entry-bullets {
+      margin: 1pt 0 2pt 0;
+      padding-left: 12pt;
+      font-size: 9pt;
+      color: #333333;
+    }
+    li {
+      margin-bottom: 1pt;
+    }
+    .skills-line, .languages-line, .cert-line, .ach-line, .pub-line {
+      margin-bottom: 3pt;
+      font-size: 9pt;
+    }
+    .references-text {
+      margin-bottom: 3pt;
+      font-size: 9pt;
+    }
+    .photo-preview {
+      width: 48px;
+      height: 48px;
+      border-radius: 4px;
+      object-fit: cover;
+      margin-left: 12pt;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <div>
+        <h1>{{ full_name }}</h1>
+        {% if contact_line %}
+          <div class="contact-line">{{ contact_line }}</div>
+        {% endif %}
+      </div>
+      {% if show_photo and photo_url %}
+        <img src="{{ photo_url }}" alt="Photo" class="photo-preview" />
+      {% endif %}
+    </div>
+  </header>
+
+  {% if sections.professional_summary and sections.professional_summary.text %}
+    <section>
+      <h2>Summary</h2>
+      <p class="summary-text">{{ sections.professional_summary.text }}</p>
+    </section>
+  {% endif %}
+
+  {% if sections.work_experience %}
+    <section>
+      <h2>Experience</h2>
+      {% for w in sections.work_experience %}
+        <div class="work-entry">
+          <div class="entry-header">
+            <span class="entry-title">{{ w.title }} &middot; <span class="entry-meta">{{ w.company }}</span></span>
+            <span class="entry-date">{{ macros.dates_format(w.start_date, w.end_date) }}</span>
+          </div>
+          {% if w.achievements %}
+            <ul class="entry-bullets">
+              {% for bullet in w.achievements %}
+                <li>{{ bullet }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.education %}
+    <section>
+      <h2>Education</h2>
+      {% for e in sections.education %}
+        <div class="education-entry">
+          <div class="entry-header">
+            <span class="entry-title">{{ e.degree }} &middot; <span class="entry-meta">{{ e.institution }}</span></span>
+            <span class="entry-date">{{ macros.dates_format(e.start_date, e.end_date) }}</span>
+          </div>
+          {% if e.gpa or e.thesis %}
+            <div class="entry-meta" style="font-size: 8.5pt;">
+              {% if e.gpa %}<span>GPA: {{ e.gpa }}</span>{% endif %}
+              {% if e.thesis %}<span> &middot; Thesis: <em>{{ e.thesis }}</em></span>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if skills %}
+    <section>
+      <h2>Skills</h2>
+      <div class="skills-line">
+        {{ skills | join(" &middot; ") }}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if sections.certifications %}
+    <section>
+      <h2>Certifications</h2>
+      {% for c in sections.certifications %}
+        <div class="cert-line">
+          <strong>{{ c.name }}</strong>{% if c.issuer %} ({{ c.issuer }}){% endif %}{% if c.year %}, {{ c.year }}{% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.projects %}
+    <section>
+      <h2>Projects</h2>
+      {% for p in sections.projects %}
+        <div class="project-entry">
+          <div class="entry-header">
+            <span class="entry-title">{{ p.name }}{% if p.role %} &ndash; <em>{{ p.role }}</em>{% endif %}</span>
+          </div>
+          {% if p.outcome %}
+            <div class="summary-text" style="margin-bottom: 2px;">{{ p.outcome }}</div>
+          {% endif %}
+          {% if p.technologies %}
+            <div class="entry-meta" style="font-size: 8.5pt;"><strong>Stack:</strong> {{ p.technologies | join(", ") }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.achievements %}
+    <section>
+      <h2>Achievements</h2>
+      {% for a in sections.achievements %}
+        <div class="ach-line">
+          <strong>{{ a.title }}</strong>{% if a.year %} ({{ a.year }}){% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.memberships %}
+    <section>
+      <h2>Memberships</h2>
+      {% for m in sections.memberships %}
+        <div class="ach-line">
+          <strong>{{ m.organisation }}</strong>, {{ m.role }}
+          {% if m.year_started or m.year_ended %}
+            ({{ m.year_started or '' }} &ndash; {{ m.year_ended or 'present' }})
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.publications %}
+    <section>
+      <h2>Publications</h2>
+      {% for p in sections.publications %}
+        <div class="pub-line">
+          <strong>{{ p.title }}</strong>{% if p.venue %} &ndash; <em>{{ p.venue }}</em>{% endif %}{% if p.year %} ({{ p.year }}){% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.volunteer_work %}
+    <section>
+      <h2>Volunteer Work</h2>
+      {% for v in sections.volunteer_work %}
+        <div class="project-entry">
+          <div class="entry-header">
+            <span class="entry-title">{{ v.role }}, {{ v.organisation }}</span>
+            <span class="entry-date">{{ v.start_date }} &ndash; {{ v.end_date if v.end_date else 'Present' }}</span>
+          </div>
+          {% if v.description %}
+            <div class="summary-text">{{ v.description }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if sections.languages %}
+    <section>
+      <h2>Languages</h2>
+      <div class="languages-line">
+        {{ sections.languages | map(attribute='name') | join(", ") }}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if include_references %}
+    <section>
+      <h2>References</h2>
+      {% if sections.references %}
+        {% for r in sections.references %}
+          <div class="work-entry">
+            <strong>{{ r.name }}</strong>{% if r.title %}, {{ r.title }}{% endif %}{% if r.organisation %} &ndash; {{ r.organisation }}{% endif %}
+            {% if r.phone or r.email %}
+              <div class="entry-meta" style="font-size: 8.5pt;">{{ [r.phone, r.email] | select | join(" &middot; ") }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="references-text">References available on request.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+</body>
+</html>
