@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { admin } from "@/lib/api";
 import { notify } from "@/lib/toast";
 
@@ -14,7 +14,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
   const [triggering, setTriggering] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const data = await admin.scrapeTargets.list(token);
@@ -24,11 +24,11 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const onAdd = async (e: React.FormEvent) => {
     e.preventDefault();
