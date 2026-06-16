@@ -417,6 +417,10 @@ export default function ProfilePageClient() {
                 Job preferences
                 <Icon name="sliders" size={14} />
               </button>
+              <Link href="/profile/cv-style" className="btn btn-ghost w-full btn-sm justify-center gap-1.5">
+                CV style &amp; photo
+                <Icon name="file" size={14} />
+              </Link>
               <Link href="/settings/account" className="btn btn-ghost w-full btn-sm justify-center gap-1.5">
                 Account settings
                 <Icon name="settings" size={14} />

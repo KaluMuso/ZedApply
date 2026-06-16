@@ -1,0 +1,52 @@
+{# Jinja2 shared macros for CV templates #}
+
+{% macro dates_format(start_date, end_date) %}
+  {%- if start_date -%}
+    {{ start_date }} – {{ end_date if end_date else "Present" }}
+  {%- endif -%}
+{% endmacro %}
+
+{% macro section_heading(title, class="") %}
+  <h2 class="{{ class }}">{{ title }}</h2>
+{% endmacro %}
+
+{% macro work_experience_entry(w) %}
+  <div class="work-entry">
+    <div class="entry-header">
+      <span class="entry-title"><strong>{{ w.title }}</strong>, {{ w.company }}</span>
+      {% if w.location %}<span class="entry-location">({{ w.location }})</span>{% endif %}
+      <span class="entry-date">{{ dates_format(w.start_date, w.end_date) }}</span>
+    </div>
+    {% if w.achievements %}
+      <ul class="entry-bullets">
+        {% for bullet in w.achievements %}
+          <li>{{ bullet }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro education_entry(e) %}
+  <div class="education-entry">
+    <div class="entry-header">
+      <span class="entry-degree"><strong>{{ e.degree }}</strong>, {{ e.institution }}</span>
+      {% if e.location %}<span class="entry-location">({{ e.location }})</span>{% endif %}
+      <span class="entry-date">{{ dates_format(e.start_date, e.end_date) }}</span>
+    </div>
+    {% if e.gpa or e.thesis %}
+      <div class="entry-details">
+        {% if e.gpa %}<span class="gpa">GPA: {{ e.gpa }}</span>{% endif %}
+        {% if e.thesis %}<span class="thesis">Thesis: <em>{{ e.thesis }}</em></span>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro skills_chips(skills) %}
+  <div class="skills-container">
+    {% for skill in skills %}
+      <span class="skill-chip">{{ skill }}</span>
+    {% endfor %}
+  </div>
+{% endmacro %}

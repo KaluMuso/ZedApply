@@ -15,6 +15,7 @@ from app.api.v1 import (
     jobs,
     matches,
     cv,
+    cv_templates,
     webhooks,
     profile,
     subscription,
@@ -127,6 +128,7 @@ def create_app() -> FastAPI:
 
     application.include_router(push.router, prefix="/api/v1")
     application.include_router(cv.router, prefix="/api/v1")
+    application.include_router(cv_templates.router, prefix="/api/v1")
     application.include_router(profile.router, prefix="/api/v1")
     application.include_router(subscription.router, prefix="/api/v1")
     application.include_router(boosters.router, prefix="/api/v1")
