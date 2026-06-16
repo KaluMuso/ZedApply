@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SaveJobButton } from "@/components/SaveJobButton";
 import { Icon } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/badge";
+import { slugifyCompanyName } from "@/lib/companies-api";
 import type { EmploymentType, PayFrequency, WorkArrangement } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -211,6 +213,7 @@ export function JobCard({
   onSaveChange,
   listingClosed = false,
 }: JobCardProps) {
+  const router = useRouter();
   const matchedSet = new Set(matchedSkills.map((s) => s.toLowerCase()));
   const hasCvContext = matchedSet.size > 0;
 
@@ -222,6 +225,10 @@ export function JobCard({
 
   const postedLabel = formatRelativeTime(postedAt);
   const href = id ? `/jobs/${id}` : undefined;
+  // PR Y1d: client-side slug. /companies/[slug] is server-rendered and
+  // returns a clean "not in directory yet" page when slug doesn't exist,
+  // so we don't need to pre-check existence.
+  const companySlug = company ? slugifyCompanyName(company) : null;
 
   const cardBody = (
     <>
@@ -248,7 +255,29 @@ export function JobCard({
             </div>
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground truncate">
-            {company || "Company not listed"}
+            {/* PR Y1d: company name → /companies/[slug]. <button> + router.push
+                instead of nested <Link> (which Next.js renders as invalid HTML)
+                + stopPropagation to keep the outer card-level Link unfired. */}
+            {company ? (
+              companySlug ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    router.push(`/companies/${companySlug}`);
+                  }}
+                  className="text-left hover:underline focus-visible:underline outline-none"
+                  aria-label={`View ${company} profile`}
+                >
+                  {company}
+                </button>
+              ) : (
+                <span>{company}</span>
+              )
+            ) : (
+              <span>Company not listed</span>
+            )}
             {location ? (
               <span>
                 {" "}
