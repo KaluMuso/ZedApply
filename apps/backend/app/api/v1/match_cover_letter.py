@@ -20,6 +20,15 @@ router = APIRouter(prefix="/matches", tags=["Matching"])
 _WORD_SOFT_LIMIT = 600
 
 
+def _is_paid_tier_for_premium_llm(tier: str | None) -> bool:
+    """PR V.5: any tier other than 'free' is eligible for the premium LLM.
+
+    Centralised match for the cover letter path so PR V's
+    matches.py:_is_paid_tier_for_premium_llm rule stays consistent here.
+    """
+    return (tier or "free").strip().lower() != "free"
+
+
 class CoverLetterVersionSummary(BaseModel):
     id: str
     version_number: int
@@ -57,6 +66,9 @@ class MatchCoverLetterGenerateResponse(BaseModel):
     word_count: int
     version_id: str
     version_number: int
+    # PR V.5: surface which model produced the output so the frontend can
+    # render a small "Generated with Gemini 2.5 Pro" badge for paid users.
+    model: Optional[str] = None
 
 
 def _format_version_label(row: dict) -> str:
@@ -172,7 +184,10 @@ async def generate_cover_letter_for_match(
     current_user: dict = Depends(get_current_user),
     supabase=Depends(get_supabase),
 ):
-    """Generate a tailored cover letter and persist as a new AI version."""
+    """Generate a tailored cover letter and persist as a new AI version.
+
+    PR V.5: paid tiers (anything not 'free') get llm_model_premium routing.
+    """
     user_id = current_user["id"]
     await verify_tier_access(
         FEATURE_COVER_LETTER,
@@ -180,6 +195,21 @@ async def generate_cover_letter_for_match(
         supabase,
         is_superadmin=is_superadmin(current_user),
     )
+
+    # PR V.5: fetch subscription_tier inline (get_current_user only selects
+    # id/phone/role). Endpoint is rate-limited 5/min so the extra SELECT is
+    # bounded.
+    tier_res = (
+        supabase.table("users")
+        .select("subscription_tier")
+        .eq("id", user_id)
+        .limit(1)
+        .execute()
+    )
+    user_tier = (
+        tier_res.data[0].get("subscription_tier") if tier_res.data else None
+    )
+    is_premium = _is_paid_tier_for_premium_llm(user_tier)
 
     match_row = assert_match_owned(user_id, match_id, supabase)
     job_id = match_row.get("job_id")
@@ -218,6 +248,7 @@ async def generate_cover_letter_for_match(
             job_title=job["title"],
             job_description=job.get("description") or "",
             company=job.get("company"),
+            is_premium_tier=is_premium,
         )
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -243,4 +274,5 @@ async def generate_cover_letter_for_match(
         word_count=int(result.get("word_count") or _word_count(content)),
         version_id=str(version_row["id"]),
         version_number=int(version_row["version_number"]),
+        model=result.get("model"),
     )
