@@ -384,10 +384,10 @@ async def get_preview_html(
             detail="CV generation does not contain structured sections. Please re-generate your CV.",
         )
 
-    # Fetch user details (name, email, phone, location, skills, preferences)
+    # Fetch user details (name, email, phone, location, preferences)
     user_res = (
         supabase.table("users")
-        .select("full_name, email, phone, location, skills, cv_template_preference, cv_show_photo, cv_photo_storage_path")
+        .select("full_name, email, phone, location, cv_template_preference, cv_show_photo, cv_photo_storage_path")
         .eq("id", owner_user_id)
         .limit(1)
         .execute()
@@ -395,6 +395,19 @@ async def get_preview_html(
     if not user_res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User profile not found.")
     user = user_res.data[0]
+
+    # Fetch user skills from user_skills table
+    skills_res = (
+        supabase.table("user_skills")
+        .select("skills(name)")
+        .eq("user_id", owner_user_id)
+        .execute()
+    )
+    skills = [
+        s["skills"]["name"]
+        for s in (skills_res.data or [])
+        if isinstance(s, dict) and s.get("skills") and isinstance(s["skills"], dict) and s["skills"].get("name")
+    ]
 
     # Resolve preferences (default from db if query params absent)
     effective_template_id = template_id or user.get("cv_template_preference") or "classic"
@@ -421,7 +434,7 @@ async def get_preview_html(
             show_photo=effective_show_photo,
             photo_url=photo_url,
             job_title=row.get("job_title") or "",
-            skills=user.get("skills") or [],
+            skills=skills,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

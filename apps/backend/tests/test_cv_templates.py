@@ -168,17 +168,25 @@ class TestCvTemplates:
             "email": "chileshe@domain.zm",
             "phone": "+260971234567",
             "location": "Lusaka",
-            "skills": ["React", "FastAPI"],
             "cv_template_preference": "modern",
             "cv_show_photo": False,
             "cv_photo_storage_path": None,
         }]
+
+        # Mock user_skills table query
+        mock_skills_query = MagicMock()
+        mock_skills_query.select.return_value.eq.return_value.execute.return_value.data = [
+            {"skills": {"name": "React"}},
+            {"skills": {"name": "FastAPI"}},
+        ]
 
         def table_selector(name):
             if name == "cv_generations":
                 return mock_gen_query
             elif name == "users":
                 return mock_user_query
+            elif name == "user_skills":
+                return mock_skills_query
             return MagicMock()
 
         fake_supabase.table = table_selector
@@ -213,17 +221,24 @@ class TestCvTemplates:
             "email": "chileshe@domain.zm",
             "phone": "+260971234567",
             "location": "Lusaka",
-            "skills": ["React", "FastAPI"],
             "cv_template_preference": "modern",
             "cv_show_photo": False,
             "cv_photo_storage_path": None,
         }]
+
+        mock_skills_query = MagicMock()
+        mock_skills_query.select.return_value.eq.return_value.execute.return_value.data = [
+            {"skills": {"name": "React"}},
+            {"skills": {"name": "FastAPI"}},
+        ]
 
         def table_selector(name):
             if name == "cv_generations":
                 return mock_gen_query
             elif name == "users":
                 return mock_user_query
+            elif name == "user_skills":
+                return mock_skills_query
             return MagicMock()
 
         fake_supabase.table = table_selector
