@@ -23,13 +23,13 @@ export interface BusinessProfile {
   updated_at: string;
 }
 
-export interface BusinessProfileUpsert {
+export type BusinessProfileUpsert = {
   company_name?: string;
   phone_number?: string;
   industry_tags?: string[];
   operating_provinces?: string[];
   company_bio?: string | null;
-}
+};
 
 export const businessProfileApi = {
   /** Returns null when the user hasn't set up a profile yet (backend 404). */

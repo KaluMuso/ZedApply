@@ -164,7 +164,7 @@ export default function AuthPageClient() {
     } finally {
       setLoading(false);
     }
-  }, [fullPhone, fullName, handleOtpRequestError, isFreeTier, loading, otpChannel, resendIn]);
+  }, [fullPhone, fullName, email, handleOtpRequestError, isFreeTier, loading, otpChannel, resendIn]);
 
   const verifyOtp = useCallback(
     async (code: string) => {
