@@ -181,6 +181,15 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
     payload = body.get("payload", {})
 
+    # PR Z3: NOWEB engine sometimes fires `message` for the bot's own
+    # outgoing messages. Without this filter the handler treats those
+    # as user input, looks up the bot's number (no user found), and
+    # sends "haven't signed up" replies back to the bot itself — a
+    # silent self-loop that's only visible in the bot's "Message
+    # yourself" chat. Belt-and-braces drop-on-fromMe.
+    if payload.get("fromMe") is True:
+        return {"status": "ignored_self"}
+
     # Slice F: WhatsApp channel ingest branch. When the configured jobs
     # channel posts a message AND the feature flag is on, route to the
     # structured-output extractor → _ingest_one_job pipeline instead of
