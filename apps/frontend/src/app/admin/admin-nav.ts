@@ -10,6 +10,7 @@ export type AdminSection =
   | "faqs"
   | "legal"
   | "scrape-targets"
+  | "data-ingest"
   | "referrals";
 
 export const ADMIN_NAV: {
@@ -74,7 +75,7 @@ export const ADMIN_NAV: {
   },
   {
     slug: "legal",
-    label: "Legal",
+    label: "Legal Docs",
     description: "Edit privacy, terms, cookies, and refund pages",
     href: "/admin/legal",
   },
@@ -83,6 +84,12 @@ export const ADMIN_NAV: {
     label: "Scrape Targets",
     description: "Manage dynamic scraping targets",
     href: "/admin/scrape-targets",
+  },
+  {
+    slug: "data-ingest",
+    label: "Data Ingest",
+    description: "Import CSVs and trigger background extraction pipelines",
+    href: "/admin/data-ingest",
   },
   {
     slug: "referrals",

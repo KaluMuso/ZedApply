@@ -445,3 +445,67 @@ async def list_active_procurement_sources(
     res = supabase.table("procurement_sources").select("id, tender_url, priority_score").eq("is_active", True).not_.is_("tender_url", "null").execute()
     return [ActiveSourceInfo(**r) for r in res.data or []]
 
+import uuid
+
+class TenderIngestPipelineStartResponse(BaseModel):
+    run_id: str
+    status: str
+    started_at: str
+    sources_queued: int
+
+class TenderIngestPipelineStatusResponse(BaseModel):
+    run_id: str
+    status: str
+    started_at: str
+    finished_at: str | None = None
+    sources_queued: int
+    tenders_inserted: int
+    tenders_updated: int
+    errors_count: int
+
+@router.post("/tenders/ingest-pipeline", response_model=TenderIngestPipelineStartResponse)
+async def start_ingest_pipeline(
+    background_tasks: BackgroundTasks,
+    _admin: dict = Depends(require_admin),
+    supabase: Client = Depends(get_supabase),
+):
+    run_id = str(uuid.uuid4())
+    
+    # We need to know how many sources will be queued
+    res = supabase.table("procurement_sources").select("id").eq("is_active", True).not_.is_("tender_url", "null").execute()
+    sources_queued = len(res.data or [])
+
+    from datetime import datetime, timezone
+    started_at = datetime.now(timezone.utc).isoformat()
+
+    # Pass run_id to the pipeline
+    background_tasks.add_task(ingest_tenders_pipeline, supabase, None, run_id)
+
+    return TenderIngestPipelineStartResponse(
+        run_id=run_id,
+        status="started",
+        started_at=started_at,
+        sources_queued=sources_queued
+    )
+
+@router.get("/tenders/ingest-pipeline/{run_id}", response_model=TenderIngestPipelineStatusResponse)
+async def get_ingest_pipeline_status(
+    run_id: str,
+    _admin: dict = Depends(require_admin),
+    supabase: Client = Depends(get_supabase),
+):
+    res = supabase.table("tender_ingestion_runs").select("*").eq("id", run_id).execute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Run not found")
+        
+    data = res.data[0]
+    return TenderIngestPipelineStatusResponse(
+        run_id=data["id"],
+        status=data["status"],
+        started_at=data["started_at"],
+        finished_at=data.get("finished_at"),
+        sources_queued=data.get("sources_queued", 0),
+        tenders_inserted=data.get("tenders_inserted", 0),
+        tenders_updated=data.get("tenders_updated", 0),
+        errors_count=data.get("errors_count", 0)
+    )
