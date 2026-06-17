@@ -155,6 +155,11 @@ _FOREIGN_COUNTRY_RE = _re.compile(
     _re.IGNORECASE,
 )
 
+_ZAMBIA_GEO_RE = _re.compile(
+    r"\b(Zambia|Zambian|Lusaka|Copperbelt|Ndola|Kitwe|Choma|Livingstone|Solwezi|Kabwe|Chipata|Kasama|Mansa|Mongu|Chinsali|ZMB)\b",
+    _re.IGNORECASE,
+)
+
 def _extract_linkedin_job_id(*urls: str | None) -> str | None:
     """Return the numeric LinkedIn job ID from any of the URLs, or None.
 
@@ -170,16 +175,16 @@ def _extract_linkedin_job_id(*urls: str | None) -> str | None:
     return None
 
 
-def _is_foreign_company(company: str | None) -> bool:
-    """True when the company name mentions a non-Zambian country (PR L).
+def _is_foreign_job(title: str, company: str | None, location: str | None) -> bool:
+    """True when the job appears to be purely foreign.
 
-    Catches: "Stanbic Bank Tanzania", "ITM Tanzania Limited",
-    "Action Against Hunger (ACF) - Pakistan", "Save the Children Kenya".
-    Admins force-publish exceptions via admin_published=true.
+    Catches: "Stanbic Bank Tanzania", "Action Against Hunger (ACF) - Pakistan".
+    Spares Zambia-relevant roles: "World Bank Zambia office", "AfDB Lusaka".
     """
-    if not company:
+    text = f"{title} | {company or ''} | {location or ''}"
+    if not _FOREIGN_COUNTRY_RE.search(text):
         return False
-    return bool(_FOREIGN_COUNTRY_RE.search(company))
+    return not bool(_ZAMBIA_GEO_RE.search(text))
 
 
 def _has_text(value: str | None) -> bool:
@@ -956,16 +961,16 @@ async def _ingest_one_job(
                     return "ingested", ""
                 return last_status, last_detail
 
-        # PR F: Reject companies whose name ends with a foreign-country
+        # PR F: Reject companies/roles whose name ends with a foreign-country
         # suffix ("Action Against Hunger (ACF) - Pakistan" etc). These
         # are LinkedIn Zambia search results leaking jobs from neighbour
         # countries; surfacing them would frustrate Zambian users who
         # can't apply. Runs early so we skip embedding + LLM costs.
-        if _is_foreign_company(job.company):
+        if _is_foreign_job(job.title, job.company, job.location):
             logger.info(
-                "ingest_one_job: skipped foreign-country company "
-                "(title=%r company=%r)",
-                job.title, job.company,
+                "ingest_one_job: skipped foreign-country job "
+                "(title=%r company=%r location=%r)",
+                job.title, job.company, job.location,
             )
             return "skipped", "foreign_country"
 
