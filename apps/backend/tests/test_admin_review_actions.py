@@ -22,7 +22,8 @@ def test_admin_review_jobs_dismiss(client, admin_headers, fake_supabase):
         json=payload,
         headers=admin_headers
     )
-    assert resp.status_code == 204
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "dismissed"
 
 
 def test_admin_review_jobs_patch(client, admin_headers, fake_supabase):

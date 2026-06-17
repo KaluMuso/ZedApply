@@ -170,45 +170,6 @@ async def list_review_jobs(
     )
 
 
-@router.post("/review-jobs/{job_id}/dismiss", status_code=204)
-async def dismiss_review_job(
-    job_id: str,
-    body: AdminJobDismissRequest,
-    current_user: dict = Depends(require_admin),
-    supabase=Depends(get_supabase),
-):
-    """Dismiss a job from the review queue with a reason."""
-    existing = supabase.table("jobs").select("id").eq("id", job_id).single().execute()
-    if not existing.data:
-        raise HTTPException(status_code=404, detail="Job not found")
-
-    now = datetime.now(timezone.utc).isoformat()
-    # Write audit log
-    supabase.table("admin_review_actions").insert({
-        "job_id": job_id,
-        "admin_user_id": current_user["id"],
-        "action": "dismiss",
-        "reason": body.reason,
-        "reason_code": body.reason_code,
-        "created_at": now
-    }).execute()
-
-    # Update job
-    result = supabase.table("jobs").update({
-        "is_active": False,
-        "review_reason": "dismissed",
-        "admin_review_reason": body.reason_code or "dismissed",
-        "is_review_required": False,
-        "admin_reviewed_at": now,
-        "admin_reviewed_by_user_id": current_user["id"],
-        "updated_at": now,
-        "updated_by_user_id": current_user["id"]
-    }).eq("id", job_id).execute()
-
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Job not found")
-
-
 @router.patch("/review-jobs/{job_id}")
 async def update_review_job(
     job_id: str,
@@ -295,7 +256,7 @@ async def update_review_job(
 
 
 @router.post("/review-jobs/{job_id}/dismiss")
-async def dismiss_review_job(
+async def dismiss_review_queue_job(
     job_id: str,
     body: AdminJobDismissRequest,
     current_user: dict = Depends(require_admin),
