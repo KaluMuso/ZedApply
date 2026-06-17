@@ -1455,6 +1455,8 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         company: { type: string }
+        company_id: { type: string, format: uuid, nullable: true }
+        company_slug: { type: string, nullable: true }
         location: { type: string }
         description: { type: string }
         description_markdown:

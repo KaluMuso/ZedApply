@@ -412,6 +412,9 @@ class Job(BaseModel):
     id: str
     title: str
     company: Optional[str] = None
+    company_id: Optional[str] = None
+    company_slug: Optional[str] = None
+    companies: Optional[dict[str, Any]] = Field(None, exclude=True)
     location: Optional[str] = None
     description: str
     description_markdown: Optional[str] = None
@@ -487,6 +490,17 @@ class Job(BaseModel):
         if isinstance(v, list):
             return [str(x) for x in v if x is not None and str(x).strip()]
         return []
+
+    @model_validator(mode="before")
+    @classmethod
+    def _flatten_company_slug(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            comps = data.get("companies")
+            if isinstance(comps, dict) and "slug" in comps:
+                data["company_slug"] = comps["slug"]
+            elif isinstance(comps, list) and comps:
+                data["company_slug"] = comps[0].get("slug")
+        return data
 
 
 class JobEnrichPatch(BaseModel):

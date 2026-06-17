@@ -785,6 +785,7 @@ export default function JobsPageClient() {
                 id={job.id}
                 title={job.title}
                 company={job.company}
+                companySlug={job.company_slug}
                 location={job.location}
                 skills={job.skills}
                 closingDate={job.closing_date}

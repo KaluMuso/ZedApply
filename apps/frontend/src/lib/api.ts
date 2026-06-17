@@ -1660,6 +1660,8 @@ export interface Job {
   id: string;
   title: string;
   company: string | null;
+  company_id?: string | null;
+  company_slug?: string | null;
   location: string | null;
   closing_date: string | null;
   posted_at?: string | null;
