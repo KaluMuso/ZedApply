@@ -182,7 +182,7 @@ describe("computeProfileCompleteness", () => {
     const ok = computeProfileCompleteness({ profile: baseProfile(), preferences: prefs });
     expect(ok.items.find((i) => i.id === "languages")?.complete).toBe(true);
 
-    prefs.languages = [{ language: "Bemba", proficiency: "" }];
+    prefs.languages = [{ language: "Bemba", proficiency: "" as any }];
     const bad = computeProfileCompleteness({ profile: baseProfile(), preferences: prefs });
     expect(bad.items.find((i) => i.id === "languages")?.complete).toBe(false);
   });

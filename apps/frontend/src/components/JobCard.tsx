@@ -207,6 +207,7 @@ export function JobCard({
   workArrangement,
   hybridDaysPerWeek,
   payFrequency,
+  companySlug,
   matchScore,
   matchedSkills = [],
   saveToken,

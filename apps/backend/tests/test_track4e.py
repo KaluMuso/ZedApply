@@ -267,8 +267,46 @@ def test_admin_review_overview_returns_counts(client: TestClient, admin_headers:
     body = res.json()
     assert body["need_review"] == 42
     assert "active_public" in body
+    assert "auto_dismiss_hidden_eligible" in body
     assert "dismiss_expired_eligible" in body
     assert "active_no_deadline_pending" in body
+
+
+def test_dismiss_review_job(client: TestClient, admin_headers: dict, fake_supabase):
+    from tests.conftest import FakeSupabaseQuery
+    from app.core.deps import require_admin
+    from main import app
+
+    updates: list[dict] = []
+
+    class TrackingQuery(FakeSupabaseQuery):
+        def update(self, data):
+            updates.append(data)
+            return self
+
+    fake_supabase.set_table("jobs", TrackingQuery(data=[{"id": "j-123"}]))
+    app.dependency_overrides[require_admin] = lambda: {
+        "id": "admin-1",
+        "role": "admin",
+    }
+    with patch("app.api.v1.admin_review_jobs.get_supabase", return_value=fake_supabase):
+        res = client.post(
+            "/api/v1/admin/review-jobs/j-123/dismiss",
+            headers=admin_headers,
+            json={"reason": "Not a real job", "reason_code": "spam"},
+        )
+    
+    app.dependency_overrides.pop(require_admin, None)
+    assert res.status_code == 200
+    assert res.json()["status"] == "dismissed"
+    
+    assert len(updates) == 1
+    updated = updates[0]
+    assert updated["is_active"] is False
+    assert updated["is_review_required"] is False
+    assert updated["admin_review_reason"] == "spam: Not a real job"
+    assert updated["review_reason"] == "spam"
+    assert updated["admin_reviewed_by_user_id"] == "admin-1"
 
 
 def test_admin_review_queue_preset_unknown(client: TestClient, admin_headers: dict, fake_supabase):

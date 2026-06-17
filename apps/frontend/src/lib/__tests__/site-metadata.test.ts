@@ -18,7 +18,7 @@ describe("siteDefaultMetadata", () => {
       siteName: "Zed Apply",
       type: "website",
     });
-    expect(siteDefaultMetadata.openGraph?.images?.[0]).toMatchObject({
+    expect((siteDefaultMetadata.openGraph?.images as any)?.[0]).toMatchObject({
       url: "/api/og",
       width: 1200,
       height: 630,
