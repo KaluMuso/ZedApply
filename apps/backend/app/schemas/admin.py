@@ -220,6 +220,14 @@ class AdminJobReviewUpdate(BaseModel):
     apply_email: Optional[str] = None
     closing_date: Optional[date] = None
     application_instructions: Optional[str] = Field(None, max_length=2000)
+    location: Optional[str] = Field(None, max_length=255)
+    source_url: Optional[str] = Field(None, max_length=2000)
+    employment_type: Optional[str] = Field(None, max_length=50)
+    salary_text: Optional[str] = Field(None, max_length=255)
+
+class AdminJobDismissRequest(BaseModel):
+    reason: str = Field(..., max_length=1000)
+    reason_code: Optional[str] = Field(None, pattern="^(foreign_country|duplicate|spam|closed|low_quality|other)$")
 
 
 class AdminPaymentRow(BaseModel):

@@ -15,6 +15,10 @@ type Draft = {
   apply_url: string;
   apply_email: string;
   closing_date: string;
+  location: string;
+  source_url: string;
+  employment_type: string;
+  salary_text: string;
 };
 
 type QueuePreset = "all" | "active_no_deadline";
@@ -25,7 +29,7 @@ const PRESET_LABELS: Record<QueuePreset, string> = {
 };
 
 function emptyDraft(): Draft {
-  return { title: "", company: "", description: "", apply_url: "", apply_email: "", closing_date: "" };
+  return { title: "", company: "", description: "", apply_url: "", apply_email: "", closing_date: "", location: "", source_url: "", employment_type: "", salary_text: "" };
 }
 
 export function ReviewJobsTab({ token }: { token: string }) {
@@ -44,6 +48,11 @@ export function ReviewJobsTab({ token }: { token: string }) {
   const [scrapeCompany, setScrapeCompany] = useState("");
   const [scrapeLocation, setScrapeLocation] = useState("");
   const [scraping, setScraping] = useState(false);
+  
+  const [dismissModalOpen, setDismissModalOpen] = useState(false);
+  const [dismissJobId, setDismissJobId] = useState("");
+  const [dismissReason, setDismissReason] = useState("");
+  const [dismissReasonCode, setDismissReasonCode] = useState<string>("other");
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
@@ -67,6 +76,10 @@ export function ReviewJobsTab({ token }: { token: string }) {
               apply_url: "",
               apply_email: "",
               closing_date: "",
+              location: job.location || "",
+              source_url: job.source_url || "",
+              employment_type: "",
+              salary_text: "",
             };
           }
         }
@@ -121,23 +134,38 @@ export function ReviewJobsTab({ token }: { token: string }) {
     }
   };
 
-  const dismissJob = async (jobId: string) => {
-    setSavingIds((prev) => new Set(prev).add(jobId));
+  const openDismissModal = (jobId: string) => {
+    setDismissJobId(jobId);
+    setDismissReason("");
+    setDismissReasonCode("other");
+    setDismissModalOpen(true);
+  };
+
+  const confirmDismiss = async () => {
+    if (!dismissJobId || !dismissReason.trim()) {
+      notify.error("Please provide a reason.");
+      return;
+    }
+    setSavingIds((prev) => new Set(prev).add(dismissJobId));
     try {
-      await admin.dismissTrack4eReviewJob(token, jobId);
+      await admin.dismissTrack4eReviewJob(token, dismissJobId, {
+        reason: dismissReason.trim(),
+        reason_code: dismissReasonCode,
+      });
       notify.custom.success("Job dismissed.");
       setSelected((prev) => {
         const next = new Set(prev);
-        next.delete(jobId);
+        next.delete(dismissJobId);
         return next;
       });
+      setDismissModalOpen(false);
       await loadQueue();
     } catch (e) {
       notify.error(e instanceof Error ? e.message : "Failed to dismiss job");
     } finally {
       setSavingIds((prev) => {
         const n = new Set(prev);
-        n.delete(jobId);
+        n.delete(dismissJobId);
         return n;
       });
     }
@@ -472,6 +500,38 @@ export function ReviewJobsTab({ token }: { token: string }) {
                     />
                   </div>
                   <div className="sm:col-span-1">
+                    <label className="text-xs text-muted-foreground">Location</label>
+                    <Input
+                      placeholder="e.g. Lusaka, Zambia"
+                      value={draft.location}
+                      onChange={(e) => updateDraft(job.id, "location", e.target.value)}
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="text-xs text-muted-foreground">Source URL</label>
+                    <Input
+                      placeholder="https://..."
+                      value={draft.source_url}
+                      onChange={(e) => updateDraft(job.id, "source_url", e.target.value)}
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="text-xs text-muted-foreground">Employment Type</label>
+                    <Input
+                      placeholder="Full-time, Contract, etc."
+                      value={draft.employment_type}
+                      onChange={(e) => updateDraft(job.id, "employment_type", e.target.value)}
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="text-xs text-muted-foreground">Salary Text</label>
+                    <Input
+                      placeholder="e.g. ZMW 10k - 15k"
+                      value={draft.salary_text}
+                      onChange={(e) => updateDraft(job.id, "salary_text", e.target.value)}
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
                     <label className="text-xs text-muted-foreground">Closing Date</label>
                     <Input
                       type="date"
@@ -495,9 +555,9 @@ export function ReviewJobsTab({ token }: { token: string }) {
                       variant="destructive"
                       className="w-fit"
                       disabled={savingIds.has(job.id)}
-                      onClick={() => dismissJob(job.id)}
+                      onClick={() => openDismissModal(job.id)}
                     >
-                      Dismiss / Drop
+                      Dismiss ▾
                     </Button>
                     <Button
                       type="button"
@@ -540,6 +600,55 @@ export function ReviewJobsTab({ token }: { token: string }) {
           >
             Next
           </Button>
+        </div>
+      )}
+
+      {dismissModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-background rounded-lg shadow-lg w-full max-w-md p-6 flex flex-col gap-4">
+            <h2 className="text-lg font-bold">Dismiss Job</h2>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Reason Code</label>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                {[
+                  { value: "foreign_country", label: "Foreign Country" },
+                  { value: "duplicate", label: "Duplicate" },
+                  { value: "spam", label: "Spam / Junk" },
+                  { value: "closed", label: "Closed / Expired" },
+                  { value: "low_quality", label: "Low Quality" },
+                  { value: "other", label: "Other" },
+                ].map((opt) => (
+                  <label key={opt.value} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="dismissReasonCode"
+                      value={opt.value}
+                      checked={dismissReasonCode === opt.value}
+                      onChange={(e) => setDismissReasonCode(e.target.value)}
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Detailed Reason</label>
+              <textarea
+                className="w-full min-h-[100px] border rounded-md p-2 text-sm bg-transparent"
+                placeholder="Why are you dismissing this job?"
+                value={dismissReason}
+                onChange={(e) => setDismissReason(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2 mt-2">
+              <Button variant="outline" onClick={() => setDismissModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={confirmDismiss} disabled={!dismissReason.trim()}>
+                Confirm Dismiss
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>

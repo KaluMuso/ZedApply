@@ -1119,10 +1119,10 @@ export const admin = {
       `/admin/review-jobs/${encodeURIComponent(jobId)}`,
       { method: "PATCH", token, body: JSON.stringify(data) }
     ),
-  dismissTrack4eReviewJob: (token: string, jobId: string) =>
-    apiFetch<{ id: string; is_active: boolean }>(
-      `/admin/jobs/${encodeURIComponent(jobId)}/dismiss`,
-      { method: "POST", token, body: "{}" }
+  dismissTrack4eReviewJob: (token: string, jobId: string, data: { reason: string; reason_code?: string }) =>
+    apiFetch<void>(
+      `/admin/review-jobs/${encodeURIComponent(jobId)}/dismiss`,
+      { method: "POST", token, body: JSON.stringify(data) }
     ),
   forceDeepEnrich: (token: string, jobId: string) =>
     apiFetch<{ enriched: boolean; outcome: string; deep_enriched_at: string | null }>(
