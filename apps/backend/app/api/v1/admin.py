@@ -8,7 +8,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
@@ -53,7 +53,10 @@ from app.schemas.admin import (
     AdminJobReviewUpdate,
     AdminScrapeLinkRequest,
     AdminScrapeLinkResponse,
+    AdminIngestUrlRequest,
+    AdminIngestUrlResponse,
 )
+from app.core.rate_limit import limiter
 from app.schemas.jobs import AdminJobCreate, AdminJobUpdate, Job
 from app.core.tier_gating import get_effective_match_limit
 from app.services.tier_config import get_tier_limits
@@ -2231,4 +2234,105 @@ async def admin_scrape_link(
         jobs_found=len(roles),
         jobs_ingested=ingested,
         details=details,
+    )
+
+
+@router.post("/jobs/ingest-url", response_model=AdminIngestUrlResponse)
+@limiter.limit("10/minute")
+async def admin_jobs_ingest_url(
+    request: Request,
+    body: AdminIngestUrlRequest,
+    supabase=Depends(get_supabase),
+    current_user: dict = Depends(require_admin),
+):
+    """Manually fetch and ingest a single job from a URL (PR M)."""
+    from app.services.deep_enrich import fetch_source_page
+    from app.services.job_page_text_extractor import extract_page_text_for_description, is_form_gated_page
+    from app.services.job_extractor import extract_job_from_message
+    from app.api.v1.jobs import _is_foreign_job, _ingest_one_job, _build_aggregator_blacklist
+    from app.schemas.jobs import JobCreate
+
+    url = body.url.strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Invalid URL scheme.")
+
+    # Dedup by source_url before fetching
+    existing = supabase.table("jobs").select("id").eq("source_url", url).execute()
+    if existing.data:
+        raise HTTPException(status_code=409, detail=existing.data[0]["id"])
+
+    try:
+        status_code, html = await fetch_source_page(url)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Failed to fetch URL: {str(e)[:200]}")
+
+    if status_code >= 400 or not html:
+        raise HTTPException(status_code=502, detail=f"HTTP {status_code} fetching URL.")
+
+    if is_form_gated_page(url, html):
+        raise HTTPException(status_code=422, detail="Form-only page detected. Please paste the source job posting URL instead.")
+
+    page_text = extract_page_text_for_description(html, url)
+    if len(page_text) < 80:
+        raise HTTPException(status_code=400, detail="Not enough content extracted from page.")
+
+    extracted = await extract_job_from_message(page_text, supabase=supabase)
+    if not extracted:
+        raise HTTPException(status_code=422, detail="Could not extract a job title or details.")
+
+    if not extracted.title:
+        raise HTTPException(status_code=422, detail="Could not extract a job title.")
+
+    company = body.override_company or extracted.company
+    location = body.override_location or extracted.location
+
+    if _is_foreign_job(extracted.title, company, location):
+        return AdminIngestUrlResponse(
+            status="excluded_foreign_country",
+            title=extracted.title,
+            company=company,
+            extraction_warnings=["Excluded by foreign-country filter."]
+        )
+
+    job_create = JobCreate(
+        title=extracted.title,
+        company=company,
+        location=location,
+        description=extracted.description,
+        apply_url=extracted.apply_url or url,
+        apply_email=extracted.apply_email,
+        closing_date=extracted.closing_date,
+        skills_required=extracted.skills_required,
+        employment_type=extracted.employment_type,
+        work_arrangement=extracted.work_arrangement,
+        benefits=extracted.benefits,
+        application_instructions=extracted.application_instructions,
+        tools_tech_stack=extracted.tools_tech_stack,
+        salary_text=extracted.salary_text,
+        source="manual",
+        source_url=url,
+    )
+
+    from app.core.config import get_settings
+    settings = get_settings()
+    blacklist = _build_aggregator_blacklist(settings)
+    ingest_status, detail = await _ingest_one_job(supabase, job_create, blacklist)
+
+    inserted = supabase.table("jobs").select("id").eq("source_url", url).execute()
+    job_id = inserted.data[0]["id"] if inserted.data else None
+    
+    if job_id:
+        supabase.table("jobs").update({
+            "is_review_required": True,
+            "review_reason": "manual_ingest",
+            "admin_review_reason": "pending_admin",
+            "is_active": False
+        }).eq("id", job_id).execute()
+
+    return AdminIngestUrlResponse(
+        job_id=job_id,
+        status="pending_review",
+        title=extracted.title,
+        company=company,
+        extraction_warnings=[detail] if detail else []
     )

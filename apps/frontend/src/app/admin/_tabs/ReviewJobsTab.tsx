@@ -41,6 +41,8 @@ export function ReviewJobsTab({ token }: { token: string }) {
   const [bulkClearing, setBulkClearing] = useState(false);
   const [bulkActioning, setBulkActioning] = useState(false);
   const [scrapeUrl, setScrapeUrl] = useState("");
+  const [scrapeCompany, setScrapeCompany] = useState("");
+  const [scrapeLocation, setScrapeLocation] = useState("");
   const [scraping, setScraping] = useState(false);
 
   const loadQueue = useCallback(async () => {
@@ -211,12 +213,29 @@ export function ReviewJobsTab({ token }: { token: string }) {
     if (!scrapeUrl.trim()) return;
     setScraping(true);
     try {
-      const res = await admin.scrapeLink(token, { url: scrapeUrl.trim() });
-      notify.custom.success(`Ingested ${res.jobs_ingested}/${res.jobs_found} jobs.`);
+      const res = await admin.ingestUrl(token, {
+        url: scrapeUrl.trim(),
+        override_company: scrapeCompany.trim() || undefined,
+        override_location: scrapeLocation.trim() || undefined,
+      });
+      if (res.status === "excluded_foreign_country") {
+        notify.custom.info(`Excluded by foreign-country filter: ${res.extraction_warnings.join(", ")}`);
+      } else {
+        notify.custom.success(`Job ingested successfully and sent to review queue.`);
+        if (res.extraction_warnings.length > 0) {
+          notify.custom.info(res.extraction_warnings.join(", "));
+        }
+      }
       setScrapeUrl("");
+      setScrapeCompany("");
+      setScrapeLocation("");
       await loadQueue();
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : "Scrape failed");
+    } catch (e: any) {
+      if (e.status === 409) {
+        notify.error(`Duplicate job found: ${e.body?.detail || "already exists"}`);
+      } else {
+        notify.error(e instanceof Error ? e.message : "Scrape failed");
+      }
     } finally {
       setScraping(false);
     }
@@ -256,17 +275,28 @@ export function ReviewJobsTab({ token }: { token: string }) {
           <CardTitle className="text-sm">Manual Ingest</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleScrapeLink} className="flex gap-2 max-w-xl">
+          <form onSubmit={handleScrapeLink} className="flex flex-col gap-2 max-w-xl">
             <Input
-              type="url"
-              placeholder="https://..."
+              placeholder="https://company.com/careers/job"
               value={scrapeUrl}
               onChange={(e) => setScrapeUrl(e.target.value)}
-              className="bg-background flex-1"
               disabled={scraping}
-              required
             />
-            <Button type="submit" size="sm" disabled={scraping}>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Override Company (Optional)"
+                value={scrapeCompany}
+                onChange={(e) => setScrapeCompany(e.target.value)}
+                disabled={scraping}
+              />
+              <Input
+                placeholder="Override Location (Optional)"
+                value={scrapeLocation}
+                onChange={(e) => setScrapeLocation(e.target.value)}
+                disabled={scraping}
+              />
+            </div>
+            <Button type="submit" disabled={scraping || !scrapeUrl.trim()}>
               {scraping ? "Scraping…" : "Scrape & Ingest"}
             </Button>
           </form>
