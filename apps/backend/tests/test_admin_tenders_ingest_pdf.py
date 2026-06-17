@@ -20,6 +20,14 @@ def mock_ingest_deps():
             "upload": mock_upload
         }
 
+@pytest.fixture(autouse=True)
+def override_require_admin():
+    from main import app
+    from app.core.deps import require_admin
+    app.dependency_overrides[require_admin] = lambda: {"id": "admin-id", "role": "admin"}
+    yield
+    app.dependency_overrides.pop(require_admin, None)
+
 def test_admin_tenders_ingest_pdf_happy_path(client, mock_ingest_deps, admin_headers):
     # Happy path: 1 PDF -> 1 insert
     # extract_tenders_via_llm is async now in the code, but if we mock it we might need AsyncMock.

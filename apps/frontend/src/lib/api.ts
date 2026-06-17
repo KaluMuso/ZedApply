@@ -752,6 +752,11 @@ export interface AdminJobReviewRow {
   description?: string | null;
   source: string;
   source_url: string | null;
+  location: string | null;
+  apply_email: string | null;
+  closing_date: string | null;
+  employment_type: string | null;
+  salary_text: string | null;
   reasons: string[];
   is_active: boolean;
   created_at: string | null;
