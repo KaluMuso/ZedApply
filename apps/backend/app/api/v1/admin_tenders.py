@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from supabase import Client
 
@@ -35,6 +35,7 @@ from app.services.tenders_csv import (
     iter_csv_rows,
     tender_row_to_upsert,
 )
+from app.services.tender_ingestion import ingest_tenders_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -170,3 +171,31 @@ async def import_tenders_csv(
     return _TenderImportResponse(
         inserted=inserted, updated=updated, skipped=skipped, errors=errors
     )
+
+
+class _TenderIngestPipelineRequest(BaseModel):
+    source_slug: str | None = None
+
+
+@router.post("/tenders/ingest-pipeline")
+async def trigger_tender_ingest_pipeline(
+    payload: _TenderIngestPipelineRequest,
+    background_tasks: BackgroundTasks,
+    _admin: dict = Depends(require_admin),
+    supabase: Client = Depends(get_supabase),
+) -> dict:
+    """Trigger the automated end-to-end tender ingestion pipeline."""
+    if payload.source_slug:
+        # Run synchronously for a single source
+        return await ingest_tenders_pipeline(supabase, payload.source_slug)
+    
+    # Run in background for bulk
+    async def _bg_task() -> None:
+        try:
+            await ingest_tenders_pipeline(supabase, None)
+        except Exception as exc:
+            logger.exception("Background tender ingestion failed: %s", exc)
+
+    background_tasks.add_task(_bg_task)
+    return {"status": "queued", "message": "Bulk ingestion pipeline started in the background."}
+
