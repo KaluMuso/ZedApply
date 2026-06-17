@@ -11,6 +11,7 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
+from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from PyPDF2 import PdfReader
 from supabase import Client
@@ -154,7 +155,7 @@ def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
     if reference_number:
         existing = (
             supabase.table("tenders")
-            .select("id")
+            .select("id, document_urls")
             .eq("procuring_entity", procuring_entity)
             .eq("reference_number", reference_number)
             .limit(1)
@@ -163,7 +164,7 @@ def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
     else:
         existing = (
             supabase.table("tenders")
-            .select("id")
+            .select("id, document_urls")
             .eq("procuring_entity", procuring_entity)
             .eq("title", payload["title"])
             .eq("closing_date", payload["closing_date"])
@@ -173,6 +174,16 @@ def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
 
     if existing.data:
         row_id = existing.data[0]["id"]
+
+        # Merge document_urls to prevent data loss
+        existing_urls = existing.data[0].get("document_urls") or []
+        new_urls = payload.get("document_urls") or []
+        merged_urls = []
+        for u in existing_urls + new_urls:
+            if u not in merged_urls:
+                merged_urls.append(u)
+        payload["document_urls"] = merged_urls
+
         upd = supabase.table("tenders").update(payload).eq("id", row_id).execute()
         if not upd.data:
             raise RuntimeError("UPDATE returned empty.")
@@ -192,33 +203,28 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
     if not pdf_bytes:
         return 0, 0
 
-    # Mirror to Supabase Storage
-    now_str = datetime.now(timezone.utc).strftime("%Y%m%d")
-    content_hash = hashlib.sha256(pdf_bytes).hexdigest()[:8]
-    # Fallback name if URL parsing fails
-    file_name = urlparse(pdf_url).path.split("/")[-1]
-    if not file_name or not file_name.endswith(".pdf"):
-        file_name = "document.pdf"
-    storage_path = f"{source_slug}/{now_str}_{content_hash}_{file_name}"
-    
-    # Try to upload; ignore if already exists (hash collision implies same content)
-    public_url = pdf_url
-    try:
-        # Check if already exists to avoid throwing errors on re-runs
-        supabase.storage.from_("tenders").upload(
-            storage_path,
-            pdf_bytes,
-            {"content-type": "application/pdf"}
-        )
-        public_url = supabase.storage.from_("tenders").get_public_url(storage_path)
-    except Exception as exc:
-        if "Duplicate" in str(exc):
-            public_url = supabase.storage.from_("tenders").get_public_url(storage_path)
-        else:
-            logger.warning("Failed to upload PDF to Supabase Storage: %s", exc)
+    # Mirror to Supabase Storage and Extract Text synchronously in threadpool
+    def _upload_and_extract() -> tuple[str, str]:
+        url = pdf_url
+        try:
+            # Check if already exists to avoid throwing errors on re-runs
+            supabase.storage.from_("tenders").upload(
+                storage_path,
+                pdf_bytes,
+                {"content-type": "application/pdf"}
+            )
+            url = supabase.storage.from_("tenders").get_public_url(storage_path)
+        except Exception as exc:
+            if "Duplicate" in str(exc):
+                url = supabase.storage.from_("tenders").get_public_url(storage_path)
+            else:
+                logger.warning("Failed to upload PDF to Supabase Storage: %s", exc)
 
-    # Extract Text
-    text = extract_text_from_pdf(pdf_bytes)
+        # Extract Text
+        ext_text = extract_text_from_pdf(pdf_bytes)
+        return url, ext_text
+
+    public_url, text = await run_in_threadpool(_upload_and_extract)
     if not text:
         return 0, 0
 
@@ -257,7 +263,7 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
         
         try:
             payload = tender_row_to_upsert(csv_row)
-            res = _upsert_ingested_tender(supabase, payload)
+            res = await run_in_threadpool(_upsert_ingested_tender, supabase, payload)
             if res == "inserted":
                 inserted += 1
             else:
@@ -274,20 +280,24 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
     If source_slug is provided, only targets that source. Otherwise targets all active sources
     with a populated tender_url.
     """
-    query = supabase.table("procurement_sources").select("*").eq("is_active", True).not_.is_("tender_url", "null")
-    if source_slug:
-        query = query.eq("slug", source_slug)
+    def _get_sources() -> list[dict]:
+        query = supabase.table("procurement_sources").select("*").eq("is_active", True).not_.is_("tender_url", "null")
+        if source_slug:
+            query = query.eq("slug", source_slug)
+        res = query.execute()
+        return res.data or []
         
-    res = query.execute()
-    sources = res.data or []
+    sources = await run_in_threadpool(_get_sources)
 
     if run_id:
         try:
-            supabase.table("tender_ingestion_runs").insert({
-                "id": run_id,
-                "status": "running",
-                "sources_queued": len(sources)
-            }).execute()
+            def _insert_run():
+                supabase.table("tender_ingestion_runs").insert({
+                    "id": run_id,
+                    "status": "running",
+                    "sources_queued": len(sources)
+                }).execute()
+            await run_in_threadpool(_insert_run)
         except Exception as e:
             logger.error("Failed to insert run %s: %s", run_id, e)
 
@@ -320,11 +330,13 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
             
             if run_id:
                 try:
-                    supabase.table("tender_ingestion_runs").update({
-                        "tenders_inserted": total_inserted,
-                        "tenders_updated": total_updated,
-                        "errors_count": errors_count
-                    }).eq("id", run_id).execute()
+                    def _update_run():
+                        supabase.table("tender_ingestion_runs").update({
+                            "tenders_inserted": total_inserted,
+                            "tenders_updated": total_updated,
+                            "errors_count": errors_count
+                        }).eq("id", run_id).execute()
+                    await run_in_threadpool(_update_run)
                 except Exception as e:
                     pass
             
@@ -341,10 +353,12 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
         if run_id:
             try:
                 from datetime import datetime, timezone
-                supabase.table("tender_ingestion_runs").update({
-                    "status": "complete",
-                    "finished_at": datetime.now(timezone.utc).isoformat()
-                }).eq("id", run_id).execute()
+                def _complete_run():
+                    supabase.table("tender_ingestion_runs").update({
+                        "status": "complete",
+                        "finished_at": datetime.now(timezone.utc).isoformat()
+                    }).eq("id", run_id).execute()
+                await run_in_threadpool(_complete_run)
             except Exception:
                 pass
                 
@@ -352,10 +366,12 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
         if run_id:
             try:
                 from datetime import datetime, timezone
-                supabase.table("tender_ingestion_runs").update({
-                    "status": "failed",
-                    "finished_at": datetime.now(timezone.utc).isoformat()
-                }).eq("id", run_id).execute()
+                def _fail_run():
+                    supabase.table("tender_ingestion_runs").update({
+                        "status": "failed",
+                        "finished_at": datetime.now(timezone.utc).isoformat()
+                    }).eq("id", run_id).execute()
+                await run_in_threadpool(_fail_run)
             except Exception:
                 pass
         raise exc
