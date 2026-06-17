@@ -221,6 +221,13 @@ class AdminJobReviewUpdate(BaseModel):
     closing_date: Optional[date] = None
     application_instructions: Optional[str] = Field(None, max_length=2000)
 
+class AdminJobDismissRequest(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=1000)
+    reason_code: Optional[str] = Field(
+        None,
+        description="Optional category (foreign_country, duplicate, spam, closed, low_quality, other)"
+    )
+
 
 class AdminPaymentRow(BaseModel):
     id: str

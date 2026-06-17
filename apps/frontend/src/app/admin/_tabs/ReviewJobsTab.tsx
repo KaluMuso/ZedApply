@@ -15,6 +15,8 @@ type Draft = {
   apply_url: string;
   apply_email: string;
   closing_date: string;
+  dismiss_reason_code: string;
+  dismiss_reason: string;
 };
 
 type QueuePreset = "all" | "active_no_deadline";
@@ -25,7 +27,7 @@ const PRESET_LABELS: Record<QueuePreset, string> = {
 };
 
 function emptyDraft(): Draft {
-  return { title: "", company: "", description: "", apply_url: "", apply_email: "", closing_date: "" };
+  return { title: "", company: "", description: "", apply_url: "", apply_email: "", closing_date: "", dismiss_reason_code: "other", dismiss_reason: "" };
 }
 
 export function ReviewJobsTab({ token }: { token: string }) {
@@ -67,6 +69,8 @@ export function ReviewJobsTab({ token }: { token: string }) {
               apply_url: "",
               apply_email: "",
               closing_date: "",
+              dismiss_reason_code: "other",
+              dismiss_reason: "",
             };
           }
         }
@@ -98,7 +102,7 @@ export function ReviewJobsTab({ token }: { token: string }) {
   const saveJob = async (jobId: string) => {
     const draft = drafts[jobId] ?? emptyDraft();
     const payload = Object.fromEntries(
-      Object.entries(draft).filter(([, v]) => typeof v === "string" && v.trim() !== "")
+      Object.entries(draft).filter(([k, v]) => typeof v === "string" && v.trim() !== "" && !k.startsWith("dismiss_"))
     );
     setSavingIds((prev) => new Set(prev).add(jobId));
     try {
@@ -122,9 +126,17 @@ export function ReviewJobsTab({ token }: { token: string }) {
   };
 
   const dismissJob = async (jobId: string) => {
+    const draft = drafts[jobId] ?? emptyDraft();
+    if (!draft.dismiss_reason.trim()) {
+      notify.error("Please provide a dismiss reason.");
+      return;
+    }
     setSavingIds((prev) => new Set(prev).add(jobId));
     try {
-      await admin.dismissTrack4eReviewJob(token, jobId);
+      await admin.dismissTrack4eReviewJob(token, jobId, {
+        reason: draft.dismiss_reason.trim(),
+        reason_code: draft.dismiss_reason_code !== "other" ? draft.dismiss_reason_code : undefined,
+      });
       notify.custom.success("Job dismissed.");
       setSelected((prev) => {
         const next = new Set(prev);
@@ -479,36 +491,60 @@ export function ReviewJobsTab({ token }: { token: string }) {
                       onChange={(e) => updateDraft(job.id, "closing_date", e.target.value)}
                     />
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 bg-muted/30 border-t border-border mt-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="w-fit"
-                      disabled={savingIds.has(job.id)}
-                      onClick={() => saveJob(job.id)}
-                    >
-                      {savingIds.has(job.id) ? "Saving…" : "Save & publish"}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      className="w-fit"
-                      disabled={savingIds.has(job.id)}
-                      onClick={() => dismissJob(job.id)}
-                    >
-                      Dismiss / Drop
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="w-fit"
-                      disabled={savingIds.has(job.id)}
-                      onClick={() => deepEnrichJob(job.id)}
-                    >
-                      {savingIds.has(job.id) ? "Enriching…" : "Deep Enrich / Split"}
-                    </Button>
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-muted/30 border-t border-border mt-2">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                      <select
+                        className="flex h-9 w-full sm:w-auto items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        value={draft.dismiss_reason_code}
+                        onChange={(e) => updateDraft(job.id, "dismiss_reason_code", e.target.value)}
+                        disabled={savingIds.has(job.id)}
+                      >
+                        <option value="other">Other</option>
+                        <option value="foreign_country">Foreign Country</option>
+                        <option value="duplicate">Duplicate</option>
+                        <option value="spam">Spam</option>
+                        <option value="closed">Closed / Expired</option>
+                        <option value="low_quality">Low Quality</option>
+                      </select>
+                      <Input
+                        placeholder="Reason for dismissal..."
+                        className="h-9 w-full sm:w-64"
+                        value={draft.dismiss_reason}
+                        onChange={(e) => updateDraft(job.id, "dismiss_reason", e.target.value)}
+                        disabled={savingIds.has(job.id)}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        className="w-full sm:w-auto"
+                        disabled={savingIds.has(job.id)}
+                        onClick={() => dismissJob(job.id)}
+                      >
+                        Dismiss / Drop
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 sm:flex-none"
+                        disabled={savingIds.has(job.id)}
+                        onClick={() => deepEnrichJob(job.id)}
+                      >
+                        {savingIds.has(job.id) ? "Enriching…" : "Deep Enrich / Split"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="flex-1 sm:flex-none"
+                        disabled={savingIds.has(job.id)}
+                        onClick={() => saveJob(job.id)}
+                      >
+                        {savingIds.has(job.id) ? "Saving…" : "Save & publish"}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

@@ -28,8 +28,6 @@ const baseMatch: MatchData = {
     company: "Acme",
     location: "Lusaka",
     closing_date: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
-    quality_score: 80,
-    skills: [],
     description: "Role description",
     is_active: true,
     visibility_status: "recently_closed",

@@ -11,6 +11,7 @@ from app.schemas.admin import (
     AdminJobReviewQueue,
     AdminJobReviewRow,
     AdminJobReviewUpdate,
+    AdminJobDismissRequest,
     AdminReviewQueueOverview,
 )
 from app.api.v1.jobs import _fingerprint, _strip_html
@@ -244,6 +245,37 @@ async def update_review_job(
     if not result.data:
         raise HTTPException(status_code=404, detail="Job not found")
     return {"id": job_id, "is_active": can_publish, "is_review_required": not can_publish}
+
+
+@router.post("/review-jobs/{job_id}/dismiss")
+async def dismiss_review_job(
+    job_id: str,
+    body: AdminJobDismissRequest,
+    current_user: dict = Depends(require_admin),
+    supabase=Depends(get_supabase),
+):
+    """Dismiss a job from the review queue with a reason."""
+    now = datetime.now(timezone.utc).isoformat()
+    reason_code = body.reason_code or "other"
+    
+    # Store both the specific typed reason and the structured code
+    admin_reason = f"{reason_code}: {body.reason}"
+    
+    result = supabase.table("jobs").update({
+        "is_active": False,
+        "is_review_required": False,
+        "admin_reviewed_at": now,
+        "admin_reviewed_by_user_id": current_user["id"],
+        "admin_review_reason": admin_reason,
+        "review_reason": reason_code,
+        "updated_at": now,
+        "updated_by_user_id": current_user["id"],
+    }).eq("id", job_id).execute()
+    
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Job not found")
+        
+    return {"id": job_id, "status": "dismissed"}
 
 
 @router.post("/review-jobs/deep-enrich-tick", response_model=DeepEnrichTickResponse)
