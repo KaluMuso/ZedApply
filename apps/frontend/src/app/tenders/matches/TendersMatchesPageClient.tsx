@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icon";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
+import { businessProfileApi } from "@/lib/business-profile-api";
 
 export interface TenderMatch {
   tender_id: string;
@@ -28,6 +29,14 @@ export default function TendersMatchesPageClient() {
   const [tenders, setTenders] = useState<TenderMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * PR Z4a: track whether the user is missing a business profile separately
+   * from match-fetch errors. The /tenders/matches RPC returns 404 in that
+   * case; older code lumped it in with `error` and always rendered an
+   * "Edit Business Profile" CTA, which confused users whose profile was
+   * fine but inventory was empty.
+   */
+  const [needsProfile, setNeedsProfile] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -38,12 +47,37 @@ export default function TendersMatchesPageClient() {
     const fetchMatches = async () => {
       try {
         setLoading(true);
+        setError(null);
+        setNeedsProfile(false);
+
+        // Probe whether the user has a business profile FIRST. Avoids the
+        // 404-from-matches ambiguity (which could mean "no profile" or
+        // "no eligible tenders" depending on the backend code path).
+        const profile = await businessProfileApi.get(token || "");
+        if (!profile) {
+          setNeedsProfile(true);
+          setTenders([]);
+          return;
+        }
+
         const data = await apiFetch<TenderMatch[]>("/tenders/matches", {
           token: token || undefined,
         });
         setTenders(data || []);
-      } catch (err: any) {
-        setError(err.message || "Failed to load tender matches.");
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          // Matches endpoint reports 404 → treat as "no profile yet" so the
+          // user gets the right CTA. (The probe above should catch this
+          // first, but defence-in-depth.)
+          setNeedsProfile(true);
+          setTenders([]);
+        } else {
+          const msg =
+            err instanceof ApiError
+              ? err.detail
+              : (err as Error).message ?? "Failed to load tender matches.";
+          setError(msg);
+        }
       } finally {
         setLoading(false);
       }
@@ -107,12 +141,25 @@ export default function TendersMatchesPageClient() {
         </div>
       )}
 
-      {tenders.length === 0 ? (
+      {/*
+        PR Z4a — three states, not two:
+          1. needsProfile         → "Set up your business profile" CTA → /settings/business-profile
+          2. tenders.length === 0 → "We're adding tenders weekly" with /tenders link, NO profile CTA
+          3. tenders found        → list
+      */}
+      {needsProfile ? (
         <EmptyState
-          title="No Matching Tenders"
-          description="Update your business profile details, industry tags, and operating provinces under Settings to refine your matches."
-          ctaText="Edit Business Profile"
+          title="Set up your business profile"
+          description="Tell us about your business — industries, operating provinces, capabilities — so we can match you with the right procurement opportunities."
+          ctaText="Set up business profile"
           ctaHref="/settings/business-profile"
+        />
+      ) : tenders.length === 0 ? (
+        <EmptyState
+          title="No matching tenders yet"
+          description="Your business profile looks good. We're actively adding tender opportunities every week — check back soon, or browse all open tenders to see what's currently live."
+          ctaText="Browse all tenders"
+          ctaHref="/tenders"
         />
       ) : (
         <div className="grid gap-4">
