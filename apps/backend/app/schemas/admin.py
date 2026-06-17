@@ -162,6 +162,20 @@ class AdminScrapeLinkResponse(BaseModel):
     details: list[str]
 
 
+class AdminIngestUrlRequest(BaseModel):
+    url: str = Field(..., max_length=2048)
+    override_company: Optional[str] = Field(None, max_length=255)
+    override_location: Optional[str] = Field(None, max_length=255)
+
+
+class AdminIngestUrlResponse(BaseModel):
+    job_id: Optional[str] = None
+    status: str
+    title: Optional[str] = None
+    company: Optional[str] = None
+    extraction_warnings: list[str] = []
+
+
 class BulkDeactivateResponse(BaseModel):
     deactivated: int
 

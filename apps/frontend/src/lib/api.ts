@@ -785,6 +785,20 @@ export interface AdminScrapeLinkResponse {
   details: string[];
 }
 
+export interface AdminIngestUrlRequest {
+  url: string;
+  override_company?: string;
+  override_location?: string;
+}
+
+export interface AdminIngestUrlResponse {
+  job_id?: string;
+  status: string;
+  title?: string;
+  company?: string;
+  extraction_warnings: string[];
+}
+
 export interface AdminPaymentRow {
   id: string;
   user_id: string;
@@ -1304,6 +1318,12 @@ export const admin = {
     ),
   scrapeLink: (token: string, data: AdminScrapeLinkRequest) =>
     apiFetch<AdminScrapeLinkResponse>("/admin/scrape-link", {
+      method: "POST",
+      token,
+      body: JSON.stringify(data),
+    }),
+  ingestUrl: (token: string, data: AdminIngestUrlRequest) =>
+    apiFetch<AdminIngestUrlResponse>("/admin/jobs/ingest-url", {
       method: "POST",
       token,
       body: JSON.stringify(data),
