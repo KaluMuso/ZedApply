@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { notify } from "@/components/ui/notify";
+import { notify } from "@/lib/toast";
 import { adminIngestApi } from "@/lib/admin-ingest-api";
 import { CsvUploadCard } from "@/components/admin/CsvUploadCard";
 import { PlayCircle, Link as LinkIcon, RefreshCw } from "lucide-react";
