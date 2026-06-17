@@ -268,7 +268,7 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
     return inserted, updated
 
 
-async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = None) -> dict[str, Any]:
+async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = None, run_id: str | None = None) -> dict[str, Any]:
     """Main orchestration pipeline for scraping tender PDFs and extracting structured data.
     
     If source_slug is provided, only targets that source. Otherwise targets all active sources
@@ -281,36 +281,84 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
     res = query.execute()
     sources = res.data or []
 
+    if run_id:
+        try:
+            supabase.table("tender_ingestion_runs").insert({
+                "id": run_id,
+                "status": "running",
+                "sources_queued": len(sources)
+            }).execute()
+        except Exception as e:
+            logger.error("Failed to insert run %s: %s", run_id, e)
+
     results = []
     total_inserted = 0
     total_updated = 0
+    errors_count = 0
 
-    for source in sources:
-        url = source["tender_url"]
-        slug = source["slug"]
-        
-        pdf_links = await fetch_pdf_links(url)
-        
-        source_inserted = 0
-        source_updated = 0
-        
-        for link in pdf_links:
-            inserted, updated = await process_pdf(link, slug, supabase)
-            source_inserted += inserted
-            source_updated += updated
+    try:
+        for source in sources:
+            url = source["tender_url"]
+            slug = source["slug"]
             
-        total_inserted += source_inserted
-        total_updated += source_updated
-        
-        results.append({
-            "source": slug,
-            "pdf_links_found": len(pdf_links),
-            "inserted": source_inserted,
-            "updated": source_updated
-        })
-        
-        # Rate limit between sources
-        await asyncio.sleep(1)
+            pdf_links = await fetch_pdf_links(url)
+            
+            source_inserted = 0
+            source_updated = 0
+            
+            for link in pdf_links:
+                try:
+                    inserted, updated = await process_pdf(link, slug, supabase)
+                    source_inserted += inserted
+                    source_updated += updated
+                except Exception as e:
+                    logger.error("Pipeline process_pdf failed for %s: %s", link, e)
+                    errors_count += 1
+                
+            total_inserted += source_inserted
+            total_updated += source_updated
+            
+            if run_id:
+                try:
+                    supabase.table("tender_ingestion_runs").update({
+                        "tenders_inserted": total_inserted,
+                        "tenders_updated": total_updated,
+                        "errors_count": errors_count
+                    }).eq("id", run_id).execute()
+                except Exception as e:
+                    pass
+            
+            results.append({
+                "source": slug,
+                "pdf_links_found": len(pdf_links),
+                "inserted": source_inserted,
+                "updated": source_updated
+            })
+            
+            # Rate limit between sources
+            await asyncio.sleep(1)
+
+        if run_id:
+            try:
+                from datetime import datetime, timezone
+                supabase.table("tender_ingestion_runs").update({
+                    "status": "complete",
+                    "finished_at": datetime.now(timezone.utc).isoformat()
+                }).eq("id", run_id).execute()
+            except Exception:
+                pass
+                
+    except Exception as exc:
+        if run_id:
+            try:
+                from datetime import datetime, timezone
+                supabase.table("tender_ingestion_runs").update({
+                    "status": "failed",
+                    "finished_at": datetime.now(timezone.utc).isoformat()
+                }).eq("id", run_id).execute()
+            except Exception:
+                pass
+        raise exc
 
     return {
         "sources_processed": len(sources),
