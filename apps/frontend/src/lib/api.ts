@@ -752,6 +752,11 @@ export interface AdminJobReviewRow {
   description?: string | null;
   source: string;
   source_url: string | null;
+  location: string | null;
+  apply_email: string | null;
+  closing_date: string | null;
+  employment_type: string | null;
+  salary_text: string | null;
   reasons: string[];
   is_active: boolean;
   created_at: string | null;
@@ -1120,7 +1125,7 @@ export const admin = {
       { method: "PATCH", token, body: JSON.stringify(data) }
     ),
   dismissTrack4eReviewJob: (token: string, jobId: string, data: { reason: string; reason_code?: string }) =>
-    apiFetch<{ id: string; status: string }>(
+    apiFetch<void>(
       `/admin/review-jobs/${encodeURIComponent(jobId)}/dismiss`,
       { method: "POST", token, body: JSON.stringify(data) }
     ),

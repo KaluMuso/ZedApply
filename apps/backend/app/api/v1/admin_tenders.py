@@ -34,8 +34,17 @@ from app.services.tenders_csv import (
     TenderRowError,
     iter_csv_rows,
     tender_row_to_upsert,
+    parse_authenticity_status,
 )
-from app.services.tender_ingestion import ingest_tenders_pipeline
+from app.services.tender_pdf_extractor import (
+    download_pdf,
+    extract_text,
+    extract_tenders_via_llm,
+    upload_to_tender_docs,
+)
+import httpx
+import re
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -172,30 +181,267 @@ async def import_tenders_csv(
         inserted=inserted, updated=updated, skipped=skipped, errors=errors
     )
 
+class TenderIngestPdfRequest(BaseModel):
+    pdf_url: str
+    procuring_entity: str | None = None
+    override_province: str | None = None
+    authenticity_status: str | None = None
+    source_url_override: str | None = None
 
-class _TenderIngestPipelineRequest(BaseModel):
-    source_slug: str | None = None
+class TenderIngestResult(BaseModel):
+    id: str | None = None
+    title: str
+    reference_number: str | None = None
 
+class TenderIngestPdfResponse(BaseModel):
+    inserted: int
+    updated: int
+    skipped: int
+    errors: list[str]
+    tenders: list[TenderIngestResult]
 
-@router.post("/tenders/ingest-pipeline")
-async def trigger_tender_ingest_pipeline(
-    payload: _TenderIngestPipelineRequest,
-    background_tasks: BackgroundTasks,
+@router.post("/tenders/ingest-pdf", response_model=TenderIngestPdfResponse)
+async def ingest_tender_pdf(
+    body: TenderIngestPdfRequest,
     _admin: dict = Depends(require_admin),
     supabase: Client = Depends(get_supabase),
-) -> dict:
-    """Trigger the automated end-to-end tender ingestion pipeline."""
-    if payload.source_slug:
-        # Run synchronously for a single source
-        return await ingest_tenders_pipeline(supabase, payload.source_slug)
-    
-    # Run in background for bulk
-    async def _bg_task() -> None:
-        try:
-            await ingest_tenders_pipeline(supabase, None)
-        except Exception as exc:
-            logger.exception("Background tender ingestion failed: %s", exc)
+) -> TenderIngestPdfResponse:
+    errors: list[str] = []
+    tenders_out: list[TenderIngestResult] = []
+    inserted = 0
+    updated = 0
+    skipped = 0
 
-    background_tasks.add_task(_bg_task)
-    return {"status": "queued", "message": "Bulk ingestion pipeline started in the background."}
+    try:
+        pdf_bytes = await download_pdf(body.pdf_url)
+    except Exception as exc:
+        logger.error("ingest-pdf download failed: %s", exc)
+        errors.append(f"Failed to download PDF: {exc}")
+        return TenderIngestPdfResponse(
+            inserted=0, updated=0, skipped=0, errors=errors, tenders=[]
+        )
+    
+    try:
+        text = extract_text(pdf_bytes)
+    except Exception as exc:
+        logger.error("ingest-pdf text extraction failed: %s", exc)
+        errors.append(f"Failed to extract text: {exc}")
+        return TenderIngestPdfResponse(
+            inserted=0, updated=0, skipped=0, errors=errors, tenders=[]
+        )
+    
+    if not text.strip():
+        errors.append("PDF text extraction returned empty string.")
+        return TenderIngestPdfResponse(
+            inserted=0, updated=0, skipped=0, errors=errors, tenders=[]
+        )
+
+    try:
+        source_url = body.source_url_override or body.pdf_url
+        extracted_list = await extract_tenders_via_llm(text, source_url)
+    except Exception as exc:
+        logger.error("ingest-pdf LLM extraction failed: %s", exc)
+        errors.append(f"LLM extraction failed: {exc}")
+        return TenderIngestPdfResponse(
+            inserted=0, updated=0, skipped=0, errors=errors, tenders=[]
+        )
+    
+    if not extracted_list:
+        errors.append("No tenders found in PDF")
+        return TenderIngestPdfResponse(
+            inserted=0, updated=0, skipped=0, errors=errors, tenders=[]
+        )
+
+    for tender_dict in extracted_list:
+        if body.procuring_entity:
+            tender_dict["procuring_entity"] = body.procuring_entity
+            
+        if body.override_province:
+            tender_dict["province"] = body.override_province
+            
+        tender_dict["source_url"] = body.source_url_override or body.pdf_url
+        
+        # Admin defaults to unverified unless specified
+        tender_dict["authenticity_status"] = parse_authenticity_status(body.authenticity_status)
+
+        # Basic validation
+        if not tender_dict.get("title") or not tender_dict.get("procuring_entity") or not tender_dict.get("closing_date") or not tender_dict.get("province"):
+            skipped += 1
+            errors.append(f"Skipped missing required fields: {tender_dict.get('title', 'Unknown Title')}")
+            continue
+
+        try:
+            result = _upsert_tender(supabase, tender_dict)
+            if result == "inserted":
+                inserted += 1
+            else:
+                updated += 1
+                
+            # Grab the id for upload
+            ref = tender_dict.get("reference_number")
+            if ref:
+                res = supabase.table("tenders").select("id, document_urls").eq("procuring_entity", tender_dict["procuring_entity"]).eq("reference_number", ref).limit(1).execute()
+            else:
+                res = supabase.table("tenders").select("id, document_urls").eq("procuring_entity", tender_dict["procuring_entity"]).eq("title", tender_dict["title"]).eq("closing_date", tender_dict["closing_date"]).limit(1).execute()
+                
+            if res.data:
+                row_id = res.data[0]["id"]
+                current_urls = res.data[0].get("document_urls") or []
+                
+                # Check if this PDF is already in document_urls to prevent duplicates
+                already_has_pdf = False
+                for doc in current_urls:
+                    if doc.get("url") == body.pdf_url or (doc.get("url", "").startswith(f"tender-docs/{row_id}")):
+                        already_has_pdf = True
+                        break
+                        
+                if not already_has_pdf:
+                    storage_path = upload_to_tender_docs(supabase, pdf_bytes, row_id, tender_dict.get("title", "document"))
+                    current_urls.append({"name": "Bidding Document", "url": storage_path})
+                    supabase.table("tenders").update({"document_urls": current_urls}).eq("id", row_id).execute()
+
+                tenders_out.append(TenderIngestResult(
+                    id=row_id, 
+                    title=tender_dict["title"], 
+                    reference_number=tender_dict.get("reference_number")
+                ))
+
+        except Exception as exc:
+            skipped += 1
+            logger.exception("tender upsert failed from PDF")
+            errors.append(f"DB Error for {tender_dict.get('title', 'Unknown')}: {exc}")
+
+    return TenderIngestPdfResponse(
+        inserted=inserted, updated=updated, skipped=skipped, errors=errors, tenders=tenders_out
+    )
+
+class ScrapeSourceResponse(BaseModel):
+    source_id: str
+    pdf_links_found: int
+    tenders_inserted: int
+    tenders_updated: int
+    errors: list[str]
+
+@router.post("/tenders/scrape-source/{source_id}", response_model=ScrapeSourceResponse)
+async def scrape_source(
+    source_id: str,
+    _admin: dict = Depends(require_admin),
+    supabase: Client = Depends(get_supabase),
+) -> ScrapeSourceResponse:
+    res = supabase.table("procurement_sources").select("id, name, tender_url").eq("id", source_id).limit(1).execute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Source not found")
+        
+    source = res.data[0]
+    tender_url = source.get("tender_url")
+    if not tender_url:
+        return ScrapeSourceResponse(
+            source_id=source_id, pdf_links_found=0, tenders_inserted=0, tenders_updated=0, errors=["No tender_url"]
+        )
+        
+    errors = []
+    pdf_links = []
+    
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
+            resp = await client.get(tender_url)
+            resp.raise_for_status()
+            html = resp.text
+            
+            # Simple regex to find PDF links
+            # We look for href="..." ending with .pdf (case insensitive)
+            matches = re.findall(r'href=[\'"]([^\'"]+\.pdf)[\'"]', html, re.IGNORECASE)
+            
+            for link in matches:
+                # Handle relative links
+                if link.startswith("http"):
+                    pdf_links.append(link)
+                elif link.startswith("/"):
+                    # construct absolute URL based on tender_url origin
+                    from urllib.parse import urlparse
+                    parsed = urlparse(tender_url)
+                    pdf_links.append(f"{parsed.scheme}://{parsed.netloc}{link}")
+                else:
+                    # just append to tender_url
+                    base = tender_url.rstrip("/")
+                    pdf_links.append(f"{base}/{link}")
+                    
+            # Remove duplicates
+            pdf_links = list(set(pdf_links))
+    except Exception as exc:
+        logger.error(f"Failed to scrape HTML from {tender_url}: {exc}")
+        errors.append(f"Failed to fetch source HTML: {exc}")
+        return ScrapeSourceResponse(
+            source_id=source_id, pdf_links_found=0, tenders_inserted=0, tenders_updated=0, errors=errors
+        )
+
+    tenders_inserted = 0
+    tenders_updated = 0
+    
+    # Process PDF links
+    for pdf_link in pdf_links:
+        # call ingest logic
+        try:
+            req = TenderIngestPdfRequest(
+                pdf_url=pdf_link,
+                procuring_entity=source["name"],
+                source_url_override=tender_url
+            )
+            # Reusing the ingest handler logic
+            result = await ingest_tender_pdf(req, _admin, supabase)
+            tenders_inserted += result.inserted
+            tenders_updated += result.updated
+            errors.extend(result.errors)
+        except Exception as exc:
+            logger.error(f"Failed to ingest PDF {pdf_link}: {exc}")
+            errors.append(f"Failed to ingest {pdf_link}: {exc}")
+            
+    # If no PDFs were found, we might want to pass the raw HTML text to the LLM (inline tenders).
+    if not pdf_links:
+        # Simple HTML tag stripping
+        text = re.sub(r'<style[^>]*>.*?</style>', '', html, flags=re.IGNORECASE | re.DOTALL)
+        text = re.sub(r'<script[^>]*>.*?</script>', '', text, flags=re.IGNORECASE | re.DOTALL)
+        text = re.sub(r'<[^>]+>', ' ', text)
+        text = re.sub(r'\s+', ' ', text).strip()
+        
+        try:
+            extracted_list = await extract_tenders_via_llm(text, tender_url)
+            for tender_dict in extracted_list:
+                tender_dict["procuring_entity"] = source["name"]
+                tender_dict["source_url"] = tender_url
+                tender_dict["authenticity_status"] = "unverified"
+                
+                if not tender_dict.get("title") or not tender_dict.get("procuring_entity") or not tender_dict.get("closing_date") or not tender_dict.get("province"):
+                    errors.append(f"Skipped missing required fields: {tender_dict.get('title')}")
+                    continue
+                    
+                result = _upsert_tender(supabase, tender_dict)
+                if result == "inserted":
+                    tenders_inserted += 1
+                else:
+                    tenders_updated += 1
+        except Exception as exc:
+            logger.error(f"Failed to extract inline tenders: {exc}")
+            errors.append(f"Failed to extract inline tenders: {exc}")
+            
+    return ScrapeSourceResponse(
+        source_id=source_id,
+        pdf_links_found=len(pdf_links),
+        tenders_inserted=tenders_inserted,
+        tenders_updated=tenders_updated,
+        errors=errors
+    )
+
+class ActiveSourceInfo(BaseModel):
+    id: str
+    tender_url: str
+    priority_score: int
+
+@router.get("/procurement-sources/active", response_model=list[ActiveSourceInfo])
+async def list_active_procurement_sources(
+    _admin: dict = Depends(require_admin),
+    supabase: Client = Depends(get_supabase),
+) -> list[ActiveSourceInfo]:
+    res = supabase.table("procurement_sources").select("id, tender_url, priority_score").eq("is_active", True).not_.is_("tender_url", "null").execute()
+    return [ActiveSourceInfo(**r) for r in res.data or []]
 
