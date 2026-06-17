@@ -23,6 +23,7 @@ describe("SaveJobButton", () => {
       save,
       unsave: vi.fn(),
       list: vi.fn(),
+      updateStatus: vi.fn(),
     });
 
     const onChange = vi.fn();
@@ -40,6 +41,7 @@ describe("SaveJobButton", () => {
       save: vi.fn(),
       unsave,
       list: vi.fn(),
+      updateStatus: vi.fn(),
     });
 
     render(<SaveJobButton jobId="j-2" saved token="tok" />);

@@ -10,7 +10,7 @@ const match = (score: number): MatchData =>
     job: { id: `j-${score}`, title: "Role", company: "Co" },
     matched_skills: [],
     missing_skills: [],
-  }) as MatchData;
+  } as unknown as MatchData);
 
 describe("buildDashboardMatchStats", () => {
   it("uses full match list length for pool count (not API default cap)", () => {
@@ -36,11 +36,9 @@ describe("buildDashboardMatchStats", () => {
         matches_unlimited: true,
       },
       {
-        tier: "super_standard",
-        matches_used: 0,
+        tier: "pro",
         matches_limit: UNLIMITED_MATCHES,
         matches_unlimited: true,
-        remaining_quota: UNLIMITED_MATCHES,
       },
     );
     expect(result.quota.matchesUsed).toBe(10);

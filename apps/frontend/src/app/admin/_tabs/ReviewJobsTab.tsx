@@ -111,7 +111,7 @@ export function ReviewJobsTab({ token }: { token: string }) {
   const saveJob = async (jobId: string) => {
     const draft = drafts[jobId] ?? emptyDraft();
     const payload = Object.fromEntries(
-      Object.entries(draft).filter(([, v]) => typeof v === "string" && v.trim() !== "")
+      Object.entries(draft).filter(([k, v]) => typeof v === "string" && v.trim() !== "" && !k.startsWith("dismiss_"))
     );
     setSavingIds((prev) => new Set(prev).add(jobId));
     try {

@@ -7,7 +7,7 @@ vi.mock("next/script", () => ({
     const { children, ...rest } = props;
     return (
       <script data-testid={rest.id ? "plausible-init" : "plausible-script"} {...rest}>
-        {children}
+        {(props as any).children}
       </script>
     );
   },

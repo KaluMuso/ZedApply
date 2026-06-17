@@ -183,7 +183,7 @@ describe("auth", () => {
   it("POSTs channel to /auth/otp/request when provided", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ message: "sent" }));
     await auth.requestOTP("+260971234567", "whatsapp");
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1].body))).toEqual({
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
       phone: "+260971234567",
       channel: "whatsapp",
     });
@@ -199,7 +199,7 @@ describe("auth", () => {
       rememberDevice: true,
       referralRef: "  ref123  ",
     });
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1].body))).toEqual({
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
       phone: "+260971234567",
       code: "123456",
       consent_accepted: true,
@@ -249,7 +249,7 @@ describe("profile & subscription", () => {
       }),
     );
     await profile.update("tok", { full_name: "New" });
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1].body))).toEqual({
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
       full_name: "New",
     });
   });
@@ -365,7 +365,7 @@ describe("additional API modules", () => {
       }),
     );
     await preferencesApi.patch("tok", { target_roles: ["Dev"] });
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1].body))).toEqual({
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
       target_roles: ["Dev"],
     });
   });
@@ -526,7 +526,7 @@ describe("additional API modules", () => {
   it("analytics.trackEvent POSTs event payload", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
     await analytics.trackEvent("tok", "page_view", { path: "/jobs" });
-    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1].body))).toEqual({
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
       event: "page_view",
       properties: { path: "/jobs" },
     });
