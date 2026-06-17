@@ -15,7 +15,7 @@ from app.schemas.admin import (
     AdminReviewQueueOverview,
 )
 from app.api.v1.jobs import _fingerprint, _strip_html
-from app.schemas.jobs import DeepEnrichTickResponse
+from app.schemas.jobs import DeepEnrichTickResponse, _parse_salary_to_ngwee
 from app.services.deep_enrich import run_deep_enrich_tick
 from app.services.embedding import generate_embedding
 from app.services.job_activation import can_publish_after_admin_edit
@@ -219,13 +219,21 @@ async def update_review_job(
     """Fill apply fields / deadline and promote when complete."""
     patch = body.model_dump(exclude_unset=True, exclude_none=True, mode="json")
 
+    if "salary_text" in patch:
+        salary_text = patch.pop("salary_text")
+        s_min, s_max = _parse_salary_to_ngwee(salary_text)
+        if s_min is not None:
+            patch["salary_min"] = s_min
+        if s_max is not None:
+            patch["salary_max"] = s_max
+
     if "description" in patch and patch["description"]:
         patch["description"] = _strip_html(patch["description"])
 
     existing = (
         supabase.table("jobs")
         .select(
-            "apply_url, apply_email, contact_phone, closing_date, review_reason, title, company, description, location, source_url, employment_type, salary_text"
+            "apply_url, apply_email, contact_phone, closing_date, review_reason, title, company, description, location, source_url, employment_type, salary_min, salary_max"
         )
         .eq("id", job_id)
         .single()
