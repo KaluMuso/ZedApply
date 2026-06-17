@@ -301,6 +301,16 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
         except Exception as e:
             logger.error("Failed to insert run %s: %s", run_id, e)
 
+    if run_id:
+        try:
+            supabase.table("tender_ingestion_runs").insert({
+                "id": run_id,
+                "status": "running",
+                "sources_queued": len(sources)
+            }).execute()
+        except Exception as e:
+            logger.error("Failed to insert run %s: %s", run_id, e)
+
     results = []
     total_inserted = 0
     total_updated = 0
