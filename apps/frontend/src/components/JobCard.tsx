@@ -15,6 +15,7 @@ interface JobCardProps {
   id?: string;
   title: string;
   company: string | null;
+  companySlug?: string | null;
   location: string | null;
   skills: string[];
   closingDate: string | null;
@@ -206,6 +207,7 @@ export function JobCard({
   workArrangement,
   hybridDaysPerWeek,
   payFrequency,
+  companySlug,
   matchScore,
   matchedSkills = [],
   saveToken,
@@ -228,7 +230,7 @@ export function JobCard({
   // PR Y1d: client-side slug. /companies/[slug] is server-rendered and
   // returns a clean "not in directory yet" page when slug doesn't exist,
   // so we don't need to pre-check existence.
-  const companySlug = company ? slugifyCompanyName(company) : null;
+  const derivedSlug = companySlug ?? (company ? slugifyCompanyName(company) : null);
 
   const cardBody = (
     <>
@@ -259,13 +261,13 @@ export function JobCard({
                 instead of nested <Link> (which Next.js renders as invalid HTML)
                 + stopPropagation to keep the outer card-level Link unfired. */}
             {company ? (
-              companySlug ? (
+              derivedSlug ? (
                 <button
                   type="button"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    router.push(`/companies/${companySlug}`);
+                    router.push(`/companies/${derivedSlug}`);
                   }}
                   className="text-left hover:underline focus-visible:underline outline-none"
                   aria-label={`View ${company} profile`}

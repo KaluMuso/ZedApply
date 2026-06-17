@@ -140,7 +140,7 @@ async def fetch_delivered_match_rows(
     period_start = await _billing_period_start(user_id, supabase)
     query = (
         supabase.table("matches")
-        .select("*, jobs(*)")
+        .select("*, jobs(*, companies(slug))")
         .eq("user_id", user_id)
         .in_("status", list(_MATCH_ACTIVE_STATUSES))
         .gte("credited_at", period_start.isoformat())

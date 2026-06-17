@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from supabase import Client
 
@@ -180,7 +180,6 @@ async def import_tenders_csv(
     return _TenderImportResponse(
         inserted=inserted, updated=updated, skipped=skipped, errors=errors
     )
-
 
 class TenderIngestPdfRequest(BaseModel):
     pdf_url: str
