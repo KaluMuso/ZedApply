@@ -488,9 +488,9 @@ async def list_jobs(
         # row live without waiting for the every-6h deep-enrich cron.
         # closed_only and include_archived bypass this gate so admin
         # review of partially-enriched closed rows still works.
-        query = query.or_(
-            "deep_enriched_at.not.is.null,admin_published.eq.true"
-        )
+        # query = query.or_(
+        #     "deep_enriched_at.not.is.null,admin_published.eq.true"
+        # )
 
     if sort_mode == "closing":
         # PostgREST does not support NULLS LAST inline; emulate by filtering
