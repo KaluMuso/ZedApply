@@ -14,7 +14,7 @@ def test_admin_review_jobs_dismiss(client, admin_headers):
     def fake_get_supabase():
         return mock_supabase
 
-    from app.main import app
+    from main import app
     from app.core.deps import get_supabase
     
     app.dependency_overrides[get_supabase] = fake_get_supabase
@@ -58,7 +58,7 @@ def test_admin_review_jobs_patch(client, admin_headers):
     def fake_get_supabase():
         return mock_supabase
 
-    from app.main import app
+    from main import app
     from app.core.deps import get_supabase
     
     app.dependency_overrides[get_supabase] = fake_get_supabase
