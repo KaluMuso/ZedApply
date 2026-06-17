@@ -277,7 +277,7 @@ async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
     lookback_start = _digest_lookback_start(user, now)
     rows = (
         supabase.table("matches")
-        .select("job_id, score, matched_skills, credited_at, jobs(title, company, apply_url, source_url)")
+        .select("job_id, score, matched_skills, credited_at, jobs(title, company, company_id, apply_url, source_url, companies(slug))")
         .eq("user_id", user["id"])
         .gte("credited_at", lookback_start.isoformat())
         .order("score", desc=True)
@@ -851,7 +851,7 @@ async def _run_matching_task(user_id: str, cv_id: str, supabase):
         if new_credited:
             digest_rows = (
                 supabase.table("matches")
-                .select("job_id, score, jobs(title, company)")
+                .select("job_id, score, jobs(title, company, company_id, companies(slug))")
                 .eq("user_id", user_id)
                 .not_.is_("credited_at", "null")
                 .order("score", desc=True)
