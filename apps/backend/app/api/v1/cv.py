@@ -7,6 +7,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, model_validator
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, UploadFile, File
 from fastapi.responses import Response
+from fastapi.concurrency import run_in_threadpool
 
 from app.core.errors import ProblemHTTPException
 from app.core.deps import get_supabase, get_current_user, get_current_user_id, is_superadmin
@@ -271,7 +272,6 @@ async def _queue_for_later(
         # upsert='true' so a re-queue for the same filename doesn't 400
         # with Duplicate — same root cause as the 2026-05-13 /cv/upload
         # outage, see the comment on the corresponding upload call below.
-        from fastapi.concurrency import run_in_threadpool
         await run_in_threadpool(
             supabase.storage.from_("documents").upload,
             storage_path,
@@ -475,7 +475,6 @@ async def upload_cv(
     # bubbles up as an uvicorn 500 with text/plain body — which bypasses CORS
     # middleware and surfaces in the browser as a misleading CORS error.
     # See the 2026-05-13 outage on /cv/upload.
-    from fastapi.concurrency import run_in_threadpool
     await run_in_threadpool(
         supabase.storage.from_("documents").upload,
         storage_path,
@@ -1025,7 +1024,6 @@ async def build_from_scratch(
     storage_path = f"cvs/{user_id}/generated/{cv_id}.pdf"
 
     try:
-        from fastapi.concurrency import run_in_threadpool
         await run_in_threadpool(
             supabase.storage.from_("documents").upload,
             storage_path,

@@ -27,7 +27,6 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from supabase import Client
 

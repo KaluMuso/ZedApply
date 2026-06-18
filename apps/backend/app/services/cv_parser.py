@@ -10,6 +10,7 @@ import asyncio
 import logging
 from typing import Any, Optional
 from functools import lru_cache
+from fastapi.concurrency import run_in_threadpool
 
 from openai import OpenAI, AuthenticationError, RateLimitError, APIError
 from app.lib.llm_json import (
@@ -272,8 +273,6 @@ async def count_pdf_pages(file_bytes: bytes) -> int:
             return 0
     return await run_in_threadpool(_count)
 
-
-from fastapi.concurrency import run_in_threadpool
 
 def _extract_text_sync(file_bytes: bytes, file_type: str) -> str:
     if file_type == "pdf":

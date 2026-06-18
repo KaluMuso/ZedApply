@@ -25,6 +25,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.core.deps import get_current_user_id, get_supabase
@@ -137,7 +138,6 @@ async def submit_student_verification(
 
     # Upload. supabase-py raises on failure, so we wrap explicitly.
     try:
-        from fastapi.concurrency import run_in_threadpool
         await run_in_threadpool(
             supabase.storage.from_(_STUDENT_ID_BUCKET).upload,
             storage_path,

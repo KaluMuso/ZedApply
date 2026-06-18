@@ -17,6 +17,7 @@ from fastapi import (
 )
 from fastapi.responses import HTMLResponse, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import Settings, get_settings
@@ -284,7 +285,6 @@ async def upload_cv_photo(
 
     # Upload photo
     try:
-        from fastapi.concurrency import run_in_threadpool
         await run_in_threadpool(
             supabase.storage.from_("cv-photos").upload,
             storage_path,
