@@ -52,7 +52,7 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const { isAuthenticated, logout, token } = useAuth();
+  const { isAuthenticated, isLoading, logout, token } = useAuth();
   const [navProfile, setNavProfile] = useState<NavProfile | null>(null);
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);
   const { dark, toggle } = useTheme();
@@ -223,7 +223,9 @@ export function Navbar() {
               <Icon name={dark ? "sun" : "moon"} size={16} />
             </button>
 
-            {isAuthenticated ? (
+            {isLoading ? (
+              <div className="w-10 h-10 rounded-full animate-pulse" style={{ background: "var(--bg-2)" }} />
+            ) : isAuthenticated ? (
               <div className="relative">
                 <UserMenuTrigger
                   displayName={displayName}
@@ -261,7 +263,9 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center gap-3 lg:hidden">
-            {!isAuthenticated ? (
+            {isLoading ? (
+              <div className="w-20 h-9 rounded-md animate-pulse" style={{ background: "var(--bg-2)" }} />
+            ) : !isAuthenticated ? (
               <Link
                 href={AUTH_GET_STARTED}
                 className={cn(buttonVariants({ variant: "default", size: "sm" }), "px-3")}

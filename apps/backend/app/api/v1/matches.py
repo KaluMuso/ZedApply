@@ -141,7 +141,8 @@ def _row_needs_auto_match(row: dict, now: datetime) -> bool:
 
 def _notification_due(row: dict, now: datetime) -> bool:
     last = _parse_dt(row.get("last_notification_at"))
-    return last is None or last <= now - timedelta(hours=24)
+    # Relaxed to 22h to avoid jitter/skips if a 23h or 24h external cron fires slightly early
+    return last is None or last <= now - timedelta(hours=22)
 
 
 def _digest_lookback_start(row: dict, now: datetime) -> datetime:

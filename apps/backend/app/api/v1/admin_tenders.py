@@ -26,10 +26,11 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from supabase import Client
 
-from app.core.deps import get_supabase, require_admin
+from app.core.deps import get_supabase, require_admin, require_admin_or_ingest_key
 from app.services.tenders_csv import (
     TenderRowError,
     iter_csv_rows,
@@ -99,7 +100,7 @@ def _upsert_tender(supabase: Client, payload: dict) -> str:
     if reference_number:
         existing = (
             supabase.table("tenders")
-            .select("id")
+            .select("id, document_urls")
             .eq("procuring_entity", procuring_entity)
             .eq("reference_number", reference_number)
             .limit(1)
@@ -109,7 +110,7 @@ def _upsert_tender(supabase: Client, payload: dict) -> str:
         # Fall back to (procuring_entity, title, closing_date) triple.
         existing = (
             supabase.table("tenders")
-            .select("id")
+            .select("id, document_urls")
             .eq("procuring_entity", procuring_entity)
             .eq("title", payload["title"])
             .eq("closing_date", payload["closing_date"])
@@ -119,6 +120,16 @@ def _upsert_tender(supabase: Client, payload: dict) -> str:
 
     if existing.data:
         row_id = existing.data[0]["id"]
+        
+        # Merge document_urls to prevent data loss
+        existing_urls = existing.data[0].get("document_urls") or []
+        new_urls = payload.get("document_urls") or []
+        merged_urls = []
+        for u in existing_urls + new_urls:
+            if u not in merged_urls:
+                merged_urls.append(u)
+        payload["document_urls"] = merged_urls
+
         upd = supabase.table("tenders").update(payload).eq("id", row_id).execute()
         if not upd.data:
             raise RuntimeError("UPDATE returned empty.")
@@ -222,7 +233,7 @@ async def ingest_tender_pdf(
         )
     
     try:
-        text = extract_text(pdf_bytes)
+        text = await run_in_threadpool(extract_text, pdf_bytes)
     except Exception as exc:
         logger.error("ingest-pdf text extraction failed: %s", exc)
         errors.append(f"Failed to extract text: {exc}")
@@ -325,7 +336,7 @@ class ScrapeSourceResponse(BaseModel):
 @router.post("/tenders/scrape-source/{source_id}", response_model=ScrapeSourceResponse)
 async def scrape_source(
     source_id: str,
-    _admin: dict = Depends(require_admin),
+    _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),
 ) -> ScrapeSourceResponse:
     res = supabase.table("procurement_sources").select("id, name, tender_url").eq("id", source_id).limit(1).execute()
@@ -439,7 +450,7 @@ class ActiveSourceInfo(BaseModel):
 
 @router.get("/procurement-sources/active", response_model=list[ActiveSourceInfo])
 async def list_active_procurement_sources(
-    _admin: dict = Depends(require_admin),
+    _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),
 ) -> list[ActiveSourceInfo]:
     res = supabase.table("procurement_sources").select("id, tender_url, priority_score").eq("is_active", True).not_.is_("tender_url", "null").execute()
@@ -466,7 +477,7 @@ class TenderIngestPipelineStatusResponse(BaseModel):
 @router.post("/tenders/ingest-pipeline", response_model=TenderIngestPipelineStartResponse)
 async def start_ingest_pipeline(
     background_tasks: BackgroundTasks,
-    _admin: dict = Depends(require_admin),
+    _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),
 ):
     run_id = str(uuid.uuid4())
@@ -491,7 +502,7 @@ async def start_ingest_pipeline(
 @router.get("/tenders/ingest-pipeline/{run_id}", response_model=TenderIngestPipelineStatusResponse)
 async def get_ingest_pipeline_status(
     run_id: str,
-    _admin: dict = Depends(require_admin),
+    _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),
 ):
     res = supabase.table("tender_ingestion_runs").select("*").eq("id", run_id).execute()
