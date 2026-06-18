@@ -243,7 +243,7 @@ def _cache_put(supabase, cache_key: str, cache_type: str, input_hash: str, resul
         pass
 
 
-def _queue_for_later(
+async def _queue_for_later(
     *,
     supabase,
     user_id: str,
@@ -271,7 +271,9 @@ def _queue_for_later(
         # upsert='true' so a re-queue for the same filename doesn't 400
         # with Duplicate — same root cause as the 2026-05-13 /cv/upload
         # outage, see the comment on the corresponding upload call below.
-        supabase.storage.from_("documents").upload(
+        from fastapi.concurrency import run_in_threadpool
+        await run_in_threadpool(
+            supabase.storage.from_("documents").upload,
             storage_path,
             file_bytes,
             {"content-type": content_type, "upsert": "true"},
@@ -369,7 +371,7 @@ async def upload_cv(
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
 
-    page_count = count_pdf_pages(file_bytes) if file_type == "pdf" else None
+    page_count = await count_pdf_pages(file_bytes) if file_type == "pdf" else None
     extracted_len = len(raw_text.strip())
     vision_parsed: dict | None = None
 
@@ -443,7 +445,7 @@ async def upload_cv(
         except ValueError as e:
             msg = str(e).lower()
             if "busy" in msg or "rate" in msg or "temporarily" in msg:
-                return _queue_for_later(
+                return await _queue_for_later(
                     supabase=supabase, user_id=user_id, content_type=content_type,
                     file_type=file_type, file_bytes=file_bytes, file_filename=file.filename,
                     raw_text=raw_text, reason="gemini_rate_limit_parse", detail=str(e),
@@ -458,7 +460,7 @@ async def upload_cv(
         except ValueError as e:
             msg = str(e).lower()
             if "busy" in msg or "rate" in msg or "temporarily" in msg:
-                return _queue_for_later(
+                return await _queue_for_later(
                     supabase=supabase, user_id=user_id, content_type=content_type,
                     file_type=file_type, file_bytes=file_bytes, file_filename=file.filename,
                     raw_text=raw_text, reason="gemini_rate_limit_embed", detail=str(e),
@@ -473,7 +475,9 @@ async def upload_cv(
     # bubbles up as an uvicorn 500 with text/plain body — which bypasses CORS
     # middleware and surfaces in the browser as a misleading CORS error.
     # See the 2026-05-13 outage on /cv/upload.
-    supabase.storage.from_("documents").upload(
+    from fastapi.concurrency import run_in_threadpool
+    await run_in_threadpool(
+        supabase.storage.from_("documents").upload,
         storage_path,
         file_bytes,
         {"content-type": content_type, "upsert": "true"},
@@ -1021,7 +1025,9 @@ async def build_from_scratch(
     storage_path = f"cvs/{user_id}/generated/{cv_id}.pdf"
 
     try:
-        supabase.storage.from_("documents").upload(
+        from fastapi.concurrency import run_in_threadpool
+        await run_in_threadpool(
+            supabase.storage.from_("documents").upload,
             storage_path,
             pdf_bytes,
             {"content-type": "application/pdf", "upsert": "true"},

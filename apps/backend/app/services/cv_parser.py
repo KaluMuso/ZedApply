@@ -263,24 +263,31 @@ def _get_openrouter_client() -> OpenAI:
     )
 
 
-def count_pdf_pages(file_bytes: bytes) -> int:
+async def count_pdf_pages(file_bytes: bytes) -> int:
     """Return page count for a PDF payload (0 if unreadable)."""
-    try:
-        return len(PdfReader(io.BytesIO(file_bytes)).pages)
-    except Exception:
-        return 0
+    def _count():
+        try:
+            return len(PdfReader(io.BytesIO(file_bytes)).pages)
+        except Exception:
+            return 0
+    return await run_in_threadpool(_count)
 
 
-async def extract_text_from_file(file_bytes: bytes, file_type: str) -> str:
+from fastapi.concurrency import run_in_threadpool
+
+def _extract_text_sync(file_bytes: bytes, file_type: str) -> str:
     if file_type == "pdf":
         reader = PdfReader(io.BytesIO(file_bytes))
         return "\n".join(page.extract_text() or "" for page in reader.pages)
     elif file_type == "docx":
         doc = Document(io.BytesIO(file_bytes))
         return "\n".join(para.text for para in doc.paragraphs)
-    elif file_type in ("jpg", "png", "jpeg"):
-        return await _ocr_with_vision(file_bytes, file_type)
     raise ValueError(f"Unsupported file type: {file_type}")
+
+async def extract_text_from_file(file_bytes: bytes, file_type: str) -> str:
+    if file_type in ("jpg", "png", "jpeg"):
+        return await _ocr_with_vision(file_bytes, file_type)
+    return await run_in_threadpool(_extract_text_sync, file_bytes, file_type)
 
 
 def _add_cv_parse_breadcrumb(
