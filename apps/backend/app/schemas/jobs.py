@@ -475,7 +475,7 @@ class Job(BaseModel):
     @classmethod
     def _coerce_enum_values(cls, v: Any) -> Any:
         if isinstance(v, str):
-            return v.lower().replace(" ", "_")
+            return v.lower().replace(" ", "_").replace("-", "_")
         return v
 
     @field_validator("scraping_sources", mode="before")
