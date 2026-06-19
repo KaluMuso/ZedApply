@@ -1,8 +1,11 @@
 """Admin review queue for jobs missing apply path or deadline (Track 4e)."""
 from __future__ import annotations
 
+import logging
 import math
 from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -218,16 +221,24 @@ async def update_review_job(
     if changed_set & _EMBEDDING_TRIGGER_FIELDS:
         try:
             patch["embedding"] = await generate_embedding(
-                f"{new_title} {new_company or ''} {new_description}"
+                f"{new_title} {new_company or ''} {new_description}",
+                supabase=supabase,
             )
-        except ValueError as e:
-            raise HTTPException(status_code=503, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=503, detail=f"Embedding service unavailable: {e}")
 
     if changed_set & _FINGERPRINT_TRIGGER_FIELDS:
         new_fp = _fingerprint(new_title, new_company, new_description)
-        # Note: We update job_fingerprints inline here. If it collides, it might 500,
-        # but admin review updates should generally just resolve or accept collisions.
-        supabase.table("job_fingerprints").update({"fingerprint": new_fp}).eq("job_id", job_id).execute()
+        # Upsert instead of update: manually-ingested jobs may not have a
+        # job_fingerprints row yet. A silent UPDATE on a missing row leaves
+        # dedupe broken for that job forever.
+        try:
+            supabase.table("job_fingerprints").upsert(
+                {"job_id": job_id, "fingerprint": new_fp},
+                on_conflict="job_id",
+            ).execute()
+        except Exception as fp_exc:
+            logger.warning("job_fingerprints upsert failed job_id=%s: %s", job_id, fp_exc)
 
     merged = {**existing_data, **patch}
     now = datetime.now(timezone.utc).isoformat()
