@@ -227,10 +227,9 @@ export function JobCard({
 
   const postedLabel = formatRelativeTime(postedAt);
   const href = id ? `/jobs/${id}` : undefined;
-  // PR Y1d: client-side slug. /companies/[slug] is server-rendered and
-  // returns a clean "not in directory yet" page when slug doesn't exist,
-  // so we don't need to pre-check existence.
-  const derivedSlug = companySlug ?? (company ? slugifyCompanyName(company) : null);
+  // Only link to the company profile if the backend explicitly returned a companySlug.
+  // Guessing the slug leads to dead "Employer not found" pages for uncreated companies.
+  const derivedSlug = companySlug;
 
   const cardBody = (
     <>
