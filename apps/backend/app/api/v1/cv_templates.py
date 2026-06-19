@@ -17,6 +17,7 @@ from fastapi import (
 )
 from fastapi.responses import HTMLResponse, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import Settings, get_settings
@@ -284,10 +285,11 @@ async def upload_cv_photo(
 
     # Upload photo
     try:
-        supabase.storage.from_("cv-photos").upload(
-            path=storage_path,
-            file=photo_bytes,
-            file_options={"content-type": file.content_type or "application/octet-stream"},
+        await run_in_threadpool(
+            supabase.storage.from_("cv-photos").upload,
+            storage_path,
+            photo_bytes,
+            {"content-type": file.content_type or "application/octet-stream", "upsert": "true"},
         )
     except Exception as exc:
         logger.exception("Photo storage upload failed user=%s", current_user_id)

@@ -89,7 +89,7 @@ async def _read_csv_payload(file: UploadFile) -> bytes:
     return raw
 
 
-def _upsert_tender(supabase: Client, payload: dict) -> str:
+def _upsert_tender_sync(supabase: Client, payload: dict) -> str:
     """Upsert by reference_number (preferred) or (procuring_entity, title, closing_date).
 
     Returns 'inserted' | 'updated'. Raises on DB error.
@@ -140,6 +140,9 @@ def _upsert_tender(supabase: Client, payload: dict) -> str:
         raise RuntimeError("INSERT returned empty.")
     return "inserted"
 
+async def _upsert_tender(supabase: Client, payload: dict) -> str:
+    return await run_in_threadpool(_upsert_tender_sync, supabase, payload)
+
 
 @router.post("/tenders/import-csv", response_model=_TenderImportResponse)
 async def import_tenders_csv(
@@ -169,7 +172,7 @@ async def import_tenders_csv(
             continue
 
         try:
-            result = _upsert_tender(supabase, payload)
+            result = await _upsert_tender(supabase, payload)
             if result == "inserted":
                 inserted += 1
             else:
@@ -282,18 +285,22 @@ async def ingest_tender_pdf(
             continue
 
         try:
-            result = _upsert_tender(supabase, tender_dict)
+            result = await _upsert_tender(supabase, tender_dict)
             if result == "inserted":
                 inserted += 1
             else:
                 updated += 1
                 
             # Grab the id for upload
-            ref = tender_dict.get("reference_number")
-            if ref:
-                res = supabase.table("tenders").select("id, document_urls").eq("procuring_entity", tender_dict["procuring_entity"]).eq("reference_number", ref).limit(1).execute()
-            else:
-                res = supabase.table("tenders").select("id, document_urls").eq("procuring_entity", tender_dict["procuring_entity"]).eq("title", tender_dict["title"]).eq("closing_date", tender_dict["closing_date"]).limit(1).execute()
+            
+            def _fetch_existing():
+                ref = tender_dict.get("reference_number")
+                if ref:
+                    return supabase.table("tenders").select("id, document_urls").eq("procuring_entity", tender_dict["procuring_entity"]).eq("reference_number", ref).limit(1).execute()
+                else:
+                    return supabase.table("tenders").select("id, document_urls").eq("procuring_entity", tender_dict["procuring_entity"]).eq("title", tender_dict["title"]).eq("closing_date", tender_dict["closing_date"]).limit(1).execute()
+
+            res = await run_in_threadpool(_fetch_existing)
                 
             if res.data:
                 row_id = res.data[0]["id"]
@@ -307,9 +314,13 @@ async def ingest_tender_pdf(
                         break
                         
                 if not already_has_pdf:
-                    storage_path = upload_to_tender_docs(supabase, pdf_bytes, row_id, tender_dict.get("title", "document"))
+                    storage_path = await run_in_threadpool(
+                        upload_to_tender_docs, supabase, pdf_bytes, row_id, tender_dict.get("title", "document")
+                    )
                     current_urls.append({"name": "Bidding Document", "url": storage_path})
-                    supabase.table("tenders").update({"document_urls": current_urls}).eq("id", row_id).execute()
+                    await run_in_threadpool(
+                        lambda: supabase.table("tenders").update({"document_urls": current_urls}).eq("id", row_id).execute()
+                    )
 
                 tenders_out.append(TenderIngestResult(
                     id=row_id, 
@@ -426,7 +437,7 @@ async def scrape_source(
                     errors.append(f"Skipped missing required fields: {tender_dict.get('title')}")
                     continue
                     
-                result = _upsert_tender(supabase, tender_dict)
+                result = await _upsert_tender(supabase, tender_dict)
                 if result == "inserted":
                     tenders_inserted += 1
                 else:

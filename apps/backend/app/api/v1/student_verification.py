@@ -25,6 +25,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.core.deps import get_current_user_id, get_supabase
@@ -137,10 +138,11 @@ async def submit_student_verification(
 
     # Upload. supabase-py raises on failure, so we wrap explicitly.
     try:
-        supabase.storage.from_(_STUDENT_ID_BUCKET).upload(
-            path=storage_path,
-            file=photo_bytes,
-            file_options={"content-type": photo.content_type or "application/octet-stream"},
+        await run_in_threadpool(
+            supabase.storage.from_(_STUDENT_ID_BUCKET).upload,
+            storage_path,
+            photo_bytes,
+            {"content-type": photo.content_type or "application/octet-stream"},
         )
     except Exception as exc:
         logger.exception("student_verification photo upload failed user=%s", current_user_id)
