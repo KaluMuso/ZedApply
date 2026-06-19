@@ -471,6 +471,13 @@ class Job(BaseModel):
     contact_whatsapp: Optional[str] = None
     is_enriched: bool = False
 
+    @field_validator("employment_type", "work_arrangement", "pay_frequency", mode="before")
+    @classmethod
+    def _coerce_enum_values(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return v.lower().replace(" ", "_")
+        return v
+
     @field_validator("scraping_sources", mode="before")
     @classmethod
     def _coerce_scraping_sources(cls, v: Any) -> list[dict[str, str]]:
