@@ -2364,6 +2364,7 @@ export interface BwanaPublicConfig {
   support_email: string;
   support_phone: string;
   escalation_sla_hours: number;
+  enable_yearly_pricing: boolean;
 }
 
 export interface FaqIntentItem {
@@ -2389,6 +2390,7 @@ export interface BwanaConfig {
   enable_email_escalation: boolean;
   enable_user_escalation_ack: boolean;
   user_escalation_ack_template: string;
+  enable_yearly_pricing: boolean;
   updated_at?: string | null;
   updated_by?: string | null;
 }

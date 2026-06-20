@@ -22,6 +22,7 @@ async def bwana_public_config(supabase=Depends(get_supabase)) -> BwanaPublicConf
         support_email=cfg.support_email,
         support_phone=cfg.support_phone,
         escalation_sla_hours=cfg.escalation_sla_hours,
+        enable_yearly_pricing=getattr(cfg, "enable_yearly_pricing", False),
     )
 
 

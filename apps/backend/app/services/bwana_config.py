@@ -65,6 +65,7 @@ _DEFAULT_CONFIG = BwanaConfig(
         "Thanks — reference {ticket_id}. {operator} will email you at {email} within {sla}h."
     ),
     faq_intents_json=[],
+    enable_yearly_pricing=False,
 )
 
 

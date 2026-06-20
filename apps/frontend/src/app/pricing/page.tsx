@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { notify } from "@/lib/toast";
-import { subscription, tiers, profile, type TierConfigRow } from "@/lib/api";
+import { subscription, tiers, profile, bwana, type TierConfigRow } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/button";
@@ -158,6 +158,11 @@ export default function PricingPage() {
   const [currentTier, setCurrentTier] = useState<string>("free");
   const [billingPeriod, setBillingPeriod] = useState<30 | 365>(30);
   const [lencoReady, setLencoReady] = useState(false);
+  const [yearlyPricingEnabled, setYearlyPricingEnabled] = useState(false);
+
+  useEffect(() => {
+    bwana.publicConfig().then(c => setYearlyPricingEnabled(c.enable_yearly_pricing)).catch(console.error);
+  }, []);
 
   useEffect(() => {
     if (isLencoReady()) setLencoReady(true);
@@ -401,7 +406,7 @@ export default function PricingPage() {
           Hide the banner on the Yearly tab so users aren't misled into
           expecting K525 at first checkout for an annual plan.
         */}
-        {billingPeriod === 30 && (
+        {billingPeriod === 30 ? (
           <div
             className="mt-6 mx-auto max-w-2xl rounded-lg px-4 py-3 text-sm font-medium"
             style={{
@@ -413,26 +418,38 @@ export default function PricingPage() {
           >
             First month: 50% off for paid tiers, 7 free matches/month for Free
           </div>
+        ) : (
+          <div
+            className="mt-6 mx-auto max-w-2xl rounded-lg px-4 py-3 text-sm font-medium"
+            style={{
+              background: "color-mix(in srgb, var(--green-500, #2F7D3A) 10%, transparent)",
+              border: "1px solid var(--green-500, #2F7D3A)",
+              color: "var(--ink)",
+            }}
+            role="status"
+          >
+            Pay annually and save 30% — locks in a full year at today&apos;s price.
+          </div>
         )}
         
-        {/* YEARLY TOGGLE HIDDEN TEMPORARILY DUE TO USER BASE SIZE
-        <div className="mt-8 flex justify-center">
-          <div className="inline-flex items-center rounded-full border p-1" style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
-            <button
-              onClick={() => setBillingPeriod(30)}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${billingPeriod === 30 ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setBillingPeriod(365)}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-colors flex items-center gap-2 ${billingPeriod === 365 ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}
-            >
-              Yearly <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" style={{ background: "var(--copper-500)", color: "#fff" }}>Save 30%</span>
-            </button>
+        {yearlyPricingEnabled && (
+          <div className="mt-8 flex justify-center">
+            <div className="inline-flex items-center rounded-full border p-1" style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
+              <button
+                onClick={() => setBillingPeriod(30)}
+                className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${billingPeriod === 30 ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}
+              >
+                Monthly
+              </button>
+              <button
+                onClick={() => setBillingPeriod(365)}
+                className={`px-6 py-2 rounded-full text-sm font-medium transition-colors flex items-center gap-2 ${billingPeriod === 365 ? "bg-[var(--ink)] text-[var(--surface)] shadow-sm" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}
+              >
+                Yearly <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider" style={{ background: "var(--copper-500)", color: "#fff" }}>Save 30%</span>
+              </button>
+            </div>
           </div>
-        </div>
-        */}
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto mb-16 md:mb-24">

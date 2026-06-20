@@ -207,6 +207,16 @@ export function BwanaConfigTab({ token }: { token: string }) {
             Email acknowledgement to user when escalation opens (requires email on
             profile)
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.enable_yearly_pricing || false}
+              onChange={(e) =>
+                update({ enable_yearly_pricing: e.target.checked })
+              }
+            />
+            Show Yearly Pricing tab on public pricing page
+          </label>
         </CardContent>
       </Card>
 

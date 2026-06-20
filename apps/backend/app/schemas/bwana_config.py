@@ -37,6 +37,7 @@ class BwanaConfigBase(BaseModel):
     enable_email_escalation: bool = True
     enable_user_escalation_ack: bool = True
     user_escalation_ack_template: str = Field(..., min_length=10, max_length=2000)
+    enable_yearly_pricing: bool = False
 
 
 
@@ -87,6 +88,7 @@ class BwanaConfigPatch(BaseModel):
     user_escalation_ack_template: str | None = Field(
         default=None, min_length=10, max_length=2000
     )
+    enable_yearly_pricing: bool | None = None
 
 
 
@@ -110,6 +112,7 @@ class BwanaPublicConfig(BaseModel):
     support_email: str
     support_phone: str
     escalation_sla_hours: int
+    enable_yearly_pricing: bool
 
 
 class BwanaConfigPreview(BaseModel):
