@@ -230,24 +230,21 @@ async def generate_embedding(
         return await _embed_via_gemini(
             truncated, log_context=log_context, supabase=supabase
         )
-    except _GeminiEmbedAccessDenied as exc:
+    except (_GeminiEmbedAccessDenied, ValueError, Exception) as exc:
         if settings.openrouter_api_key:
             logger.warning(
-                "Direct Gemini embed denied (HTTP %s); falling back to OpenRouter",
-                exc.status,
+                "Direct Gemini embed failed (%s); falling back to OpenRouter",
+                exc,
             )
             return await _embed_via_openrouter(
                 truncated, log_context=log_context, supabase=supabase
             )
-        raise ValueError(
-            "Embedding service is not configured. Please contact support."
-        ) from exc
-    except httpx.TimeoutException:
-        logger.error("Gemini embedding request timed out")
-        raise ValueError("Embedding service timed out. Please try again.")
-    except httpx.HTTPError as exc:
-        logger.error("HTTP error during Gemini embedding: %s", exc)
-        raise ValueError("Embedding service is temporarily unavailable.")
+        if isinstance(exc, _GeminiEmbedAccessDenied):
+            raise ValueError("Embedding service is not configured. Please contact support.") from exc
+        elif isinstance(exc, ValueError):
+            raise
+        else:
+            raise ValueError("Embedding service is temporarily unavailable.") from exc
 
 
 def compute_cache_key(text: str, prefix: str = "emb") -> str:
