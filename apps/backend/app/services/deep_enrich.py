@@ -237,6 +237,21 @@ async def _jina_fallback(url: str) -> tuple[int, str]:
         return 500, ""
 
 
+async def _playwright_fallback(url: str) -> tuple[int, str]:
+    try:
+        from playwright.async_api import async_playwright
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page = await browser.new_page()
+            await page.goto(url, wait_until="networkidle", timeout=25000)
+            playwright_text = await page.content()
+            await browser.close()
+            return 200, playwright_text
+    except Exception as exc:
+        logger.error("Playwright fallback failed for %s: %s", url, exc)
+        return 500, ""
+
+
 async def fetch_source_page(url: str) -> tuple[int, str]:
     headers = {
         "User-Agent": "Mozilla/5.0 (compatible; ZedApplyBot/1.0; +https://zedapply.com)",
@@ -256,10 +271,19 @@ async def fetch_source_page(url: str) -> tuple[int, str]:
             
             # If successful and it looks like a real page (not just a tiny cookie banner)
             if resp.status_code == 200 and len(resp.text) > 1000:
-                return resp.status_code, resp.text
+                from app.services.job_page_text_extractor import extract_page_text_for_description
+                text_content = extract_page_text_for_description(resp.text, url)
+                if len(text_content) > 250:
+                    return resp.status_code, resp.text
     except httpx.RequestError as exc:
         logger.warning("Standard fetch failed for %s: %s", url, exc)
 
+    logger.info("Standard fetch yielded insufficient text for %s, falling back to Playwright.", url)
+    status, pw_html = await _playwright_fallback(url)
+    if status == 200 and pw_html and len(pw_html) > 1000:
+        return status, pw_html
+
+    logger.info("Playwright fallback failed or insufficient for %s, falling back to Jina.", url)
     return await _jina_fallback(url)
 
 
