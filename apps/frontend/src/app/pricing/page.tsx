@@ -401,7 +401,7 @@ export default function PricingPage() {
           Hide the banner on the Yearly tab so users aren't misled into
           expecting K525 at first checkout for an annual plan.
         */}
-        {billingPeriod === 30 ? (
+        {billingPeriod === 30 && (
           <div
             className="mt-6 mx-auto max-w-2xl rounded-lg px-4 py-3 text-sm font-medium"
             style={{
@@ -413,19 +413,9 @@ export default function PricingPage() {
           >
             First month: 50% off for paid tiers, 7 free matches/month for Free
           </div>
-        ) : (
-          <div
-            className="mt-6 mx-auto max-w-2xl rounded-lg px-4 py-3 text-sm font-medium"
-            style={{
-              background: "color-mix(in srgb, var(--green-500, #2F7D3A) 10%, transparent)",
-              border: "1px solid var(--green-500, #2F7D3A)",
-              color: "var(--ink)",
-            }}
-            role="status"
-          >
-            Pay annually and save 30% — locks in a full year at today&apos;s price.
-          </div>
         )}
+        
+        {/* YEARLY TOGGLE HIDDEN TEMPORARILY DUE TO USER BASE SIZE
         <div className="mt-8 flex justify-center">
           <div className="inline-flex items-center rounded-full border p-1" style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
             <button
@@ -442,6 +432,7 @@ export default function PricingPage() {
             </button>
           </div>
         </div>
+        */}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto mb-16 md:mb-24">
