@@ -988,7 +988,7 @@ export const admin = {
   scrapeTargets: {
     list: (token: string) =>
       apiFetch<any[]>("/admin/scrape-targets/list", { token }),
-    add: (data: { company_name: string; url: string; cron_interval_hours: number }, token: string) =>
+    add: (data: { company_name: string; url: string; cron_interval_hours: number; target_type?: string }, token: string) =>
       apiFetch<any>("/admin/scrape-targets/add", {
         method: "POST",
         token,
@@ -1012,7 +1012,7 @@ export const admin = {
         token,
       }),
     force: (id: string, token: string) =>
-      apiFetch<{ company_name: string; jobs_found: number; new_inserted: number }>("/admin/scrape-targets/force", {
+      apiFetch<{ company_name: string; target_type: string; items_found: number; new_inserted: number }>("/admin/scrape-targets/force", {
         method: "POST",
         token,
         body: { id },

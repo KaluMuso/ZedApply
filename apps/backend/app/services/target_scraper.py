@@ -43,7 +43,91 @@ JOB_LIST_SCHEMA = {
     },
     "required": ["jobs"],
 }
+TENDER_SCRAPE_PROMPT = """You are an expert at extracting procurement tenders, RFPs, and RFQs from web pages.
+Below is the raw text content of a procurement page for the entity: {company_name}.
 
+Extract all currently open tenders/bids from this text.
+Return a JSON object with a single key "tenders" which is a list of objects.
+Each object must have:
+- "title": The title or description of the tender.
+- "apply_url": The specific URL or relative path to read more about or apply for the tender.
+- "category": A short category string (e.g. "Construction", "Consulting", "Supply").
+- "closing_date": An ISO 8601 date string for the deadline (if present, else empty).
+- "province": The location or province (default "National" if not specified).
+
+Raw Page Content:
+-------------------
+{text_content}
+"""
+
+TENDER_LIST_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "tenders": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "title": {"type": "STRING"},
+                    "apply_url": {"type": "STRING"},
+                    "category": {"type": "STRING"},
+                    "closing_date": {"type": "STRING"},
+                    "province": {"type": "STRING"},
+                },
+                "required": ["title", "apply_url", "category", "closing_date", "province"],
+            },
+        }
+    },
+    "required": ["tenders"],
+}
+
+async def fetch_and_extract_tenders(company_name: str, url: str) -> list[dict[str, str]]:
+    html_text = ""
+    try:
+        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            html_text = resp.text
+    except Exception as exc:
+        logger.warning("Failed to fetch target URL %s: %s", url, exc)
+
+    tenders = []
+    if html_text:
+        try:
+            result = await generate_json(
+                TENDER_SCRAPE_PROMPT.format(company_name=company_name, text_content=html_text[:100000]),
+                schema=TENDER_LIST_SCHEMA,
+                max_tokens=8192,
+                feature="target_scraper_tenders",
+            )
+            tenders = result.get("tenders", [])
+        except Exception as exc:
+            logger.warning("Failed to extract tenders via Gemini for %s: %s", url, exc)
+
+    if tenders:
+        return tenders
+
+    logger.info("Standard fetch yielded 0 tenders for %s, falling back to Playwright rendering.", url)
+    try:
+        from playwright.async_api import async_playwright
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page = await browser.new_page()
+            await page.goto(url, wait_until="networkidle", timeout=45000)
+            playwright_text = await page.content()
+            await browser.close()
+            
+            if playwright_text:
+                result = await generate_json(
+                    TENDER_SCRAPE_PROMPT.format(company_name=company_name, text_content=playwright_text[:100000]),
+                    schema=TENDER_LIST_SCHEMA,
+                    max_tokens=8192,
+                    feature="target_scraper_tenders_playwright",
+                )
+                return result.get("tenders", [])
+    except Exception as exc:
+        logger.warning("Playwright fallback failed for %s: %s", url, exc)
+        return []
 async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, str]]:
     # 1. Try standard HTTP fetch first
     html_text = ""
@@ -71,24 +155,29 @@ async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, 
     if jobs:
         return jobs
 
-    # 2. Fallback to Jina Reader (JS rendered)
-    logger.info("Standard fetch yielded 0 jobs for %s, falling back to JS render via Jina.", url)
-    jina_url = f"https://r.jina.ai/{url}"
+    # 2. Fallback to Playwright (for JS-rendered SPAs like Workday)
+    logger.info("Standard fetch yielded 0 jobs for %s, falling back to Playwright rendering.", url)
     try:
-        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
-            resp = await client.get(jina_url)
-            resp.raise_for_status()
-            jina_text = resp.text
+        from playwright.async_api import async_playwright
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page = await browser.new_page()
+            await page.goto(url, wait_until="networkidle", timeout=45000)
             
-            result = await generate_json(
-                SCRAPE_PROMPT.format(company_name=company_name, text_content=jina_text[:100000]),
-                schema=JOB_LIST_SCHEMA,
-                max_tokens=8192,
-                feature="target_scraper_jina",
-            )
-            return result.get("jobs", [])
+            # Additional wait for typical SPA job containers to appear if needed, but networkidle usually suffices
+            playwright_text = await page.content()
+            await browser.close()
+            
+            if playwright_text:
+                result = await generate_json(
+                    SCRAPE_PROMPT.format(company_name=company_name, text_content=playwright_text[:100000]),
+                    schema=JOB_LIST_SCHEMA,
+                    max_tokens=8192,
+                    feature="target_scraper_playwright",
+                )
+                return result.get("jobs", [])
     except Exception as exc:
-        logger.warning("Jina fallback failed for %s: %s", url, exc)
+        logger.warning("Playwright fallback failed for %s: %s", url, exc)
         return []
 
 
@@ -117,53 +206,91 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
         target_id = target["id"]
         company_name = target["company_name"]
         url = target["url"]
+        target_type = target.get("target_type", "jobs")
 
-        jobs = await fetch_and_extract_jobs(company_name, url)
+        if target_type == "tenders":
+            items = await fetch_and_extract_tenders(company_name, url)
+        else:
+            items = await fetch_and_extract_jobs(company_name, url)
         
         new_inserted = 0
-        for job in jobs:
-            title = job.get("title", "").strip()
-            apply_url = job.get("apply_url", "").strip()
-            location = job.get("location", "").strip()
+        from urllib.parse import urlparse
+        
+        for item in items:
+            title = item.get("title", "").strip()
+            apply_url = item.get("apply_url", "").strip()
             
             if not title or not apply_url:
                 continue
 
             # Basic absolute URL resolution
             if apply_url.startswith("/"):
-                from urllib.parse import urlparse
                 parsed_base = urlparse(url)
                 base = f"{parsed_base.scheme}://{parsed_base.netloc}"
                 apply_url = f"{base}{apply_url}"
 
-            # Check if duplicate
-            # 1. Same source_url
-            dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
-            if dup_url.data:
-                continue
+            if target_type == "tenders":
+                category = item.get("category", "")
+                province = item.get("province", "National")
+                closing_date_str = item.get("closing_date", "")
                 
-            # 2. Same title and company
-            dup_title = supabase.table("jobs").select("id").eq("title", title).eq("company", company_name).execute()
-            if dup_title.data:
-                continue
+                # Check duplicate
+                dup_url = supabase.table("tenders").select("id").eq("source_url", apply_url).execute()
+                if dup_url.data:
+                    continue
+                    
+                dup_title = supabase.table("tenders").select("id").eq("title", title).eq("procuring_entity", company_name).execute()
+                if dup_title.data:
+                    continue
 
-            # Insert as review_required
-            supabase.table("jobs").insert({
-                "title": title,
-                "company": company_name,
-                "location": location,
-                "source_url": apply_url,
-                "is_review_required": True,
-                "is_active": False,
-            }).execute()
-            new_inserted += 1
+                # Close date parsing fallback
+                try:
+                    dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
+                    cd_iso = dt.isoformat()
+                except:
+                    from datetime import timedelta
+                    cd_iso = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
+
+                supabase.table("tenders").insert({
+                    "title": title,
+                    "procuring_entity": company_name,
+                    "category": category,
+                    "province": province,
+                    "closing_date": cd_iso,
+                    "source_url": apply_url,
+                    "authenticity_status": "unverified",
+                    "is_active": False,
+                }).execute()
+                new_inserted += 1
+            else:
+                location = item.get("location", "").strip()
+
+                # Check duplicate
+                dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
+                if dup_url.data:
+                    continue
+                    
+                dup_title = supabase.table("jobs").select("id").eq("title", title).eq("company", company_name).execute()
+                if dup_title.data:
+                    continue
+
+                supabase.table("jobs").insert({
+                    "title": title,
+                    "company": company_name,
+                    "location": location,
+                    "source_url": apply_url,
+                    "is_review_required": True,
+                    "is_active": False,
+                }).execute()
+                new_inserted += 1
 
         # Update last_scraped_at
         supabase.table("scrape_targets").update({"last_scraped_at": now.isoformat()}).eq("id", target_id).execute()
         
         results.append({
             "company_name": company_name,
-            "jobs_found": len(jobs),
+            "target_type": target_type,
+            "items_found": len(items),
             "new_inserted": new_inserted
         })
 

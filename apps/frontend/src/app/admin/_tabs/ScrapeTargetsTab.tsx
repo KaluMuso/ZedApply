@@ -10,6 +10,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
   const [companyName, setCompanyName] = useState("");
   const [url, setUrl] = useState("");
   const [interval, setIntervalHours] = useState(72);
+  const [targetType, setTargetType] = useState("jobs");
   const [adding, setAdding] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
@@ -39,11 +40,13 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
         company_name: companyName.trim(),
         url: url.trim(),
         cron_interval_hours: interval,
+        target_type: targetType,
       }, token);
       notify.success("Target added");
       setCompanyName("");
       setUrl("");
       setIntervalHours(72);
+      setTargetType("jobs");
       load();
     } catch (error: any) {
       notify.error(error.message || "Failed to add target");
@@ -89,7 +92,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
     setForcingId(id);
     try {
       const res = await admin.scrapeTargets.force(id, token);
-      notify.success(`Found ${res.jobs_found} jobs, inserted ${res.new_inserted}`);
+      notify.success(`Found ${res.items_found} items, inserted ${res.new_inserted}`);
       load();
     } catch (e: any) {
       notify.error(e.message || "Failed to force scrape");
@@ -120,26 +123,37 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="e.g. Bank of Zambia"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <div className="flex-1 space-y-1">
-              <label className="text-sm font-medium">Careers URL</label>
+              <label className="text-sm font-medium">URL</label>
               <input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://..."
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <div className="w-32 space-y-1">
-              <label className="text-sm font-medium">Interval (hrs)</label>
+              <label className="text-sm font-medium">Type</label>
+              <select
+                value={targetType}
+                onChange={(e) => setTargetType(e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="jobs">Jobs</option>
+                <option value="tenders">Tenders</option>
+              </select>
+            </div>
+            <div className="w-24 space-y-1">
+              <label className="text-sm font-medium">Interval (h)</label>
               <input
                 type="number"
                 value={interval}
                 onChange={(e) => setIntervalHours(Number(e.target.value))}
                 min="1"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <button
@@ -158,6 +172,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
           <thead className="border-b bg-muted/50 text-left">
             <tr>
               <th className="p-3 font-medium">Company</th>
+              <th className="p-3 font-medium">Type</th>
               <th className="p-3 font-medium">URL</th>
               <th className="p-3 font-medium">Interval</th>
               <th className="p-3 font-medium">Last Scraped</th>
@@ -167,13 +182,13 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
           <tbody className="divide-y">
             {loading && targets.length === 0 ? (
               <tr>
-                <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                <td colSpan={6} className="p-4 text-center text-muted-foreground">
                   Loading...
                 </td>
               </tr>
             ) : targets.length === 0 ? (
               <tr>
-                <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                <td colSpan={6} className="p-4 text-center text-muted-foreground">
                   No targets configured.
                 </td>
               </tr>
@@ -181,6 +196,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
               targets.map((t) => (
                 <tr key={t.id} className={!t.is_active ? "opacity-50 bg-muted/20" : ""}>
                   <td className="p-3 font-medium">{t.company_name}</td>
+                  <td className="p-3 capitalize text-muted-foreground">{t.target_type || "jobs"}</td>
                   <td className="p-3">
                     <a href={t.url} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">
                       {t.url}

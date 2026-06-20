@@ -20,6 +20,7 @@ class AddTargetRequest(BaseModel):
     company_name: str
     url: str
     cron_interval_hours: int
+    target_type: str = "jobs"
 
 @router.post("/add", response_model=dict[str, Any])
 async def add_target(
@@ -31,6 +32,7 @@ async def add_target(
         "company_name": req.company_name,
         "url": req.url,
         "cron_interval_hours": req.cron_interval_hours,
+        "target_type": req.target_type,
     }).execute()
     return res.data[0] if res.data else {}
 
@@ -65,6 +67,7 @@ async def trigger_scrape(
     _=Depends(require_admin),
 ):
     """Trigger the dynamic scrape targets that are past their cron interval."""
+    from app.services.target_scraper import trigger_scrape_targets
     return await trigger_scrape_targets(supabase)
 
 
@@ -85,49 +88,89 @@ async def force_scrape_target(
     target = target_res.data[0]
     company_name = target["company_name"]
     url = target["url"]
+    target_type = target.get("target_type", "jobs")
 
-    jobs = await fetch_and_extract_jobs(company_name, url)
+    from app.services.target_scraper import fetch_and_extract_jobs, fetch_and_extract_tenders
+    
+    if target_type == "tenders":
+        items = await fetch_and_extract_tenders(company_name, url)
+    else:
+        items = await fetch_and_extract_jobs(company_name, url)
     
     new_inserted = 0
     from datetime import datetime, timezone
     now = datetime.now(timezone.utc)
+    from urllib.parse import urlparse
     
-    for job in jobs:
-        title = job.get("title", "").strip()
-        apply_url = job.get("apply_url", "").strip()
-        location = job.get("location", "").strip()
+    for item in items:
+        title = item.get("title", "").strip()
+        apply_url = item.get("apply_url", "").strip()
         
         if not title or not apply_url:
             continue
 
         if apply_url.startswith("/"):
-            from urllib.parse import urlparse
             parsed_base = urlparse(url)
             base = f"{parsed_base.scheme}://{parsed_base.netloc}"
             apply_url = f"{base}{apply_url}"
 
-        dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
-        if dup_url.data:
-            continue
+        if target_type == "tenders":
+            category = item.get("category", "")
+            province = item.get("province", "National")
+            closing_date_str = item.get("closing_date", "")
             
-        dup_title = supabase.table("jobs").select("id").eq("title", title).eq("company", company_name).execute()
-        if dup_title.data:
-            continue
+            dup_url = supabase.table("tenders").select("id").eq("source_url", apply_url).execute()
+            if dup_url.data:
+                continue
+                
+            dup_title = supabase.table("tenders").select("id").eq("title", title).eq("procuring_entity", company_name).execute()
+            if dup_title.data:
+                continue
 
-        supabase.table("jobs").insert({
-            "title": title,
-            "company": company_name,
-            "location": location,
-            "source_url": apply_url,
-            "is_review_required": True,
-            "is_active": False,
-        }).execute()
-        new_inserted += 1
+            try:
+                dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
+                cd_iso = dt.isoformat()
+            except:
+                from datetime import timedelta
+                cd_iso = (now + timedelta(days=14)).isoformat()
+
+            supabase.table("tenders").insert({
+                "title": title,
+                "procuring_entity": company_name,
+                "category": category,
+                "province": province,
+                "closing_date": cd_iso,
+                "source_url": apply_url,
+                "authenticity_status": "unverified",
+                "is_active": False,
+            }).execute()
+            new_inserted += 1
+        else:
+            location = item.get("location", "").strip()
+
+            dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
+            if dup_url.data:
+                continue
+                
+            dup_title = supabase.table("jobs").select("id").eq("title", title).eq("company", company_name).execute()
+            if dup_title.data:
+                continue
+
+            supabase.table("jobs").insert({
+                "title": title,
+                "company": company_name,
+                "location": location,
+                "source_url": apply_url,
+                "is_review_required": True,
+                "is_active": False,
+            }).execute()
+            new_inserted += 1
 
     supabase.table("scrape_targets").update({"last_scraped_at": now.isoformat()}).eq("id", req.id).execute()
     
     return {
         "company_name": company_name,
-        "jobs_found": len(jobs),
+        "target_type": target_type,
+        "items_found": len(items),
         "new_inserted": new_inserted
     }
