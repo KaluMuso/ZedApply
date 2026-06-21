@@ -167,8 +167,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
         </div>
       </div>
 
-      <div className="rounded-lg border overflow-hidden">
-        <table className="w-full text-sm">
+      <div className="rounded-lg border overflow-x-auto">
+        <table className="w-full text-sm min-w-[800px]">
           <thead className="border-b bg-muted/50 text-left">
             <tr>
               <th className="p-3 font-medium">Company</th>

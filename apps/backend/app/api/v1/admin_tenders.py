@@ -43,6 +43,7 @@ from app.services.tender_pdf_extractor import (
     extract_tenders_via_llm,
     upload_to_tender_docs,
 )
+from app.services.tender_ingestion import ingest_tenders_pipeline
 import httpx
 import re
 from datetime import datetime

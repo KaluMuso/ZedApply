@@ -162,7 +162,7 @@ export default function MatchesPageClient() {
 
     setRefreshing(true);
     try {
-      const refreshed = await matchesApi.refresh(token);
+      const refreshed = await matchesApi.refresh(token, 0);
       setData(refreshed);
       setAutoTriggering(Boolean(refreshed.refresh_computing));
       const next = refreshed.matches ?? [];
