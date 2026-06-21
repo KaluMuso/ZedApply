@@ -100,6 +100,7 @@ export default function MatchesPageClient() {
       matchesApi.get(authToken, {
         limit: MATCHES_FETCH_LIMIT,
         includeArchived: includeClosed,
+        minScore: 0,
       }),
       subscriptionApi.get(authToken),
       preferencesApi.get(authToken),
