@@ -164,7 +164,8 @@ async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, 
             page = await browser.new_page()
             await page.goto(url, wait_until="networkidle", timeout=45000)
             
-            # Additional wait for typical SPA job containers to appear if needed, but networkidle usually suffices
+            # Additional wait for typical SPA job containers to appear
+            await page.wait_for_timeout(5000)
             playwright_text = await page.content()
             await browser.close()
             

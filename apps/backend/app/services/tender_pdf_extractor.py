@@ -26,7 +26,8 @@ class TenderPdfError(Exception):
 async def download_pdf(url: str, timeout_seconds: int = 60) -> bytes:
     """Download a PDF from a URL, respecting the 25 MB limit."""
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_seconds) as client:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
+        async with httpx.AsyncClient(follow_redirects=True, timeout=timeout_seconds, headers=headers) as client:
             # We don't stream fully here for simplicity, but we could to enforce size limit early.
             # Using standard get since most tender PDFs are under 25MB.
             response = await client.get(url)
