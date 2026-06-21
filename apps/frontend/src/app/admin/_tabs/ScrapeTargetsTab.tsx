@@ -197,7 +197,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                 <tr key={t.id} className={!t.is_active ? "opacity-50 bg-muted/20" : ""}>
                   <td className="p-3 font-medium">{t.company_name}</td>
                   <td className="p-3 capitalize text-muted-foreground">{t.target_type || "jobs"}</td>
-                  <td className="p-3">
+                  <td className="p-3 max-w-[200px] sm:max-w-xs truncate" title={t.url}>
                     <a href={t.url} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">
                       {t.url}
                     </a>

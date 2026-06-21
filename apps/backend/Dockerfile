@@ -10,10 +10,11 @@ RUN apt-get update && \
         shared-mime-info && \
     rm -rf /var/lib/apt/lists/*
 
-# Install Python deps
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && \
-    playwright install --with-deps chromium
+    playwright install --with-deps chromium && \
+    chmod -R 777 /ms-playwright
 
 # Copy application code
 COPY . .
