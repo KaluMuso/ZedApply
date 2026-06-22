@@ -15,18 +15,10 @@ security = HTTPBearer()
 security_optional = HTTPBearer(auto_error=False)
 
 
-@lru_cache(maxsize=1)
 def get_supabase() -> Client:
-    """Cached Supabase client — single instance reused across all requests."""
+    """Supabase client — created fresh to avoid Oracle NAT idle connection drops."""
     settings = get_settings()
-    client = create_client(settings.supabase_url, settings.supabase_key)
-    
-    # Prevent Oracle Cloud VCN NAT from dropping idle connections (which causes SSL EOF)
-    # by forcing the underlying httpx client to not keep connections alive.
-    if hasattr(client, "postgrest") and hasattr(client.postgrest, "session"):
-        client.postgrest.session.headers["Connection"] = "close"
-        
-    return client
+    return create_client(settings.supabase_url, settings.supabase_key)
 
 
 async def get_current_user_id(
