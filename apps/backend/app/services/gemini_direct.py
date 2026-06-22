@@ -76,6 +76,40 @@ def _parse_json_response(text: str | None) -> dict[str, Any]:
     return parsed
 
 
+async def _fallback_openrouter_json(prompt: str, max_tokens: int, feature: str) -> dict[str, Any]:
+    from openai import AsyncOpenAI
+    settings = get_settings()
+    if not settings.openrouter_api_key.strip():
+        raise QuotaExhaustedError("Gemini direct quota exhausted, and OpenRouter not configured")
+        
+    client = AsyncOpenAI(
+        api_key=settings.openrouter_api_key,
+        base_url="https://openrouter.ai/api/v1",
+    )
+    
+    # We use a cheap and fast model on OpenRouter since it's for background scraping
+    model = "google/gemini-2.0-flash-001"
+    
+    try:
+        response = await client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+            max_tokens=max_tokens,
+        )
+        content = response.choices[0].message.content or "{}"
+        sentry_sdk.add_breadcrumb(
+            category="llm",
+            message=f"openrouter_fallback.{feature}",
+            level="info",
+            data={"provider": "openrouter", "model": model},
+        )
+        return _parse_json_response(content)
+    except Exception as exc:
+        logger.warning("OpenRouter fallback failed: %s", exc)
+        raise QuotaExhaustedError(f"Gemini quota exhausted and OpenRouter fallback failed: {exc}") from exc
+
+
 async def generate_json(
     prompt: str,
     *,
@@ -83,11 +117,11 @@ async def generate_json(
     max_tokens: int = 4096,
     feature: str = "unknown",
 ) -> dict[str, Any]:
-    """Structured JSON via Gemini direct API."""
+    """Structured JSON via Gemini direct API, with OpenRouter fallback."""
     settings = get_settings()
     if not settings.gemini_api_key.strip():
-        record_llm_provider_status("gemini_direct", "not_configured")
-        raise GeminiDirectNotConfiguredError("GEMINI_API_KEY is not configured")
+        logger.warning("GEMINI_API_KEY missing, bypassing directly to OpenRouter fallback")
+        return await _fallback_openrouter_json(prompt, max_tokens, feature)
 
     client = _get_client()
     config = types.GenerateContentConfig(
@@ -121,10 +155,38 @@ async def generate_json(
     except Exception as exc:
         if _is_quota_error(exc):
             record_llm_provider_status("gemini_direct", "quota_exhausted")
-            raise QuotaExhaustedError(f"Gemini direct quota: {exc}") from exc
+            logger.info("Gemini direct quota exhausted (%s), falling back to OpenRouter", exc)
+            return await _fallback_openrouter_json(prompt, max_tokens, feature)
+            
         record_llm_provider_status("gemini_direct", "error")
         logger.warning("gemini_direct.%s failed: %s", feature, exc)
         raise
+
+
+async def _fallback_openrouter_text(prompt: str, max_tokens: int, feature: str) -> str:
+    from openai import AsyncOpenAI
+    settings = get_settings()
+    if not settings.openrouter_api_key.strip():
+        raise QuotaExhaustedError("Gemini direct quota exhausted, and OpenRouter not configured")
+        
+    client = AsyncOpenAI(
+        api_key=settings.openrouter_api_key,
+        base_url="https://openrouter.ai/api/v1",
+    )
+    
+    model = "google/gemini-2.0-flash-001"
+    
+    try:
+        response = await client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=max_tokens,
+        )
+        content = response.choices[0].message.content or ""
+        return content.strip()
+    except Exception as exc:
+        logger.warning("OpenRouter fallback text failed: %s", exc)
+        raise QuotaExhaustedError(f"Gemini quota exhausted and OpenRouter fallback failed: {exc}") from exc
 
 
 async def generate_text(
@@ -133,10 +195,11 @@ async def generate_text(
     max_tokens: int = 1024,
     feature: str = "unknown",
 ) -> str:
-    """Plain-text completion via Gemini direct (e.g. Bwana chat)."""
-    if not get_settings().gemini_api_key.strip():
-        record_llm_provider_status("gemini_direct", "not_configured")
-        raise GeminiDirectNotConfiguredError("GEMINI_API_KEY is not configured")
+    """Plain-text completion via Gemini direct (e.g. Bwana chat), with OpenRouter fallback."""
+    settings = get_settings()
+    if not settings.gemini_api_key.strip():
+        logger.warning("GEMINI_API_KEY missing, bypassing directly to OpenRouter fallback")
+        return await _fallback_openrouter_text(prompt, max_tokens, feature)
 
     client = _get_client()
     config = types.GenerateContentConfig(max_output_tokens=max_tokens)
@@ -167,7 +230,10 @@ async def generate_text(
     except Exception as exc:
         if _is_quota_error(exc):
             record_llm_provider_status("gemini_direct", "quota_exhausted")
-            raise QuotaExhaustedError(f"Gemini direct quota: {exc}") from exc
+            logger.info("Gemini direct quota exhausted (%s), falling back to OpenRouter", exc)
+            return await _fallback_openrouter_text(prompt, max_tokens, feature)
+            
         record_llm_provider_status("gemini_direct", "error")
-        logger.warning("gemini_direct.%s failed: %s", feature, exc)
+        logger.warning("gemini_direct.%s text failed: %s", feature, exc)
         raise
+
