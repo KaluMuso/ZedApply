@@ -88,7 +88,7 @@ async def _fallback_openrouter_json(prompt: str, max_tokens: int, feature: str) 
     )
     
     # We use a cheap and fast model on OpenRouter since it's for background scraping
-    model = "google/gemini-2.0-flash-001"
+    model = "google/gemini-2.5-flash"
     
     try:
         response = await client.chat.completions.create(
@@ -174,7 +174,7 @@ async def _fallback_openrouter_text(prompt: str, max_tokens: int, feature: str) 
         base_url="https://openrouter.ai/api/v1",
     )
     
-    model = "google/gemini-2.0-flash-001"
+    model = "google/gemini-2.5-flash"
     
     try:
         response = await client.chat.completions.create(

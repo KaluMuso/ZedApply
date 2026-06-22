@@ -753,7 +753,7 @@ async def unsave_job(
 @router.get("/{job_id}", response_model=Job)
 async def get_job(job_id: str, supabase=Depends(get_supabase)):
     """Return a job by id including inactive/closed rows (frontend renders closure UX)."""
-    result = supabase.table("jobs").select("*, companies(slug), job_skills(skills(name))").eq("id", job_id).single().execute()
+    result = supabase.table("jobs").select("*, companies(slug), job_skills(skills(name))").eq("id", job_id).maybe_single().execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Job not found")
     return hydrate_job_row(result.data)
