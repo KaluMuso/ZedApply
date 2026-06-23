@@ -292,7 +292,7 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
     if run_id:
         try:
             def _insert_run():
-                supabase.table("tender_ingestion_runs").insert({
+                supabase.table("tender_ingestion_runs").upsert({
                     "id": run_id,
                     "status": "running",
                     "sources_queued": len(sources)

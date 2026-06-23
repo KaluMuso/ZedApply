@@ -754,9 +754,10 @@ async def unsave_job(
 async def get_job(job_id: str, supabase=Depends(get_supabase)):
     """Return a job by id including inactive/closed rows (frontend renders closure UX)."""
     result = supabase.table("jobs").select("*, companies(slug), job_skills(skills(name))").eq("id", job_id).maybe_single().execute()
-    if not result.data:
+    data = getattr(result, "data", None) if result else None
+    if not data:
         raise HTTPException(status_code=404, detail="Job not found")
-    return hydrate_job_row(result.data)
+    return hydrate_job_row(data)
 
 
 @router.patch("/{job_id}/enrich", response_model=Job)

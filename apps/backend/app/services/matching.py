@@ -287,6 +287,10 @@ async def run_matching_for_user(
         raise
     
     rows = [normalize_rpc_match_row(row) for row in (result.data or [])]
+    job_ids = [r["job_id"] for r in rows if r.get("job_id")]
+    jobs_by_id = await fetch_jobs_by_ids(job_ids, supabase)
+    for r in rows:
+        r["jobs"] = jobs_by_id.get(r["job_id"]) or {}
     return dedupe_match_rows_by_listing(rows)
 
 
