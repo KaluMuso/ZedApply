@@ -17,7 +17,7 @@ async def main():
         title = str(job.get('title') or '').strip().lower()
         company = str(job.get('company') or '').strip().lower()
         
-        if not title or not company:
+        if not title and not company:
             continue
             
         key = f"{user_id}::{title}::{company}"
