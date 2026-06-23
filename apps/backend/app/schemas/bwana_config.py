@@ -36,7 +36,10 @@ class BwanaConfigBase(BaseModel):
     faq_intents_json: list[FaqIntentItem] = Field(default_factory=list)
     enable_email_escalation: bool = True
     enable_user_escalation_ack: bool = True
-    user_escalation_ack_template: str = Field(..., min_length=10, max_length=2000)
+    user_escalation_ack_template: str = Field(
+        default="We have received your escalation request and a human operator will respond within {sla_hours} hours. Reference: {ticket_id}",
+        min_length=10, max_length=2000
+    )
     enable_yearly_pricing: bool = False
 
 
