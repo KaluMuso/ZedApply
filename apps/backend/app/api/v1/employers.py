@@ -39,6 +39,7 @@ from app.schemas.employer import (
 )
 from app.services.employer_auth import invite_team_member, register_employer
 from app.services.employer_billing import verify_employer_lenco_payment
+from app.services.employer_lenco_webhook import create_pending_employer_payment
 from app.services.employer_contact import create_contact_request, enrich_contact_row
 from app.services.employer_search import search_candidates
 
@@ -303,6 +304,14 @@ async def checkout(
         )
     reference = f"zedapply-emp-{employer_id}-{int(datetime.now(timezone.utc).timestamp())}"
     amount = price_ngwee_for_tier(body.tier.value)
+    create_pending_employer_payment(
+        supabase,
+        user_id=user_id,
+        employer_id=employer_id,
+        tier=body.tier.value,
+        reference=reference,
+        amount_ngwee=amount,
+    )
     return EmployerCheckoutResponse(
         reference=reference,
         amount_ngwee=amount,
