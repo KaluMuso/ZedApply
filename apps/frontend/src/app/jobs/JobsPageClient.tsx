@@ -143,6 +143,8 @@ interface JobsPageClientProps {
   initialSearchQuery?: string;
   initialEmploymentType?: EmploymentType;
   initialWorkArrangement?: WorkArrangement;
+  initialListPreset?: JobsListPreset;
+  initialSort?: "relevance" | "recent" | "closing";
 }
 
 export default function JobsPageClient({
@@ -150,6 +152,8 @@ export default function JobsPageClient({
   initialSearchQuery = "",
   initialEmploymentType,
   initialWorkArrangement,
+  initialListPreset = "all",
+  initialSort = "recent",
 }: JobsPageClientProps = {}) {
   const router = useRouter();
   const pathname = usePathname();
@@ -166,7 +170,7 @@ export default function JobsPageClient({
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [location, setLocation] = useState(initialLocation);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [sort, setSort] = useState<"relevance" | "recent" | "closing">("recent");
+  const [sort, setSort] = useState<"relevance" | "recent" | "closing">(initialSort);
   // task #60: structural filters. Both default to "" (no filter); the
   // API client drops empty values from the query string entirely so the
   // /jobs response is unchanged for users who don't engage with them.
@@ -181,7 +185,7 @@ export default function JobsPageClient({
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [listPreset, setListPreset] = useState<JobsListPreset>("all");
+  const [listPreset, setListPreset] = useState<JobsListPreset>(initialListPreset);
   const urlHydratedRef = useRef(false);
   const lastUrlSyncRef = useRef("");
   const { recent: recentSearches, push: pushRecentSearch, clear: clearRecentSearches } =

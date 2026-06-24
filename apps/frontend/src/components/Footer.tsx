@@ -11,9 +11,22 @@ const columns = [
     title: "Product",
     links: [
       { label: "Job Matching", href: "/jobs" },
+      { label: "Internships", href: "/internships" },
+      { label: "Tenders", href: "/tenders" },
       { label: "CV Analysis", href: "/profile" },
       { label: "Pricing", href: "/pricing" },
       { label: "WhatsApp Alerts", href: "/auth" },
+    ],
+  },
+  {
+    title: "Browse jobs",
+    links: [
+      { label: "Jobs in Lusaka", href: "/jobs/location/lusaka" },
+      { label: "Jobs in Kitwe", href: "/jobs/location/kitwe" },
+      { label: "NGO Jobs", href: "/jobs/industry/ngo" },
+      { label: "Mining Jobs", href: "/jobs/industry/mining" },
+      { label: "Remote Jobs", href: "/jobs/experience/remote" },
+      { label: "New jobs today", href: "/opportunities/new-jobs-today" },
     ],
   },
   {

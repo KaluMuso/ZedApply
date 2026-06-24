@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CATEGORY_HUBS, getCategoryHub } from "@/lib/seo-hubs";
+import { SeoHubShell } from "@/components/seo/SeoHubShell";
+import { hubFiltersToJobsState } from "@/lib/seo/hub-filters";
+import { CATEGORY_HUBS, getCategoryHub } from "@/lib/seo/registry";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
@@ -21,41 +23,35 @@ export function generateMetadata({ params }: Props): Metadata {
   return pageMetadata({
     title: hub.title,
     description: hub.description,
+    path: `/jobs/category/${hub.slug}`,
   });
 }
 
 export default function CategoryJobsPage({ params }: Props) {
-  const hub = getCategoryHub(params.slug);
-  if (!hub) notFound();
+  const legacyHub = getCategoryHub(params.slug);
+  if (!legacyHub) notFound();
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: hub.title,
-    description: hub.description,
-    url: `https://www.zedapply.com/jobs/category/${hub.slug}`,
+  const filters =
+    legacyHub.filterKey === "q"
+      ? [{ key: "q" as const, value: legacyHub.filterValue }]
+      : legacyHub.filterKey === "employment_type"
+        ? [{ key: "employment_type" as const, value: legacyHub.filterValue }]
+        : [{ key: "work_arrangement" as const, value: legacyHub.filterValue }];
+
+  const hub = {
+    kind: "industry" as const,
+    slug: legacyHub.slug,
+    title: legacyHub.title,
+    description: legacyHub.description,
+    keyword: legacyHub.title.toLowerCase(),
+    filters,
   };
 
-  const initialFilters =
-    hub.filterKey === "q"
-      ? { initialSearchQuery: hub.filterValue }
-      : hub.filterKey === "employment_type"
-        ? { initialEmploymentType: hub.filterValue as "internship" }
-        : { initialWorkArrangement: hub.filterValue as "remote" };
-
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <div className="mx-auto max-w-6xl px-4 pt-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{hub.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{hub.description}</p>
-      </div>
+    <SeoHubShell hub={hub}>
       <Suspense fallback={null}>
-        <JobsPageClient {...initialFilters} />
+        <JobsPageClient {...hubFiltersToJobsState(hub.filters)} />
       </Suspense>
-    </>
+    </SeoHubShell>
   );
 }
