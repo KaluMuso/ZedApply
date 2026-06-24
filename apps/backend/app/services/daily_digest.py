@@ -258,6 +258,46 @@ async def record_digest_notifications(
     ).execute()
 
 
+def format_weekly_digest_message(
+    name: str,
+    matches: list[dict[str, Any]],
+    *,
+    upcoming_interviews: list[dict[str, Any]] | None = None,
+    referral_code: str | None = None,
+) -> str:
+    """WhatsApp-friendly weekly roundup."""
+    lines: list[str] = [f"Your weekly job roundup, {name}!"]
+    interviews = upcoming_interviews or []
+
+    if interviews:
+        lines.append("\nUpcoming interviews (next 48h):")
+        for item in interviews:
+            title = item.get("job_title") or "Role"
+            company = item.get("job_company") or "Company"
+            when = item.get("interview_date") or "soon"
+            lines.append(f"• {title} at {company} — {when}")
+
+    if matches:
+        lines.append(f"\nTop {len(matches)} matches this week:\n")
+        for index, match in enumerate(matches, start=1):
+            title = match.get("job_title") or "Role"
+            company = match.get("job_company") or "Company"
+            score = round(float(match.get("final_score") or match.get("score") or 0))
+            lines.append(f"{index}. {title} at {company} ({score}% match)")
+        lines.append(
+            "\nReply 1, 2, or 3 to apply, or open ZedApply for details."
+        )
+    elif interviews:
+        lines.append("\nOpen ZedApply to review your application board.")
+
+    settings = get_settings()
+    app_url = settings.app_url.rstrip("/")
+    lines.append(f"\n{app_url}/matches")
+    if referral_code:
+        lines.append(f"Invite friends: {app_url}/auth?ref={referral_code}")
+    return "\n".join(lines)
+
+
 async def _eligible_users(
     supabase: Client,
     *,
