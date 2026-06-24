@@ -9532,21 +9532,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /admin/referrals/config/{config_id}:
+  /admin/referrals/config/{reward_type}:
     patch:
       tags:
       - Admin Referrals
       summary: Update Referral Config
-      operationId: update_referral_config_api_v1_admin_referrals_config__config_id__patch
+      operationId: update_referral_config_api_v1_admin_referrals_config__reward_type__patch
       security:
       - HTTPBearer: []
       parameters:
-      - name: config_id
+      - name: reward_type
         in: path
         required: true
         schema:
-          type: integer
-          title: Config Id
+          type: string
+          title: Reward Type
       requestBody:
         required: true
         content:
