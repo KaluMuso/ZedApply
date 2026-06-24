@@ -160,7 +160,7 @@ async def fetch_latest_batch_run(supabase: Client) -> dict[str, Any] | None:
     try:
         res = (
             supabase.table("match_batch_runs")
-            .select("id, status, started_at, completed_at, users_processed, matches_created")
+            .select("id, started_at, completed_at, users_processed, matches_created, error_count")
             .order("started_at", desc=True)
             .limit(1)
             .execute()
