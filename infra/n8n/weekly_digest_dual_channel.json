@@ -1,8 +1,8 @@
 {
   "name": "ZedApply - Weekly Digest (Email + WhatsApp)",
   "meta": {
-    "description": "Monday 08:00 CAT weekly roundup for users with alert_frequency=weekly.",
-    "recommendedActive": true,
+    "description": "Monday 08:00 CAT weekly digest for users with alert_frequency=weekly.",
+    "n8nWorkflowId": "u9Clzuvkj0EwftD6",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },
@@ -11,10 +11,11 @@
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "cronExpression", "expression": "0 6 * * 1" }]
-        }
+          "interval": [{ "field": "cronExpression", "expression": "0 8 * * 1" }]
+        },
+        "timezone": "Africa/Lusaka"
       },
-      "name": "Monday 06:00 UTC (08:00 CAT)",
+      "name": "Every Monday 8AM",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [-560, 32]
@@ -31,7 +32,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $json.fastapiUrl }}/api/v1/admin/trigger-weekly-digest-email",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/trigger-weekly-digest-email",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -49,7 +50,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $json.fastapiUrl }}/api/v1/admin/trigger-weekly-digest-whatsapp",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/trigger-weekly-digest-whatsapp",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -66,7 +67,7 @@
     }
   ],
   "connections": {
-    "Monday 06:00 UTC (08:00 CAT)": {
+    "Every Monday 8AM": {
       "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
     },
     "Load cron env": {

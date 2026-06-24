@@ -68,7 +68,11 @@ from app.services.daily_digest import (
     record_digest_notifications,
 )
 from app.services.email import send_match_digest_email
-from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
+from app.services.notification_channels import (
+    alerts_not_muted,
+    wants_email_digest,
+    wants_whatsapp_digest,
+)
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_match_digest
 from app.services.notifications import notify_high_match_web_pushes
@@ -273,6 +277,8 @@ async def _match_and_credit_user(user_id: str, cv_id: str, supabase) -> int:
 
 
 async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
+    if not alerts_not_muted(user):
+        return False
     if not _notification_due(user, now):
         return False
     lookback_start = _digest_lookback_start(user, now)
@@ -953,10 +959,11 @@ async def cron_tick(
             "notification_channels, last_notification_at, phone, email, "
             "whatsapp_number, whatsapp_verified, email_notifications_enabled, "
             "preferred_notification_channel, quiet_hours_start, quiet_hours_end, "
-            "display_timezone"
+            "display_timezone, alert_frequency"
         )
         .eq("auto_match_enabled", True)
         .neq("subscription_tier", "free")
+        .neq("alert_frequency", "muted")
         .limit(limit)
         .execute()
     )
@@ -1000,9 +1007,10 @@ async def send_notifications(
             "id, phone, email, subscription_tier, auto_match_enabled, "
             "notification_channels, last_notification_at, whatsapp_number, "
             "whatsapp_verified, email_notifications_enabled, preferred_notification_channel, "
-            "quiet_hours_start, quiet_hours_end, display_timezone"
+            "quiet_hours_start, quiet_hours_end, display_timezone, alert_frequency"
         )
         .eq("auto_match_enabled", True)
+        .neq("alert_frequency", "muted")
         .limit(limit)
         .execute()
     )
