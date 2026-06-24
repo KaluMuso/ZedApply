@@ -14,15 +14,25 @@ from supabase import Client
 
 from app.core.deps import get_supabase
 from app.schemas.companies import (
+    CompanyJobsResponse,
     CompanyListResponse,
     CompanyPublic,
 )
+from app.schemas.jobs import Job
+from app.services.job_publication import PUBLIC_JOBS_OR_FILTER
+from app.services.job_visibility import CLOSED_FEED_STATUSES
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/companies", tags=["Companies"])
 
 _COMPANY_LIST_MAX_LIMIT = 100
+
+# Per-bucket cap for the company profile job lists. A single employer page
+# never needs to render hundreds of rows; this keeps the PostgREST payload
+# comfortably inside the free-tier Cloudflare Worker budget (the same 1101
+# concern documented in jobs.list_jobs).
+_COMPANY_JOBS_MAX_LIMIT = 50
 
 # Columns returned by the public list view. Excludes careers_page_url and
 # email_contacts so an anonymous browse doesn't snowball private data.
@@ -112,3 +122,107 @@ async def get_company_by_slug(
     if not res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
     return CompanyPublic(**res.data[0])
+
+
+def _hydrate_company_jobs(supabase: Client, rows: list[dict]) -> list[Job]:
+    """Attach skill names to flat jobs_user_facing rows and build Job models.
+
+    Mirrors jobs.list_jobs: the main query stays flat (no embedded
+    job_skills join, which can blow the CF Worker budget) and skills are
+    fetched in a single follow-up ``.in_("job_id", [...])`` call. A failure
+    there degrades to empty skill lists rather than dropping the whole page.
+    """
+    if not rows:
+        return []
+
+    skills_by_job: dict[str, list[str]] = {}
+    try:
+        sk_res = (
+            supabase.table("job_skills")
+            .select("job_id, skills(name)")
+            .in_("job_id", [r["id"] for r in rows])
+            .execute()
+        )
+        for sk in sk_res.data or []:
+            skill_obj = sk.get("skills") if isinstance(sk, dict) else None
+            name = skill_obj.get("name") if isinstance(skill_obj, dict) else None
+            if name:
+                skills_by_job.setdefault(sk["job_id"], []).append(name)
+    except Exception:  # pragma: no cover - skills are metadata, not load-bearing
+        logger.warning("company jobs: skills lookup failed; returning empty skill lists", exc_info=True)
+
+    jobs: list[Job] = []
+    for row in rows:
+        row.pop("job_skills", None)
+        skills_list = skills_by_job.get(row["id"], [])
+        row["skills_required"] = skills_list
+        row["skills"] = skills_list
+        jobs.append(Job(**row))
+    return jobs
+
+
+@router.get("/{slug}/jobs", response_model=CompanyJobsResponse)
+async def get_company_jobs(
+    slug: str,
+    limit: int = Query(
+        _COMPANY_JOBS_MAX_LIMIT,
+        ge=1,
+        le=_COMPANY_JOBS_MAX_LIMIT,
+        description="Max rows returned per bucket (open / closed).",
+    ),
+    supabase: Client = Depends(get_supabase),
+) -> CompanyJobsResponse:
+    """Publicly-listable jobs for a company, split into open vs closed.
+
+    Drives the company profile page's "Open roles" and "Closed roles"
+    sections. Applies the same publish gate as the main /jobs feed
+    (``PUBLIC_JOBS_OR_FILTER`` + ``is_review_required = false``) so a
+    company page never surfaces a row the public feed would hide.
+    """
+    company_res = (
+        supabase.table("companies")
+        .select(_COMPANY_PUBLIC_COLUMNS)
+        .eq("slug", slug)
+        .eq("is_active", True)
+        .limit(1)
+        .execute()
+    )
+    if not company_res.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
+    company = company_res.data[0]
+    company_id = company["id"]
+
+    def _fetch(statuses: list[str]) -> list[dict]:
+        try:
+            res = (
+                supabase.table("jobs_user_facing")
+                .select("*, companies(slug)")
+                .eq("company_id", company_id)
+                .eq("is_review_required", False)
+                .or_(PUBLIC_JOBS_OR_FILTER)
+                .in_("visibility_status", statuses)
+                .order("posted_at", desc=True)
+                .limit(limit)
+                .execute()
+            )
+            return res.data or []
+        except Exception:
+            logger.exception("company jobs query failed slug=%s statuses=%s", slug, statuses)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Company jobs are temporarily unavailable.",
+            )
+
+    open_rows = _fetch(["open"])
+    closed_rows = _fetch(list(CLOSED_FEED_STATUSES))
+
+    open_jobs = _hydrate_company_jobs(supabase, open_rows)
+    closed_jobs = _hydrate_company_jobs(supabase, closed_rows)
+
+    return CompanyJobsResponse(
+        company=CompanyPublic(**company),
+        open_jobs=open_jobs,
+        closed_jobs=closed_jobs,
+        open_count=len(open_jobs),
+        closed_count=len(closed_jobs),
+    )

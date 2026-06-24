@@ -658,6 +658,30 @@ components:
         jobs_need_review: { type: integer }
         jobs_active_public: { type: integer }
 
+    AdminFunnelStep:
+      type: object
+      required: [step, label, users, events]
+      properties:
+        step: { type: string, example: cv_uploaded }
+        label: { type: string, example: "Uploaded CV" }
+        users: { type: integer, description: Distinct users who reached this step in the window. }
+        events: { type: integer, description: Raw event count (>= users). }
+        conversion_from_prev:
+          type: number
+          format: float
+          nullable: true
+          description: users / previous step's users (0–1). Null for the first step.
+
+    AdminFunnel:
+      type: object
+      required: [days, since, steps]
+      properties:
+        days: { type: integer }
+        since: { type: string, format: date-time }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/AdminFunnelStep' }
+
     AdminReviewQueueOverview:
       type: object
       properties:
@@ -928,6 +952,21 @@ components:
         pages: { type: integer }
         total_completed_ngwee: { type: integer }
 
+    TopMatchPreview:
+      type: object
+      description: |
+        Compact match preview returned inline by POST /cv/upload (F1 activation
+        reveal). Enough to render a celebratory card and deep-link into
+        /matches/{match_id}; full detail lives on GET /matches.
+      properties:
+        match_id: { type: string, format: uuid, nullable: true }
+        job_id: { type: string, format: uuid, nullable: true }
+        job_title: { type: string, nullable: true }
+        company: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        matched_skills: { type: array, items: { type: string } }
+
     CVUploadResponse:
       type: object
       required: [cv_id]
@@ -936,6 +975,13 @@ components:
         parsed_skills: { type: array, items: { type: string } }
         experience_summary: { type: string }
         parsing_confidence: { type: number, minimum: 0, maximum: 1 }
+        top_matches:
+          type: array
+          description: |
+            Top matches computed synchronously at upload time (F1). Empty when
+            the user has no remaining match quota or matching was deferred to a
+            background task after an inline failure.
+          items: { $ref: '#/components/schemas/TopMatchPreview' }
 
     CVUploadQueuedResponse:
       type: object
@@ -955,6 +1001,20 @@ components:
       oneOf:
         - $ref: '#/components/schemas/CVUploadResponse'
         - $ref: '#/components/schemas/CVUploadQueuedResponse'
+
+    IntakeCvResponse:
+      type: object
+      required: [status]
+      description: POST /intake/cv result. `status` discriminates outcome.
+      properties:
+        status:
+          type: string
+          enum: [matched, not_registered, no_contact, unsupported_type, too_large, no_text, busy, failed]
+        cv_id: { type: string, format: uuid, nullable: true }
+        parsed_skills: { type: array, items: { type: string } }
+        matches_found: { type: integer, default: 0 }
+        congrats_sent: { type: boolean, default: false }
+        ack_sent: { type: boolean, default: false }
 
     CVUploadProblem:
       type: object
@@ -1794,6 +1854,55 @@ components:
         page: { type: integer }
         per_page: { type: integer }
         pages: { type: integer }
+
+    CompanyPublic:
+      type: object
+      description: |
+        Public employer profile. Excludes admin-only fields
+        (careers_page_url, email_contacts) so an anonymous browse can't
+        snowball private data.
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        industry: { type: string, nullable: true }
+        application_method: { type: string, nullable: true }
+        provinces: { type: array, items: { type: string } }
+        districts: { type: array, items: { type: string } }
+        employee_count_band:
+          type: string
+          enum: [micro, small, medium, large, very_large, unknown]
+          default: unknown
+        raw_employee_count: { type: string, nullable: true }
+        linkedin_url: { type: string, nullable: true }
+        facebook_url: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        vacancy_frequency: { type: string, nullable: true }
+        summary: { type: string, nullable: true }
+        logo_storage_path: { type: string, nullable: true }
+        is_active: { type: boolean, default: true }
+        created_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: string, format: date-time, nullable: true }
+
+    CompanyListResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CompanyPublic' } }
+        next_offset: { type: integer, nullable: true }
+        total: { type: integer, nullable: true }
+
+    CompanyJobsResponse:
+      type: object
+      description: A company's publicly-listable jobs, split into open vs closed.
+      required: [company]
+      properties:
+        company: { $ref: '#/components/schemas/CompanyPublic' }
+        open_jobs: { type: array, items: { $ref: '#/components/schemas/Job' } }
+        closed_jobs: { type: array, items: { $ref: '#/components/schemas/Job' } }
+        open_count: { type: integer }
+        closed_count: { type: integer }
 
     JobSitemapEntry:
       type: object
@@ -3279,6 +3388,23 @@ paths:
               schema: { $ref: '#/components/schemas/AdminStats' }
         '403': { description: Superadmin only }
 
+  /admin/funnel:
+    get:
+      operationId: adminFunnel
+      tags: [Admin]
+      summary: Activation funnel (registered → cv_uploaded → first_match_shown → apply_click)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, default: 14, minimum: 1, maximum: 90 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminFunnel' }
+        '403': { description: Superadmin only }
+
   /admin/llm-cost-stats:
     get:
       operationId: adminLlmCostStats
@@ -4325,6 +4451,67 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/BuildFromScratchResponse' }
         '422': { description: Validation error }
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [Companies]
+      security: []
+      description: Public, paginated directory of active employer profiles.
+      parameters:
+        - { name: industry, in: query, schema: { type: string }, description: Exact industry match. }
+        - { name: province, in: query, schema: { type: string }, description: One of the 10 Zambian provinces; matches the company's provinces array. }
+        - name: employee_count_band
+          in: query
+          schema: { type: string, enum: [micro, small, medium, large, very_large, unknown] }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free-text name + summary search. }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyListResponse' }
+
+  /companies/{slug}:
+    get:
+      operationId: getCompanyBySlug
+      tags: [Companies]
+      security: []
+      description: Public employer profile detail (omits admin-only fields).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPublic' }
+        '404':
+          description: No active company with that slug.
+
+  /companies/{slug}/jobs:
+    get:
+      operationId: getCompanyJobs
+      tags: [Companies]
+      security: []
+      description: |
+        Publicly-listable jobs for a company, split into currently-open roles
+        and recently-closed/archived ones. Applies the same publish gate as
+        the main /jobs feed (apply contact present OR admin_published, and
+        not review-required).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+          description: Max rows returned per bucket (open / closed).
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyJobsResponse' }
+        '404':
+          description: No active company with that slug.
 
   /jobs:
     get:
@@ -5675,6 +5862,50 @@ paths:
       tags: [Webhooks]
       responses:
         '200': { description: Webhook processed }
+
+  /intake/cv:
+    post:
+      operationId: intakeCv
+      summary: Inbound CV intake (WhatsApp/email-first flow, n8n-forwarded)
+      description: |
+        F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
+        inbound WhatsApp document, resolves the matching existing user by
+        phone/email, runs the parse → embed → store → match pipeline, and
+        fires the immediate "your matches are in" WhatsApp congratulations.
+
+        Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
+        (same service credential as the scraper ingest path).
+
+        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        response `status` is `not_registered` so the caller can reply with a
+        sign-up link.
+      tags: [Intake]
+      security:
+        - bearerAuth: []
+        - adminApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                phone: { type: string, description: "Sender phone; normalised to +260XXXXXXXXX" }
+                email: { type: string }
+                send_ack: { type: boolean, default: true, description: "Send the 'got your CV' receipt first" }
+      responses:
+        '200':
+          description: |
+            Always 200 with a `status` discriminator. `matched` on success;
+            otherwise one of not_registered | no_contact | unsupported_type |
+            too_large | no_text | busy | failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeCvResponse' }
+        '401': { description: Missing/invalid service credential }
+        '403': { description: Not authorised }
 
   /whatsapp/scraper-webhook:
     post:

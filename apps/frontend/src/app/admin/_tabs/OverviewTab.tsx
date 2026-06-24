@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AdminStats, AdminTierBreakdown } from "@/lib/api";
+import type { AdminFunnel, AdminStats, AdminTierBreakdown } from "@/lib/api";
 import { admin } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/lib/toast";
@@ -155,9 +155,80 @@ export function OverviewTab({
         />
       </div>
 
+      <ActivationFunnelPanel token={token} />
+
       <LlmCostPanel token={token} />
 
       <BillingAlertsStrip token={token} />
+    </div>
+  );
+}
+
+function ActivationFunnelPanel({ token }: { token: string }) {
+  const [funnel, setFunnel] = useState<AdminFunnel | null>(null);
+  const [days, setDays] = useState(14);
+
+  useEffect(() => {
+    admin
+      .funnel(token, days)
+      .then(setFunnel)
+      .catch(() => setFunnel(null));
+  }, [token, days]);
+
+  const top = funnel?.steps[0]?.users ?? 0;
+
+  return (
+    <div className="mt-4 rounded-lg border bg-card p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-medium">Activation funnel</p>
+          <p className="text-xs text-muted-foreground">
+            Registered → uploaded CV → saw first match → clicked apply (last {days}d)
+          </p>
+        </div>
+        <select
+          className="h-8 rounded-md border bg-background px-2 text-sm"
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+          aria-label="Funnel window in days"
+        >
+          <option value={7}>7 days</option>
+          <option value={14}>14 days</option>
+          <option value={30}>30 days</option>
+          <option value={90}>90 days</option>
+        </select>
+      </div>
+
+      {!funnel ? (
+        <p className="text-sm text-muted-foreground">Loading funnel…</p>
+      ) : (
+        <div className="space-y-2">
+          {funnel.steps.map((step) => {
+            const pctOfTop = top > 0 ? Math.round((step.users / top) * 100) : 0;
+            const conv =
+              step.conversion_from_prev != null
+                ? `${Math.round(step.conversion_from_prev * 100)}% from prev`
+                : "—";
+            return (
+              <div key={step.step} className="flex items-center gap-3">
+                <div className="w-40 shrink-0 text-sm">{step.label}</div>
+                <div className="relative h-7 flex-1 overflow-hidden rounded-md bg-muted">
+                  <div
+                    className="h-full rounded-md bg-primary/70"
+                    style={{ width: `${pctOfTop}%`, minWidth: step.users > 0 ? 4 : 0 }}
+                  />
+                  <span className="absolute inset-y-0 left-2 flex items-center text-xs font-medium tabular-nums">
+                    {step.users.toLocaleString()}
+                  </span>
+                </div>
+                <div className="w-28 shrink-0 text-right text-xs text-muted-foreground">
+                  {conv}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
