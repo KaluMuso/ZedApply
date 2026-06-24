@@ -23,6 +23,7 @@ from app.services.email_delivery import (
     EmailDeliveryError,
     classify_resend_error,
 )
+from app.lib.delivery_retry import call_with_delivery_retry
 
 logger = logging.getLogger(__name__)
 
@@ -67,10 +68,12 @@ def _send(to: str, subject: str, html: str, *, idempotency_key: str | None = Non
         "html": html,
     }
     try:
-        if idempotency_key:
-            resend.Emails.send(payload, {"idempotency_key": idempotency_key})
-        else:
-            resend.Emails.send(payload)
+        def _send_once() -> object:
+            if idempotency_key:
+                return resend.Emails.send(payload, {"idempotency_key": idempotency_key})
+            return resend.Emails.send(payload)
+
+        call_with_delivery_retry(_send_once, log_prefix=f"resend to {to}")
         return True
     except Exception as e:
         logger.error(f"resend send failed: to={to} subject={subject} err={e}")
@@ -96,10 +99,15 @@ def _send_with_template(
         "template": {"id": template_id, "variables": variables},
     }
     try:
-        if idempotency_key:
-            resend.Emails.send(payload, {"idempotency_key": idempotency_key})
-        else:
-            resend.Emails.send(payload)
+        def _send_once() -> object:
+            if idempotency_key:
+                return resend.Emails.send(payload, {"idempotency_key": idempotency_key})
+            return resend.Emails.send(payload)
+
+        call_with_delivery_retry(
+            _send_once,
+            log_prefix=f"resend template {template_id} to {to}",
+        )
         return True
     except Exception as e:
         logger.error(
