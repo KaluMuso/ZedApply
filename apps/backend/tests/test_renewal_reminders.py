@@ -32,7 +32,7 @@ class TestRenewalReminders:
         fake_supabase.set_table("tier_config", FakeSupabaseQuery(data=[]))
 
         with patch(
-            "app.services.renewal_reminders.send_renewal_reminder_email",
+            "app.services.renewal_reminders.send_subscription_period_end_reminder_email",
             new_callable=AsyncMock,
         ) as mock_send:
             mock_send.return_value = True
@@ -74,7 +74,7 @@ class TestRenewalReminders:
         fake_supabase.set_table("tier_config", FakeSupabaseQuery(data=[]))
 
         with patch(
-            "app.services.renewal_reminders.send_renewal_reminder_email",
+            "app.services.renewal_reminders.send_subscription_period_end_reminder_email",
             new_callable=AsyncMock,
         ) as mock_send:
             stats = await run_renewal_reminder_emails(fake_supabase)

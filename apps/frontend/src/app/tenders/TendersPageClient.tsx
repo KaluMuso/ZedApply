@@ -1,33 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import { FileSearch, ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { authPath } from "@/lib/auth-paths";
 import TenderCard from "@/components/tenders/TenderCard";
+import { EmptyState } from "@/components/shared/EmptyState";
 import {
   type TenderAuthenticityStatus,
   type TenderListItem,
   tenders as tendersApi,
 } from "@/lib/tenders-api";
 import { ApiError } from "@/lib/api";
+import { TendersFilters } from "./TendersFilters";
+import { TenderListSkeleton } from "./TenderListSkeleton";
 
-const _PAGE_SIZE = 20;
+const PAGE_SIZE = 20;
 
-// Closing-window quick filters (days). Tied to the backend ge=1 / le=365
-// bounds. "Any" = no filter; the others are common bid-prep windows.
-const CLOSING_WINDOW_OPTIONS: Array<{ label: string; value: number | null }> = [
-  { label: "Any", value: null },
-  { label: "7 days", value: 7 },
-  { label: "30 days", value: 30 },
-  { label: "90 days", value: 90 },
-];
-
-const AUTHENTICITY_OPTIONS: Array<{ label: string; value: TenderAuthenticityStatus | "" }> = [
-  { label: "All", value: "" },
-  { label: "Verified only", value: "verified" },
-  { label: "Pending verification", value: "unverified" },
-];
+function countActiveFilters(input: {
+  q: string;
+  sector: string;
+  province: string;
+  authStatus: string;
+  closingWithin: number | null;
+}): number {
+  let n = 0;
+  if (input.q.trim()) n += 1;
+  if (input.sector) n += 1;
+  if (input.province) n += 1;
+  if (input.authStatus) n += 1;
+  if (input.closingWithin != null) n += 1;
+  return n;
+}
 
 export default function TendersPageClient() {
   const router = useRouter();
@@ -35,12 +41,9 @@ export default function TendersPageClient() {
   const searchParams = useSearchParams();
   const { isAuthenticated } = useAuth();
 
-  // URL-derived filter state. Keeping it in the URL means filters
-  // survive refresh + sharing.
   const [q, setQ] = useState(searchParams.get("q") ?? "");
   const [sector, setSector] = useState(searchParams.get("sector") ?? "");
   const [province, setProvince] = useState(searchParams.get("province") ?? "");
-  const [tenderType, setTenderType] = useState(searchParams.get("tender_type") ?? "");
   const [authStatus, setAuthStatus] = useState<TenderAuthenticityStatus | "">(
     (searchParams.get("authenticity_status") as TenderAuthenticityStatus | null) ?? "",
   );
@@ -57,19 +60,22 @@ export default function TendersPageClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync URL when filters change. Keeps shareable state, lets back/forward work.
+  const activeFilterCount = useMemo(
+    () => countActiveFilters({ q, sector, province, authStatus, closingWithin }),
+    [q, sector, province, authStatus, closingWithin],
+  );
+
   const syncUrl = useCallback(() => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (sector) params.set("sector", sector);
     if (province) params.set("province", province);
-    if (tenderType) params.set("tender_type", tenderType);
     if (authStatus) params.set("authenticity_status", authStatus);
     if (closingWithin != null) params.set("closing_within_days", String(closingWithin));
     if (offset > 0) params.set("offset", String(offset));
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [pathname, router, q, sector, province, tenderType, authStatus, closingWithin, offset]);
+  }, [pathname, router, q, sector, province, authStatus, closingWithin, offset]);
 
   const fetchPage = useCallback(async () => {
     setLoading(true);
@@ -79,11 +85,10 @@ export default function TendersPageClient() {
         q: q || undefined,
         sector: sector || undefined,
         province: province || undefined,
-        tender_type: tenderType || undefined,
         authenticity_status: authStatus || undefined,
         closing_within_days: closingWithin ?? undefined,
         offset,
-        limit: _PAGE_SIZE,
+        limit: PAGE_SIZE,
       });
       setItems(data.items);
       setTotal(data.total);
@@ -97,185 +102,141 @@ export default function TendersPageClient() {
     } finally {
       setLoading(false);
     }
-  }, [q, sector, province, tenderType, authStatus, closingWithin, offset]);
+  }, [q, sector, province, authStatus, closingWithin, offset]);
 
-  // Debounce text-input fetches; commit-style filters (selects) fire immediately.
   useEffect(() => {
     const t = setTimeout(() => {
       syncUrl();
-      fetchPage();
+      void fetchPage();
     }, 200);
     return () => clearTimeout(t);
   }, [syncUrl, fetchPage]);
 
-  function resetOffset() {
-    if (offset !== 0) setOffset(0);
+  function resetFilters() {
+    setQ("");
+    setSector("");
+    setProvince("");
+    setAuthStatus("");
+    setClosingWithin(null);
+    setOffset(0);
   }
 
+  function patchFilters(
+    patch: Partial<{
+      q: string;
+      sector: string;
+      province: string;
+      authStatus: TenderAuthenticityStatus | "";
+      closingWithin: number | null;
+    }>,
+  ) {
+    if ("q" in patch) setQ(patch.q ?? "");
+    if ("sector" in patch) setSector(patch.sector ?? "");
+    if ("province" in patch) setProvince(patch.province ?? "");
+    if ("authStatus" in patch) setAuthStatus(patch.authStatus ?? "");
+    if ("closingWithin" in patch) setClosingWithin(patch.closingWithin ?? null);
+    setOffset(0);
+  }
+
+  const resultLabel = loading
+    ? "Loading tenders…"
+    : total != null
+      ? `${total.toLocaleString()} tender${total === 1 ? "" : "s"}`
+      : `${items.length} result${items.length === 1 ? "" : "s"}`;
+
   return (
-    <div className="container mx-auto max-w-6xl py-8 px-4">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight mb-1">Tender opportunities</h1>
-          <p className="text-sm text-muted-foreground">
-            Browse active procurement opportunities across Zambia. Verified, unverified, and
-            sourced from public portals.
-          </p>
+    <div className="container mx-auto max-w-6xl py-8 px-4 pb-16">
+      <header className="mb-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium uppercase tracking-wider text-primary mb-2">
+              Procurement intelligence
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-ink dark:text-ink-dark">
+              Tender opportunities
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+              Government, NGO, and private-sector bids across Zambia — with verification badges
+              and closing-date filters so you can focus on winnable opportunities.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+            {isAuthenticated ? (
+              <Link
+                href="/tenders/matches"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground px-4 py-2.5 text-sm font-medium hover:opacity-90"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden />
+                AI matches for my business
+              </Link>
+            ) : (
+              <Link
+                href={authPath("/tenders/matches")}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground px-4 py-2.5 text-sm font-medium hover:opacity-90"
+              >
+                Sign in for tender matches
+              </Link>
+            )}
+          </div>
         </div>
-        {isAuthenticated ? (
-          <Link
-            href="/tenders/matches"
-            className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
-          >
-            View AI matches for my business →
-          </Link>
-        ) : null}
+
+        <ul className="mt-6 flex flex-wrap gap-2 text-xs text-muted-foreground">
+          <li className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 bg-background">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+            Verified &amp; sourced listings
+          </li>
+          <li className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 bg-background">
+            <FileSearch className="h-3.5 w-3.5" aria-hidden />
+            Filter by province &amp; sector
+          </li>
+        </ul>
+      </header>
+
+      <TendersFilters
+        q={q}
+        sector={sector}
+        province={province}
+        authStatus={authStatus}
+        closingWithin={closingWithin}
+        activeCount={activeFilterCount}
+        onReset={resetFilters}
+        onChange={patchFilters}
+      />
+
+      <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
+        <span aria-live="polite">{resultLabel}</span>
       </div>
 
-      {/* Filters */}
-      <div className="rounded-xl border bg-card p-4 mb-6 grid gap-3 md:grid-cols-[1fr_auto_auto_auto_auto]">
-        <input
-          type="search"
-          aria-label="Search tenders"
-          placeholder="Search title or procurer…"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            resetOffset();
-          }}
-          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-        />
-        <select
-          aria-label="Province"
-          value={province}
-          onChange={(e) => {
-            setProvince(e.target.value);
-            resetOffset();
-          }}
-          className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="">All provinces</option>
-          {[
-            "National",
-            "Lusaka",
-            "Copperbelt",
-            "Central",
-            "Eastern",
-            "Luapula",
-            "Muchinga",
-            "Northern",
-            "North-Western",
-            "Southern",
-            "Western",
-          ].map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Sector"
-          value={sector}
-          onChange={(e) => {
-            setSector(e.target.value);
-            resetOffset();
-          }}
-          className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          <option value="">All sectors</option>
-          {/* Sectors are admin-curated; for now a small hardcoded set
-              based on the most common ZPPA categories. Will move to a
-              tier_config-like sector_options table in a follow-up. */}
-          {[
-            "Construction",
-            "ICT",
-            "Health",
-            "Agriculture",
-            "Education",
-            "Energy",
-            "Transport",
-            "Consultancy",
-            "Goods",
-          ].map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Closing within"
-          value={closingWithin == null ? "" : String(closingWithin)}
-          onChange={(e) => {
-            setClosingWithin(e.target.value ? Number(e.target.value) : null);
-            resetOffset();
-          }}
-          className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          {CLOSING_WINDOW_OPTIONS.map((opt) => (
-            <option key={opt.label} value={opt.value == null ? "" : String(opt.value)}>
-              Closing {opt.label.toLowerCase()}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Verification"
-          value={authStatus}
-          onChange={(e) => {
-            setAuthStatus(e.target.value as TenderAuthenticityStatus | "");
-            resetOffset();
-          }}
-          className="h-10 rounded-md border border-input bg-background px-2 text-sm"
-        >
-          {AUTHENTICITY_OPTIONS.map((opt) => (
-            <option key={opt.value || "all"} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Header strip */}
-      <div className="flex items-center justify-between text-sm text-muted-foreground mb-3">
-        <span>
-          {loading
-            ? "Loading…"
-            : total != null
-              ? `${total.toLocaleString()} tender${total === 1 ? "" : "s"}`
-              : `${items.length} result${items.length === 1 ? "" : "s"}`}
-        </span>
-        {tenderType ? (
-          <span>
-            Type filter: <strong>{tenderType}</strong>
-            <button
-              type="button"
-              className="ml-2 underline"
-              onClick={() => {
-                setTenderType("");
-                resetOffset();
-              }}
-            >
-              clear
-            </button>
-          </span>
-        ) : null}
-      </div>
-
-      {/* Error */}
       {error ? (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 mb-4 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200">
+        <div
+          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 mb-4 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200"
+          role="alert"
+        >
           {error}
         </div>
       ) : null}
 
-      {/* List */}
-      {!loading && items.length === 0 ? (
-        <div className="rounded-xl border bg-card p-10 text-center">
-          <p className="text-base font-medium">No tenders match these filters.</p>
-          <p className="text-sm text-muted-foreground mt-1">
-            Try widening the closing window or clearing the sector filter.
-          </p>
-        </div>
+      {loading ? (
+        <TenderListSkeleton />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={FileSearch}
+          title={
+            activeFilterCount > 0
+              ? "No tenders match these filters"
+              : "No open tenders right now"
+          }
+          description={
+            activeFilterCount > 0
+              ? "Try widening the closing window, clearing the sector filter, or searching with fewer keywords."
+              : "New procurement notices are ingested regularly from public portals. Check back soon, or set up AI matching for your business profile."
+          }
+          ctaText={isAuthenticated ? "View AI tender matches" : "Sign in for tender matches"}
+          ctaHref={isAuthenticated ? "/tenders/matches" : authPath("/tenders/matches")}
+          secondaryCtaText={activeFilterCount > 0 ? "Reset filters" : undefined}
+          onSecondaryCtaClick={activeFilterCount > 0 ? resetFilters : undefined}
+          className="my-4"
+        />
       ) : (
         <div className="grid gap-3">
           {items.map((t) => (
@@ -284,30 +245,32 @@ export default function TendersPageClient() {
         </div>
       )}
 
-      {/* Pagination */}
       {(offset > 0 || nextOffset != null) && !loading ? (
-        <div className="mt-6 flex items-center justify-between">
+        <nav
+          className="mt-8 flex items-center justify-between border-t pt-6"
+          aria-label="Tender list pagination"
+        >
           <button
             type="button"
             disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - _PAGE_SIZE))}
-            className="h-9 px-3 rounded-md border text-sm disabled:opacity-40"
+            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            className="h-10 px-4 rounded-lg border text-sm font-medium disabled:opacity-40 hover:bg-muted/50"
           >
             ← Previous
           </button>
           <span className="text-xs text-muted-foreground">
-            Showing {offset + 1}–{offset + items.length}
-            {total != null ? ` of ${total}` : ""}
+            {offset + 1}–{offset + items.length}
+            {total != null ? ` of ${total.toLocaleString()}` : ""}
           </span>
           <button
             type="button"
             disabled={nextOffset == null}
             onClick={() => setOffset(nextOffset ?? offset)}
-            className="h-9 px-3 rounded-md border text-sm disabled:opacity-40"
+            className="h-10 px-4 rounded-lg border text-sm font-medium disabled:opacity-40 hover:bg-muted/50"
           >
             Next →
           </button>
-        </div>
+        </nav>
       ) : null}
     </div>
   );

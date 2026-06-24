@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCanonicalUrl,
   jobOgImageUrl,
   pageMetadata,
   SITE_DEFAULT_TITLE,
@@ -24,6 +25,22 @@ describe("siteDefaultMetadata", () => {
       height: 630,
     });
   });
+
+  it("does not set a global canonical (child routes define their own)", () => {
+    expect(siteDefaultMetadata.alternates?.canonical).toBeUndefined();
+  });
+});
+
+describe("buildCanonicalUrl", () => {
+  it("builds absolute URLs from paths", () => {
+    expect(buildCanonicalUrl("/jobs")).toBe(`${SITE_URL}/jobs`);
+    expect(buildCanonicalUrl("jobs")).toBe(`${SITE_URL}/jobs`);
+  });
+
+  it("strips trailing slashes except root", () => {
+    expect(buildCanonicalUrl("/jobs/")).toBe(`${SITE_URL}/jobs`);
+    expect(buildCanonicalUrl("/")).toBe(`${SITE_URL}/`);
+  });
 });
 
 describe("pageMetadata", () => {
@@ -35,6 +52,17 @@ describe("pageMetadata", () => {
     expect(meta.title).toBe("Jobs");
     expect(meta.openGraph?.title).toBe("Jobs - Zed Apply");
     expect(meta.twitter?.title).toBe("Jobs - Zed Apply");
+    expect(meta.alternates?.canonical).toBeUndefined();
+  });
+
+  it("sets canonical and openGraph url when path is provided", () => {
+    const meta = pageMetadata({
+      title: "Jobs",
+      description: "Browse open roles across Zambia.",
+      path: "/jobs",
+    });
+    expect(meta.alternates?.canonical).toBe(`${SITE_URL}/jobs`);
+    expect(meta.openGraph?.url).toBe(`${SITE_URL}/jobs`);
   });
 });
 

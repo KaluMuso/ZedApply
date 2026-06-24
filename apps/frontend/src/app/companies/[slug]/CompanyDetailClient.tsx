@@ -13,6 +13,7 @@ import {
 import {
   companies as companiesApi,
   companyLogoUrl,
+  type CompanyJobsResponse,
   type CompanyPublic,
   SIZE_BAND_LABEL,
 } from "@/lib/companies-api";
@@ -22,7 +23,12 @@ import { Avatar } from "@/components/ui/Avatar";
 
 interface Props {
   slug: string;
+  /** When set, the server already fetched company + jobs (SSR). `null` = 404. */
+  initialData?: CompanyJobsResponse | null;
 }
+
+const NOT_FOUND_MESSAGE =
+  "This employer isn't in our directory yet. We're adding more daily — check back soon.";
 
 function CompanyJobsSection({
   title,
@@ -72,7 +78,7 @@ function CompanyJobsSection({
 }
 
 function CompanyLogo({ company }: { company: CompanyPublic }) {
-  const logo = companyLogoUrl(company.logo_storage_path);
+  const logo = companyLogoUrl(company);
   if (logo) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -125,27 +131,31 @@ function LinkedinIcon({ className }: { className?: string }) {
   );
 }
 
-export default function CompanyDetailClient({ slug }: Props) {
-  const [company, setCompany] = useState<CompanyPublic | null>(null);
-  const [openJobs, setOpenJobs] = useState<Job[]>([]);
-  const [closedJobs, setClosedJobs] = useState<Job[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export default function CompanyDetailClient({ slug, initialData }: Props) {
+  const serverLoaded = initialData !== undefined;
+  const [company, setCompany] = useState<CompanyPublic | null>(
+    initialData?.company ?? null,
+  );
+  const [openJobs, setOpenJobs] = useState<Job[]>(initialData?.open_jobs ?? []);
+  const [closedJobs, setClosedJobs] = useState<Job[]>(
+    initialData?.closed_jobs ?? [],
+  );
+  const [loading, setLoading] = useState(!serverLoaded);
+  const [error, setError] = useState<string | null>(
+    initialData === null ? NOT_FOUND_MESSAGE : null,
+  );
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // One call returns the profile plus its open/closed jobs.
       const data = await companiesApi.jobs(slug);
       setCompany(data.company);
       setOpenJobs(data.open_jobs);
       setClosedJobs(data.closed_jobs);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        setError(
-          "This employer isn't in our directory yet. We're adding more daily — check back soon.",
-        );
+        setError(NOT_FOUND_MESSAGE);
       } else {
         setError((err as Error).message ?? "Failed to load company.");
       }
@@ -155,8 +165,9 @@ export default function CompanyDetailClient({ slug }: Props) {
   }, [slug]);
 
   useEffect(() => {
-    fetchDetail();
-  }, [fetchDetail]);
+    if (serverLoaded) return;
+    void fetchDetail();
+  }, [fetchDetail, serverLoaded]);
 
   if (loading) {
     return (

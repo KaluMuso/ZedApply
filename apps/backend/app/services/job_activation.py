@@ -1,10 +1,28 @@
 """Job listing activation and review-queue rules (Track 4e)."""
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any, Optional
 
 from pydantic import BaseModel
+
+_EMAIL_RE = re.compile(
+    r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE
+)
+_URL_RE = re.compile(
+    r"\b(?:https?://|www\.)\S+|\b[A-Z0-9.-]+\.[A-Z]{2,}(?:/\S*)?", re.IGNORECASE
+)
+_PHONE_RE = re.compile(r"(?:\+?260|0)?[79]\d{8}\b")
+
+
+def instructions_text_has_contact(value: str | None) -> bool:
+    """True when free-text application instructions contain email, URL, or phone."""
+    if not value:
+        return False
+    return bool(
+        _EMAIL_RE.search(value) or _URL_RE.search(value) or _PHONE_RE.search(value)
+    )
 
 
 class ReviewState(BaseModel):
@@ -37,9 +55,12 @@ def compute_review_state(
     admin_published: bool | None = None,
 ) -> ReviewState:
     """Apply Track 4e visibility rules for ingest and admin promote."""
+    has_instruction_contact = instructions_have_contact or instructions_text_has_contact(
+        application_instructions
+    )
     has_apply = (
         _has_apply_path(apply_url, apply_email, contact_phone)
-        or instructions_have_contact
+        or has_instruction_contact
         or admin_published is True
     )
     has_deadline = closing_date is not None and str(closing_date).strip() != ""

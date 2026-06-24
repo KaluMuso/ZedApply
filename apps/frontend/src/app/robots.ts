@@ -15,10 +15,27 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin/", "/profile/", "/auth/", "/api/"],
+        disallow: [
+          "/admin/",
+          "/profile/",
+          "/auth/",
+          "/api/",
+          "/dashboard/",
+          "/matches/",
+          "/settings/",
+          "/applications/",
+          "/employer/",
+          "/interview-prep/",
+        ],
       },
     ],
-    sitemap: `${BASE_URL}/sitemap.xml`,
+    sitemap: [
+      `${BASE_URL}/sitemap.xml`,
+      `${BASE_URL}/sitemap/jobs.xml`,
+      `${BASE_URL}/sitemap/companies.xml`,
+      `${BASE_URL}/sitemap/tenders.xml`,
+      `${BASE_URL}/sitemap/internships.xml`,
+    ],
     host: BASE_URL,
   };
 }

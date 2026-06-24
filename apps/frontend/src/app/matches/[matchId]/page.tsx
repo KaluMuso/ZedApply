@@ -4,6 +4,7 @@ import MatchDeepLinkClient from "./MatchDeepLinkClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Match",
+  path: "/matches",
   description: "Open a job match on ZedApply.",
 });
 

@@ -15,6 +15,8 @@ Sanitized JSON snapshots of production workflows on `https://automation.vergeo.c
 | Job Scraper | `rsgZLi6UAcC3lXvu` | Yes | Yes | `job_scraper.json` |
 | Deep Enrich Cron Every 6h | `9szi5Hx0EGCrDo8P` | **Yes (dup)** | **No** | `deep_enrich_cron_6h.json` |
 | Admin notifications dispatch (hourly) | _(import from repo)_ | No | Yes | `admin_notifications_dispatch.json` |
+| Weekly Digest (Email + WhatsApp) | _(import from repo)_ | No | Yes | `weekly_digest_dual_channel.json` |
+| Behavioral Social Hooks (daily) | _(import from repo)_ | No | No | `behavioral_social_hooks_daily.json` |
 | Sentry → WhatsApp Alert | _(import from repo)_ | No | Yes | `sentry_whatsapp_alert.json` |
 | Trigger Scrape Targets (Hourly) | `scrapeTargetsTriggerHourly001` | Varies | Yes | `scrape_targets_cron_hourly.json` |
 | Central Error Handler | `zedcvCentralErrorHandler001` | No | Yes (assign to crons) | `error_handler.json` |

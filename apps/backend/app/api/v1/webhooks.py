@@ -323,9 +323,18 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
 
     settings = get_settings()
     raw_body = await request.body()
-    logging.info(f"DPO webhook received: {raw_body[:500]}")
-
     parsed = parse_dpo_webhook_xml(raw_body)
+    token_preview = (
+        f"{parsed.get('transaction_token', '')[:8]}…"
+        if parsed and parsed.get("transaction_token")
+        else "none"
+    )
+    logging.info(
+        "DPO webhook received: token=%s amount=%s",
+        token_preview,
+        parsed.get("amount") if parsed else None,
+    )
+
     if not parsed or not parsed.get("transaction_token"):
         logging.warning("DPO webhook: missing or unparseable payload")
         return {"status": "ignored"}
@@ -643,6 +652,14 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
         # No company_ref — can't match to a payment row. Acknowledge so
         # Lenco stops retrying.
         return {"status": "no_company_ref"}
+
+    from app.services.employer_lenco_webhook import (
+        is_employer_lenco_reference,
+        process_employer_lenco_webhook,
+    )
+
+    if is_employer_lenco_reference(company_ref):
+        return await process_employer_lenco_webhook(supabase, fields, payload)
 
     from app.services.lenco_payment_ref import (
         ensure_pending_payment_for_widget_ref,

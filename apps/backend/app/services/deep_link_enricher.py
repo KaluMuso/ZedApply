@@ -1,8 +1,10 @@
 """Fetch source_url pages to discover apply_url / apply_email when missing."""
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
+import socket
 from typing import Any
 from urllib.parse import urlparse
 
@@ -14,9 +16,64 @@ from app.services.deep_link_router import detect_parser_name, parser_outcome, ro
 logger = logging.getLogger(__name__)
 
 _FETCH_TIMEOUT = 10.0
+_MAX_REDIRECTS = 5
 _IMAGE_EXT_RE = re.compile(
     r"\.(?:png|jpe?g|gif|webp|bmp|svg|ico)(?:\?|$)", re.IGNORECASE
 )
+
+_BLOCKED_HOSTNAMES = frozenset(
+    {
+        "localhost",
+        "metadata.google.internal",
+        "metadata.google",
+    }
+)
+
+
+class UnsafeFetchUrlError(ValueError):
+    """Raised when a URL targets a private or otherwise blocked destination."""
+
+
+def _ip_is_blocked(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+    )
+
+
+def assert_safe_fetch_url(url: str) -> None:
+    """Reject URLs that could reach private networks (SSRF mitigation)."""
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https"):
+        raise UnsafeFetchUrlError(f"unsupported scheme: {parsed.scheme!r}")
+
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or host in _BLOCKED_HOSTNAMES:
+        raise UnsafeFetchUrlError(f"blocked host: {host!r}")
+
+    # Literal IP in URL
+    try:
+        if _ip_is_blocked(ipaddress.ip_address(host)):
+            raise UnsafeFetchUrlError(f"blocked IP: {host}")
+        return
+    except ValueError:
+        pass
+
+    try:
+        for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM):
+            addr = info[4][0]
+            ip = ipaddress.ip_address(addr)
+            if _ip_is_blocked(ip):
+                raise UnsafeFetchUrlError(f"blocked resolved IP for {host}: {addr}")
+    except socket.gaierror as exc:
+        raise UnsafeFetchUrlError(f"DNS resolution failed for {host}") from exc
+
+
+async def _validate_request_url(request: httpx.Request) -> None:
+    assert_safe_fetch_url(str(request.url))
 
 __all__ = [
     "EnrichmentResult",
@@ -65,6 +122,7 @@ def _merge_results(primary: EnrichmentResult, secondary: EnrichmentResult) -> En
 
 async def fetch_page(url: str) -> tuple[int, str, str]:
     """Returns (status_code, content_type, body_text)."""
+    assert_safe_fetch_url(url)
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (compatible; ZedApplyBot/1.0; +https://zedapply.com)"
@@ -74,6 +132,8 @@ async def fetch_page(url: str) -> tuple[int, str, str]:
     async with httpx.AsyncClient(
         timeout=_FETCH_TIMEOUT,
         follow_redirects=True,
+        max_redirects=_MAX_REDIRECTS,
+        event_hooks={"request": [_validate_request_url]},
     ) as client:
         resp = await client.get(url, headers=headers)
         ctype = resp.headers.get("content-type", "")
@@ -116,6 +176,9 @@ async def enrich_from_source_url(source_url: str) -> EnrichmentResult:
 
     try:
         status, ctype, body = await fetch_page(url)
+    except (UnsafeFetchUrlError, ValueError) as exc:
+        logger.info("deep_link fetch blocked for %s: %s", url, exc)
+        return EnrichmentResult()
     except Exception as exc:
         logger.info("deep_link fetch failed for %s: %s", url, exc)
         return EnrichmentResult()

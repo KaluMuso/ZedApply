@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from pydantic import ValidationError
 
+from app.core.admin_auth import constant_time_key_match
 from app.core.config import Settings, get_settings
 from app.core.deps import (
     get_current_user_id,
@@ -50,7 +51,11 @@ from app.services.job_quality import (
     split_multi_role_listing,
     strip_scraper_metadata,
 )
-from app.services.job_activation import apply_review_state_to_row, compute_review_state
+from app.services.job_activation import (
+    apply_review_state_to_row,
+    compute_review_state,
+    instructions_text_has_contact,
+)
 from app.services.job_publication import (
     PUBLIC_JOBS_OR_FILTER,
     apply_contact_activation,
@@ -123,7 +128,8 @@ def _require_ingest_header(
     query_api_key: str | None = None,
 ) -> None:
     supplied = ingest_api_key or x_ingest_api_key or query_api_key
-    if not settings.ingest_api_key or supplied != settings.ingest_api_key:
+    expected = (settings.ingest_api_key or "").strip()
+    if not expected or not constant_time_key_match(supplied, expected):
         raise HTTPException(status_code=401, detail="Invalid ingest API key")
 
 _EMAIL_RE = _re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", _re.IGNORECASE)
@@ -192,9 +198,7 @@ def _has_text(value: str | None) -> bool:
 
 
 def _instructions_have_contact(value: str | None) -> bool:
-    if not value:
-        return False
-    return bool(_EMAIL_RE.search(value) or _URL_RE.search(value) or _PHONE_RE.search(value))
+    return instructions_text_has_contact(value)
 
 
 def _job_eligibility_reasons(job: JobCreate) -> list[str]:
@@ -1269,7 +1273,8 @@ async def ingest_jobs(
     then `skill_aliases` (fuzzy matches silently dropped — the AI parser
     can emit noisy strings, and that's preferable to 500-ing the row).
     """
-    if not settings.ingest_api_key or body.api_key != settings.ingest_api_key:
+    expected = (settings.ingest_api_key or "").strip()
+    if not expected or not constant_time_key_match(body.api_key, expected):
         # Same response for missing-config and wrong-key — don't leak
         # whether the server has an ingest key configured.
         raise HTTPException(status_code=401, detail="Invalid ingest API key")

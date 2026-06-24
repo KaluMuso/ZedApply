@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/toast";
 import { adminIngestApi } from "@/lib/admin-ingest-api";
 import { CsvUploadCard } from "@/components/admin/CsvUploadCard";
+import { CompanyLogoUploadCard } from "@/components/admin/CompanyLogoUploadCard";
 import { PlayCircle, Link as LinkIcon, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -115,6 +116,7 @@ export function DataIngestTab({ token }: { token: string }) {
             schemaHint="Required headers: name, website, industry"
             onUpload={(file) => adminIngestApi.importCompaniesCsv(token, file)}
           />
+          <CompanyLogoUploadCard token={token} />
           <CsvUploadCard
             title="Procurement Sources CSV"
             endpoint="/admin/procurement-sources/import-csv"

@@ -33,6 +33,8 @@ export interface CompanyPublic {
   vacancy_frequency: string | null;
   summary: string | null;
   logo_storage_path: string | null;
+  /** Browser-ready logo URL (uploaded asset or website favicon fallback). */
+  logo_url: string | null;
   is_active: boolean;
   created_at: string | null;
   updated_at: string | null;
@@ -84,15 +86,15 @@ export const companies = {
 };
 
 /**
- * Resolve a company logo for an <img src>. `logo_storage_path` is only
- * usable directly when it's already an absolute URL (the upload pipeline
- * that would store a bare bucket path doesn't exist yet). Returns null
- * when there's nothing safe to render, so callers fall back to initials.
+ * Pick the best logo URL from a company record.
+ * Prefer the API-computed logo_url; fall back to legacy absolute paths.
  */
-export function companyLogoUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  const trimmed = path.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+export function companyLogoUrl(
+  company: Pick<CompanyPublic, "logo_url" | "logo_storage_path">,
+): string | null {
+  if (company.logo_url) return company.logo_url;
+  const path = company.logo_storage_path?.trim();
+  if (path && /^https?:\/\//i.test(path)) return path;
   return null;
 }
 

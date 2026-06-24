@@ -21,6 +21,7 @@ from app.schemas.companies import (
 from app.schemas.jobs import Job
 from app.services.job_publication import PUBLIC_JOBS_OR_FILTER
 from app.services.job_visibility import CLOSED_FEED_STATUSES
+from app.services.company_logo import resolve_company_logo_url
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,15 @@ _COMPANY_PUBLIC_COLUMNS = (
     "linkedin_url, facebook_url, website, vacancy_frequency, "
     "summary, logo_storage_path, is_active, created_at, updated_at"
 )
+
+
+def _company_public(row: dict, supabase: Client) -> CompanyPublic:
+    logo_url = resolve_company_logo_url(
+        logo_storage_path=row.get("logo_storage_path"),
+        website=row.get("website"),
+        supabase=supabase,
+    )
+    return CompanyPublic(**{**row, "logo_url": logo_url})
 
 
 @router.get("", response_model=CompanyListResponse)
@@ -93,8 +103,30 @@ async def list_companies(
     rows = res.data or []
     total = res.count if hasattr(res, "count") and isinstance(res.count, int) else None
     next_offset = offset + limit if len(rows) == limit else None
-    items = [CompanyPublic(**r) for r in rows]
+    items = [_company_public(r, supabase) for r in rows]
     return CompanyListResponse(items=items, next_offset=next_offset, total=total)
+
+
+@router.get("/sitemap")
+async def list_companies_for_sitemap(supabase: Client = Depends(get_supabase)):
+    """Slug-only export of active companies for sitemap generation."""
+    rows = (
+        supabase.table("companies")
+        .select("slug, updated_at, created_at")
+        .eq("is_active", True)
+        .order("updated_at", desc=True)
+        .limit(50000)
+        .execute()
+    )
+    return {
+        "slugs": [
+            {
+                "slug": r["slug"],
+                "lastmod": r.get("updated_at") or r.get("created_at"),
+            }
+            for r in (rows.data or [])
+        ]
+    }
 
 
 @router.get("/{slug}", response_model=CompanyPublic)
@@ -121,7 +153,7 @@ async def get_company_by_slug(
 
     if not res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
-    return CompanyPublic(**res.data[0])
+    return _company_public(res.data[0], supabase)
 
 
 def _hydrate_company_jobs(supabase: Client, rows: list[dict]) -> list[Job]:
@@ -220,7 +252,7 @@ async def get_company_jobs(
     closed_jobs = _hydrate_company_jobs(supabase, closed_rows)
 
     return CompanyJobsResponse(
-        company=CompanyPublic(**company),
+        company=_company_public(company, supabase),
         open_jobs=open_jobs,
         closed_jobs=closed_jobs,
         open_count=len(open_jobs),

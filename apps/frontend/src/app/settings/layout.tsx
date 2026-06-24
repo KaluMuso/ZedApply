@@ -4,6 +4,7 @@ import { SettingsShell } from "./_components/SettingsShell";
 
 export const metadata: Metadata = pageMetadata({
   title: "Settings",
+  path: "/settings",
   description: "Account, notifications, job preferences, billing, and privacy for Zed Apply.",
 });
 

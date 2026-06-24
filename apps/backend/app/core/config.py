@@ -223,8 +223,13 @@ class Settings(BaseSettings):
 
 
 def resolve_admin_api_key(settings: Settings) -> str:
-    """Effective secret for /admin/* cron routes (n8n)."""
-    return settings.admin_api_key or settings.ingest_api_key
+    """Privileged admin secret (tier config, broadcast compose).
+
+    Cron/ingest routes use INGEST_API_KEY via require_cron_api_key instead.
+    Legacy single-key deployments leave this empty and admin_auth falls back
+    to INGEST_API_KEY with a deprecation warning.
+    """
+    return (settings.admin_api_key or "").strip()
 
 
 @lru_cache
