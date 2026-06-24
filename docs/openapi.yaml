@@ -2159,6 +2159,51 @@ components:
         application_notes: { type: string, nullable: true }
         interview_date: { type: string, format: date, nullable: true }
 
+    SavedSearchFilters:
+      type: object
+      properties:
+        search: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        skills:
+          type: array
+          items: { type: string }
+          nullable: true
+        employment_type: { type: string, nullable: true }
+        work_arrangement: { type: string, nullable: true }
+        sort: { type: string, nullable: true }
+        has_salary: { type: boolean, nullable: true }
+
+    SavedSearch:
+      type: object
+      required: [id, name, filters, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        filters: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SavedSearchCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        filters: { $ref: '#/components/schemas/SavedSearchFilters' }
+
+    SavedSearchUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        filters: { $ref: '#/components/schemas/SavedSearchFilters' }
+
+    SavedSearchListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SavedSearch' }
+
     ApplicationStatusUpdate:
       type: object
       required: [status]
@@ -4808,6 +4853,70 @@ paths:
         '422':
           description: Invalid status transition
 
+  /users/me/saved-searches:
+    get:
+      operationId: listSavedSearches
+      summary: List saved job search presets for the current user
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearchListResponse' }
+    post:
+      operationId: createSavedSearch
+      summary: Save current job filter preset
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedSearchCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearch' }
+        '422': { description: Validation failed }
+
+  /users/me/saved-searches/{search_id}:
+    patch:
+      operationId: updateSavedSearch
+      summary: Rename or update filters on a saved search
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: search_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedSearchUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearch' }
+        '404': { description: Saved search not found }
+    delete:
+      operationId: deleteSavedSearch
+      summary: Remove a saved search preset
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: search_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+        '404': { description: Saved search not found }
+
   /users/me/consent:
     get:
       operationId: getConsentStatus
@@ -6820,6 +6929,46 @@ paths:
       description: |
         Sends WhatsApp digests for paid users with preferred_notification_channel
         whatsapp or both, whatsapp_verified=true, and alert_frequency=daily.
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-weekly-digest-email:
+    post:
+      operationId: triggerWeeklyDigestEmail
+      summary: Cron — send weekly match digests via Resend (email channel)
+      description: |
+        Sends HTML digests for users with preferred_notification_channel email or both,
+        alert_frequency=weekly, and a verified email address.
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-weekly-digest-whatsapp:
+    post:
+      operationId: triggerWeeklyDigestWhatsapp
+      summary: Cron — send weekly match digests via WAHA (Starter+ WhatsApp channel)
+      description: |
+        Sends WhatsApp digests for paid users with preferred_notification_channel
+        whatsapp or both, whatsapp_verified=true, and alert_frequency=weekly.
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }

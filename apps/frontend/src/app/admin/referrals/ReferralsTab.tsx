@@ -34,17 +34,17 @@ export function ReferralsTab({ token }: { token: string }) {
   }, [token]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleUpdateConfig = async (
     rewardType: string,
-    patch: Partial<ReferralConfigRow>
+    patch: Partial<ReferralConfigRow>,
   ) => {
     try {
       const res = await adminReferrals.updateConfig(token, rewardType, patch);
       setConfigs((prev) =>
-        prev.map((c) => (c.reward_type === rewardType ? res.config : c))
+        prev.map((c) => (c.reward_type === rewardType ? res.config : c)),
       );
       notify.success("Updated config");
     } catch (e: unknown) {
@@ -58,7 +58,7 @@ export function ReferralsTab({ token }: { token: string }) {
     try {
       await adminReferrals.markPaid(token, id);
       notify.success("Marked as paid");
-      loadData();
+      void loadData();
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Failed to mark paid";
       notify.error(message);
@@ -99,13 +99,19 @@ export function ReferralsTab({ token }: { token: string }) {
                 <tbody className="divide-y">
                   {payouts.map((p) => (
                     <tr key={p.id}>
-                      <td className="py-3 pr-2 text-xs font-mono truncate max-w-[120px]">{p.user_id}</td>
+                      <td className="py-3 pr-2 text-xs font-mono truncate max-w-[120px]">
+                        {p.user_id}
+                      </td>
                       <td className="py-3 pr-2">{p.phone || "Unknown"}</td>
                       <td className="py-3 pr-2 font-medium text-emerald-600 dark:text-emerald-400">
                         K{p.amount_ngwee / 100}
                       </td>
                       <td className="py-3 text-right">
-                        <Button size="sm" onClick={() => handleMarkPaid(p.id)} className="bg-emerald-600 hover:bg-emerald-700">
+                        <Button
+                          size="sm"
+                          onClick={() => void handleMarkPaid(p.id)}
+                          className="bg-emerald-600 hover:bg-emerald-700"
+                        >
                           Mark Paid
                         </Button>
                       </td>
@@ -134,7 +140,9 @@ export function ReferralsTab({ token }: { token: string }) {
               <tbody className="divide-y">
                 {configs.map((c) => (
                   <tr key={c.reward_type}>
-                    <td className="py-3 pr-2 font-medium capitalize">{c.reward_type.replace("_", " ")}</td>
+                    <td className="py-3 pr-2 font-medium capitalize">
+                      {c.reward_type.replace("_", " ")}
+                    </td>
                     <td className="py-3 pr-2">
                       <Input
                         type="number"
@@ -144,18 +152,18 @@ export function ReferralsTab({ token }: { token: string }) {
                         onBlur={(e) => {
                           const val = parseInt(e.target.value, 10);
                           if (val && val !== c.required_count) {
-                            handleUpdateConfig(c.reward_type, { required_count: val });
+                            void handleUpdateConfig(c.reward_type, { required_count: val });
                           }
                         }}
                         onChange={(e) => {
                           const val = parseInt(e.target.value, 10);
-                          if (!isNaN(val)) {
+                          if (!Number.isNaN(val)) {
                             setConfigs((prev) =>
                               prev.map((x) =>
                                 x.reward_type === c.reward_type
                                   ? { ...x, required_count: val }
-                                  : x
-                              )
+                                  : x,
+                              ),
                             );
                           }
                         }}
@@ -170,18 +178,18 @@ export function ReferralsTab({ token }: { token: string }) {
                         onBlur={(e) => {
                           const val = parseInt(e.target.value, 10);
                           if (val && val !== c.reward_value) {
-                            handleUpdateConfig(c.reward_type, { reward_value: val });
+                            void handleUpdateConfig(c.reward_type, { reward_value: val });
                           }
                         }}
                         onChange={(e) => {
                           const val = parseInt(e.target.value, 10);
-                          if (!isNaN(val)) {
+                          if (!Number.isNaN(val)) {
                             setConfigs((prev) =>
                               prev.map((x) =>
                                 x.reward_type === c.reward_type
                                   ? { ...x, reward_value: val }
-                                  : x
-                              )
+                                  : x,
+                              ),
                             );
                           }
                         }}
@@ -192,7 +200,7 @@ export function ReferralsTab({ token }: { token: string }) {
                         type="checkbox"
                         checked={c.is_active}
                         onChange={(e) =>
-                          handleUpdateConfig(c.reward_type, { is_active: e.target.checked })
+                          void handleUpdateConfig(c.reward_type, { is_active: e.target.checked })
                         }
                         className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                       />

@@ -13,6 +13,7 @@ import { UserMenuDropdown, UserMenuTrigger } from "@/components/nav/UserMenuDrop
 import { formatTierNavSubtitle } from "@/lib/tier-display";
 import { AUTH_GET_STARTED } from "@/lib/auth-paths";
 import { InterviewPrepNav } from "@/components/nav/InterviewPrepNav";
+import { NotificationBell } from "@/components/NotificationBell";
 import { showMobileAppShell } from "@/lib/mobile-nav";
 import { settingsPath } from "@/app/settings/settings-nav";
 import { cn } from "@/lib/utils";
@@ -165,10 +166,11 @@ export function Navbar() {
           }}
           aria-label="Site header"
         >
-          <div className="mx-auto flex h-12 max-w-[1280px] items-center justify-center px-4">
+          <div className="mx-auto flex h-12 max-w-[1280px] items-center justify-between px-4">
             <Link href="/matches" className="shrink-0" aria-label="ZedApply home">
               <Logo size={26} />
             </Link>
+            {isAuthenticated ? <NotificationBell /> : null}
           </div>
         </nav>
         <div className="chevron-strip lg:hidden" />
@@ -213,6 +215,7 @@ export function Navbar() {
           </div>
 
           <div className="hidden lg:flex items-center gap-3">
+            {isAuthenticated ? <NotificationBell /> : null}
             <button
               onClick={toggle}
               className="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"

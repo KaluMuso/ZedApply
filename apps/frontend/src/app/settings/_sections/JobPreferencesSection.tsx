@@ -6,6 +6,7 @@ import { profile as profileApi, type UserProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PreferencesTab } from "@/app/profile/_tabs/PreferencesTab";
 import { SettingsSectionHeader } from "../_components/SettingsShell";
+import { SavedSearchesSection } from "./SavedSearchesSection";
 
 export function JobPreferencesSection() {
   const { token } = useAuth();
@@ -42,6 +43,7 @@ export function JobPreferencesSection() {
         }
       />
       <PreferencesTab profileData={profile} />
+      <SavedSearchesSection />
     </div>
   );
 }
