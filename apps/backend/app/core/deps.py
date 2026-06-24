@@ -58,12 +58,20 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}")
 
     result = execute_with_retry(
-        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+        lambda: supabase.table("users")
+        .select("id, phone, role, last_active_at")
+        .eq("id", user_id)
+        .limit(1)
+        .execute()
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
-    return result.data[0]
+    user = result.data[0]
+    from app.services.user_activity import touch_user_activity
+
+    touch_user_activity(supabase, user_id, last_active_at=user.get("last_active_at"))
+    return user
 
 
 def is_superadmin(user: dict) -> bool:
