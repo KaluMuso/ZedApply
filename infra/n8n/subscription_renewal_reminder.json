@@ -4,7 +4,8 @@
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"],
     "description": "Calls POST /admin/trigger-renewal-reminders daily. n8n schedule uses server TZ (UTC on OCI); 08:00 UTC = 10:00 CAT.",
-    "scheduleNote": "Cron 0 8 * * * is 08:00 UTC, not 09:00 CAT. For 09:00 CAT use 0 7 * * *."
+    "scheduleNote": "Cron 0 8 * * * is 08:00 UTC, not 09:00 CAT. For 09:00 CAT use 0 7 * * *.",
+    "n8nWorkflowId": "subscriptionRenewalReminder001"
   },
   "nodes": [
     {
@@ -43,7 +44,10 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "{}",
-        "options": { "timeout": 120000 }
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "Send Renewal Reminder Emails",
       "type": "n8n-nodes-base.httpRequest",

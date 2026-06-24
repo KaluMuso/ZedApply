@@ -1,10 +1,11 @@
 {
-  "name": "ZedApply - Subscription Renewal Reminder",
+  "name": "ZedApply - Subscription Renewal Reminder (deprecated duplicate)",
   "meta": {
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"],
-    "description": "Same as subscription_renewal_reminder.json (canonical export). Schedule: 0 8 * * * in n8n server TZ (UTC on OCI) = 10:00 CAT.",
-    "scheduleNote": "Do not label the trigger 9AM unless cron is 0 7 * * * (07:00 UTC = 09:00 CAT)."
+    "description": "DEPRECATED — use subscription_renewal_reminder.json (canonical). Duplicate export kept for reference only.",
+    "recommendedActive": false,
+    "canonicalFile": "subscription_renewal_reminder.json"
   },
   "nodes": [
     {
@@ -42,7 +43,11 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{}"
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "Send Renewal Reminder Emails",
       "type": "n8n-nodes-base.httpRequest",
@@ -60,5 +65,6 @@
   },
   "settings": {
     "executionOrder": "v1"
-  }
+  },
+  "active": false
 }
