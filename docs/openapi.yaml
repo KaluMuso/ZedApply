@@ -2403,12 +2403,13 @@ components:
 
     BwanaPublicConfig:
       type: object
-      required: [chatbot_display_name, support_email, support_phone, escalation_sla_hours]
+      required: [chatbot_display_name, support_email, support_phone, escalation_sla_hours, enable_yearly_pricing]
       properties:
         chatbot_display_name: { type: string }
         support_email: { type: string, format: email }
         support_phone: { type: string, pattern: '^\+260[0-9]{9}$' }
         escalation_sla_hours: { type: integer, minimum: 1, maximum: 168 }
+        enable_yearly_pricing: { type: boolean }
 
     BwanaConfig:
       type: object
@@ -2425,6 +2426,7 @@ components:
         - enable_email_escalation
         - enable_user_escalation_ack
         - user_escalation_ack_template
+        - enable_yearly_pricing
       properties:
         id: { type: integer }
         chatbot_display_name: { type: string }
@@ -2443,6 +2445,7 @@ components:
         enable_email_escalation: { type: boolean }
         enable_user_escalation_ack: { type: boolean }
         user_escalation_ack_template: { type: string, maxLength: 2000 }
+        enable_yearly_pricing: { type: boolean }
         updated_at: { type: string, format: date-time, nullable: true }
         updated_by: { type: string, format: uuid, nullable: true }
 
@@ -2533,6 +2536,7 @@ components:
         enable_email_escalation: { type: boolean }
         enable_user_escalation_ack: { type: boolean }
         user_escalation_ack_template: { type: string, maxLength: 2000 }
+        enable_yearly_pricing: { type: boolean }
 
     BwanaConfigPreview:
       type: object
