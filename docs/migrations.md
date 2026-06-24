@@ -142,11 +142,11 @@ prod. It was renumbered to the next free slot:
 
 | Old filename | New filename |
 |--------------|--------------|
-| `061_fix_semantic_scoring_scale.sql` | `136_fix_semantic_scoring_scale.sql` |
+| `061_fix_semantic_scoring_scale.sql` | `137_fix_semantic_scoring_scale.sql` |
 
 The body is `CREATE OR REPLACE FUNCTION match_jobs_for_user(...)` only, so its
 position in the sequence does not matter as long as it runs after `060`. Apply
-`136_fix_semantic_scoring_scale.sql` on prod (it was never applied under `061`).
+`137_fix_semantic_scoring_scale.sql` on prod (it was never applied under `061`).
 
 ## Notifications train (099–106)
 

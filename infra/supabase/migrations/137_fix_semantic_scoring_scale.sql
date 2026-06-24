@@ -1,11 +1,12 @@
--- 136: Fix semantic scoring scale to handle embedding anisotropy
+-- 137: Fix semantic scoring scale to handle embedding anisotropy
 --
 -- NOTE: Originally committed as 061_fix_semantic_scoring_scale.sql, which
 -- collided with the already-applied 061_match_batches.sql. A duplicate version
 -- prefix is silently skipped by `supabase db push` (the 061 version is already
 -- recorded in schema_migrations), so the fix never reached prod. Renumbered to
--- the next free sequential slot (136). The body is order-safe: it only does
--- CREATE OR REPLACE FUNCTION on match_jobs_for_user, which migration 060 created.
+-- a free sequential slot (137; 136 is taken by the tenders card-fields RPC fix).
+-- The body is order-safe: it only does CREATE OR REPLACE FUNCTION on
+-- match_jobs_for_user, which migration 060 created.
 --
 -- Components (additive, max 100):
 --   Semantic:   POWER(1 - cosine_distance, 5) * 50

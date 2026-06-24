@@ -1,7 +1,7 @@
 """Guard against duplicate Supabase migration version prefixes.
 
 A migration's "version" is the numeric prefix before the first underscore
-(e.g. ``136`` in ``136_fix_semantic_scoring_scale.sql``). ``supabase db push``
+(e.g. ``137`` in ``137_fix_semantic_scoring_scale.sql``). ``supabase db push``
 keys applied migrations on this version. If two files share a version, push
 either errors on the duplicate or — when the version is already recorded in
 ``schema_migrations`` — silently skips the newcomer, so its DDL never reaches
@@ -58,8 +58,8 @@ def test_no_unexpected_duplicate_migration_prefixes():
 
 
 def test_semantic_scoring_fix_migration_is_renumbered():
-    """The 061→136 fix must not regress back to a colliding 061 prefix."""
-    assert (MIGRATIONS_DIR / "136_fix_semantic_scoring_scale.sql").exists()
+    """The 061→137 fix must not regress back to a colliding 061 prefix."""
+    assert (MIGRATIONS_DIR / "137_fix_semantic_scoring_scale.sql").exists()
     assert not (
         MIGRATIONS_DIR / "061_fix_semantic_scoring_scale.sql"
     ).exists(), "fix migration must not reuse the already-applied 061 prefix"
