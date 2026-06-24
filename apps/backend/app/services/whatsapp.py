@@ -29,6 +29,77 @@ async def send_whatsapp_otp(phone: str, code: str) -> dict:
     )
 
 
+_NUMBER_EMOJI = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"]
+
+
+def _first_name(name: str | None) -> str:
+    """Friendly first name for greetings; falls back to a neutral address."""
+    if not name:
+        return "there"
+    first = name.strip().split()[0] if name.strip() else ""
+    return first or "there"
+
+
+async def send_cv_received_ack(phone: str, name: str | None = None) -> dict:
+    """F6 message 1: immediate 'got your CV' receipt so silence doesn't read
+    as failure while matching runs. Sent on inbound WhatsApp/email intake."""
+    greeting = _first_name(name)
+    return await send_whatsapp_message(
+        phone,
+        f"Hi {greeting}! 👋 Got your CV — thank you.\n\n"
+        "Our AI is matching you against live jobs across Zambia right now.\n\n"
+        "We'll send your top matches here as soon as they're ready. 🇿🇲",
+    )
+
+
+def _format_congrats_match(index: int, match: dict) -> list[str]:
+    emoji = _NUMBER_EMOJI[index] if index < len(_NUMBER_EMOJI) else f"{index + 1}."
+    title = match.get("title") or match.get("job_title") or "Role"
+    company = match.get("company") or "a company"
+    location = match.get("location")
+    header = f"{emoji} *{title}* · {company}"
+    if location:
+        header += f" · {location}"
+    lines = [header]
+    score = match.get("score")
+    skills = match.get("matched_skills") or []
+    why = f"{round(score)}% match" if score is not None else "Strong match"
+    if skills:
+        why += f" — your {', '.join(skills[:3])} line up with what they're asking for."
+    else:
+        why += " — your experience lines up with what they're asking for."
+    lines.append(why)
+    return lines
+
+
+async def send_match_congrats(
+    phone: str,
+    name: str | None,
+    matches: list[dict],
+    app_url: str,
+) -> dict:
+    """F6 message 2: the celebratory 'your matches are in' reveal with a
+    short why-this-match clause per job and a deep link to the matches page.
+    Caller guarantees `matches` is non-empty."""
+    greeting = _first_name(name)
+    count = len(matches)
+    fit_word = "fit" if count == 1 else "fits"
+    lines = [
+        f"🎉 {greeting}, your matches are in!",
+        "",
+        f"We found {count} strong {fit_word} for you:",
+        "",
+    ]
+    for i, match in enumerate(matches):
+        lines.extend(_format_congrats_match(i, match))
+        lines.append("")
+    matches_url = f"{app_url.rstrip('/')}/matches"
+    lines.append(f"See full details + apply → {matches_url}")
+    lines.append("")
+    lines.append("More matches land every morning. No spam, ever.")
+    return await send_whatsapp_message(phone, "\n".join(lines))
+
+
 async def send_match_digest(phone: str, matches: list[dict]) -> dict:
     if not matches:
         return await send_whatsapp_message(
