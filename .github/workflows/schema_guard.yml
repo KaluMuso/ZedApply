@@ -98,7 +98,12 @@ jobs:
         run: |
           status=0
           for f in schema_guard.json openapi_ts_guard.json openapi_route_guard.json compose_env_guard.json; do
-            ok=$(python -c "import json,sys; print(json.load(open('$f')).get('ok'))")
+            if [ ! -s "$f" ]; then
+              echo "$f -> ok=False (missing or empty report)"
+              status=1
+              continue
+            fi
+            ok=$(python -c "import json; print(json.load(open('$f')).get('ok'))")
             echo "$f -> ok=$ok"
             if [ "$ok" != "True" ]; then
               status=1
