@@ -184,3 +184,64 @@ class TestTendersIngest:
             assert len(res_json["errors"]) == 0
             mock_embed.assert_not_called()
 
+
+class TestTenderPublicPreview:
+    def test_get_tender_public_preview_success(self, client, fake_supabase):
+        fake_supabase.set_table(
+            "tenders",
+            FakeSupabaseQuery(
+                data=[
+                    {
+                        "id": "tender-123",
+                        "title": "Supply of office furniture",
+                        "procuring_entity": "Ministry of Health",
+                        "procuring_entity_verified": True,
+                        "reference_number": "MOH/2026/01",
+                        "category": "Goods",
+                        "sector": "Health",
+                        "province": "Lusaka",
+                        "closing_date": "2026-07-01T00:00:00Z",
+                        "description": "Procurement of desks and chairs.",
+                        "scope_of_work": "Deliver to Lusaka HQ.",
+                        "authenticity_status": "verified",
+                        "source_url": "https://example.com/tender",
+                        "is_active": True,
+                    }
+                ]
+            ),
+        )
+
+        resp = client.get("/api/v1/tenders/tender-123/public")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["title"] == "Supply of office furniture"
+        assert body["procuring_entity"] == "Ministry of Health"
+        assert "contact_email" not in body
+        assert "document_urls" not in body
+
+    def test_get_tender_public_preview_not_found(self, client, fake_supabase):
+        fake_supabase.set_table("tenders", FakeSupabaseQuery(data=[]))
+        resp = client.get("/api/v1/tenders/missing/public")
+        assert resp.status_code == 404
+
+
+class TestTenderSitemap:
+    def test_list_tenders_for_sitemap(self, client, fake_supabase):
+        fake_supabase.set_table(
+            "tenders",
+            FakeSupabaseQuery(
+                data=[
+                    {
+                        "id": "tender-123",
+                        "updated_at": "2026-06-01T12:00:00Z",
+                        "created_at": "2026-05-01T12:00:00Z",
+                    }
+                ]
+            ),
+        )
+        resp = client.get("/api/v1/tenders/sitemap")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["ids"][0]["id"] == "tender-123"
+        assert body["ids"][0]["lastmod"] == "2026-06-01T12:00:00Z"
+

@@ -1928,6 +1928,47 @@ components:
           maxItems: 50000
           items: { $ref: '#/components/schemas/JobSitemapEntry' }
 
+    CompanySitemapEntry:
+      type: object
+      required: [slug]
+      properties:
+        slug: { type: string }
+        lastmod:
+          type: string
+          format: date-time
+          nullable: true
+
+    CompanySitemapResponse:
+      type: object
+      required: [slugs]
+      properties:
+        slugs:
+          type: array
+          maxItems: 50000
+          items: { $ref: '#/components/schemas/CompanySitemapEntry' }
+
+    TenderPublicPreview:
+      type: object
+      required: [id, title, procuring_entity, province, closing_date, is_active]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        procuring_entity: { type: string }
+        procuring_entity_verified: { type: boolean, default: false }
+        reference_number: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        sector: { type: string, nullable: true }
+        province: { type: string, default: National }
+        closing_date: { type: string, format: date-time }
+        description: { type: string, nullable: true }
+        scope_of_work: { type: string, nullable: true }
+        authenticity_status:
+          type: string
+          enum: [unverified, verified, suspicious, fraudulent]
+          default: unverified
+        source_url: { type: string, nullable: true }
+        is_active: { type: boolean, default: true }
+
     PublicStats:
       type: object
       required: [jobs_active, avg_skills_matched, hours_saved_total]
@@ -5995,6 +6036,69 @@ paths:
               schema: { $ref: '#/components/schemas/CompanyJobsResponse' }
         '404':
           description: No active company with that slug.
+
+  /companies/sitemap:
+    get:
+      operationId: listCompaniesForSitemap
+      summary: Active company slugs for sitemap generation
+      tags: [Companies]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active company slugs with lastmod timestamps.
+        Used by the Next.js `/sitemap/companies.xml` route.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySitemapResponse' }
+
+  /tenders/sitemap:
+    get:
+      operationId: listTendersForSitemap
+      summary: Active tender IDs for sitemap generation
+      tags: [Tenders]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active tender IDs with lastmod timestamps.
+        Excludes suspicious and fraudulent listings.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
+
+  /tenders/{tender_id}/public:
+    get:
+      operationId: getTenderPublicPreview
+      tags: [Tenders]
+      security: []
+      description: |
+        SEO-safe tender preview for anonymous crawlers and share previews.
+        Omits contact details, documents, and eligibility/evaluation criteria.
+      parameters:
+        - { name: tender_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenderPublicPreview' }
+        '404':
+          description: Tender not found or not publicly listable.
+
+  /internships/sitemap:
+    get:
+      operationId: listInternshipsForSitemap
+      summary: Active internship job IDs for sitemap generation
+      tags: [Internships]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active internship job IDs with lastmod timestamps.
+        Applies the same publish gate as the main /jobs feed.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
 
   /jobs:
     get:
