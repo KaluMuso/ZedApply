@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.services.email import send_daily_digest_email
 from app.services.matching import run_matching_for_user
 from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
+from app.services.notification_delivery import record_notification_failure
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_whatsapp_message
 
@@ -327,6 +328,13 @@ async def _run_email_digest_for_users(
                 )
             sent += 1
         else:
+            record_notification_failure(
+                supabase,
+                channel=EMAIL_DAILY_DIGEST_CHANNEL,
+                user_id=str(user_id),
+                destination=str(user.get("email") or ""),
+                error_message="resend daily digest failed after retries",
+            )
             failed += 1
 
     return {"sent": sent, "skipped": skipped, "failed": failed}
@@ -385,8 +393,16 @@ async def _run_whatsapp_digest_for_users(
         )
         try:
             await send_whatsapp_message(phone, message)
-        except Exception:
+        except Exception as exc:
             logger.warning("WhatsApp daily digest failed for user=%s", user_id, exc_info=True)
+            record_notification_failure(
+                supabase,
+                channel=WHATSAPP_DAILY_DIGEST_CHANNEL,
+                user_id=str(user_id),
+                destination=phone,
+                error_message=str(exc),
+                payload_preview=message[:200],
+            )
             failed += 1
             continue
 

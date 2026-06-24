@@ -1,0 +1,57 @@
+{
+  "name": "ZedApply - Behavioral Content Engine v2",
+  "meta": {
+    "description": "Fully automated behavioral posts to WhatsApp Channel + Facebook webhook via backend.",
+    "recommendedActive": true,
+    "replaces": "behavioral_social_hooks_daily.json",
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "WHATSAPP_PUBLISH_CHANNEL_ID"]
+  },
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 10 * * *" }]
+        }
+      },
+      "name": "Daily 10:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-400, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  fastapiUrl: $env.FASTAPI_URL,\n  ingestKey: $env.INGEST_API_KEY,\n  adminKey: $env.ADMIN_API_KEY || $env.INGEST_API_KEY\n}}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/behavioral-publish",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Publish Behavioral Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [0, 0]
+    }
+  ],
+  "connections": {
+    "Daily 10:00 UTC": {
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [[{ "node": "Publish Behavioral Content", "type": "main", "index": 0 }]]
+    }
+  }
+}

@@ -3,6 +3,7 @@ import asyncio
 import logging
 import httpx
 from app.core.config import get_settings
+from app.lib.delivery_retry import async_call_with_delivery_retry
 
 logger = logging.getLogger(__name__)
 
@@ -10,15 +11,22 @@ logger = logging.getLogger(__name__)
 async def send_whatsapp_message(phone: str, text: str) -> dict:
     settings = get_settings()
     chat_id = phone.replace("+", "") + "@c.us"
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f"{settings.waha_api_url}/api/sendText",
-            json={"chatId": chat_id, "text": text, "session": "default"},
-            headers={"X-Api-Key": settings.waha_api_key},
-            timeout=10.0,
-        )
-        response.raise_for_status()
-        return response.json()
+
+    async def _post() -> dict:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{settings.waha_api_url}/api/sendText",
+                json={"chatId": chat_id, "text": text, "session": "default"},
+                headers={"X-Api-Key": settings.waha_api_key},
+                timeout=10.0,
+            )
+            response.raise_for_status()
+            return response.json()
+
+    return await async_call_with_delivery_retry(
+        _post,
+        log_prefix=f"waha sendText to {phone[:6]}…",
+    )
 
 
 async def send_whatsapp_otp(phone: str, code: str) -> dict:

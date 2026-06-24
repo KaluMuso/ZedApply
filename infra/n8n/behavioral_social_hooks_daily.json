@@ -3,6 +3,8 @@
   "meta": {
     "description": "Fetches growth insights and posts hooks to operator WhatsApp for manual Channel/FB Group sharing. Extend with Facebook/WhatsApp Channel nodes when credentials are ready.",
     "recommendedActive": false,
+    "deprecated": true,
+    "replacedBy": "behavioral_content_engine_v2.json",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "WAHA_API_URL", "WAHA_API_KEY", "ADMIN_ALERT_PHONE"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },

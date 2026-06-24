@@ -776,4 +776,85 @@ describe("employer API", () => {
       }),
     );
   });
+
+  it("employer.shortlistCredits fetches credit balance", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ credits_balance: 5, credits_purchased_total: 20, pack_credits: 20 }),
+    );
+    const data = await employer.shortlistCredits("tok");
+    expect(data.credits_balance).toBe(5);
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/me/shortlist-credits`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it("employer.shortlistCheckout starts credit pack payment", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        reference: "ref-sl",
+        amount_ngwee: 250000,
+        public_key: "pk",
+        label: "Shortlist pack",
+        credits: 20,
+      }),
+    );
+    await employer.shortlistCheckout("tok");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/me/shortlist-credits/checkout`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("employer.verifyShortlistPayment confirms credit purchase", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        status: "paid",
+        reference: "ref-sl",
+        credits_added: 20,
+        credits_balance: 20,
+        message: "ok",
+      }),
+    );
+    await employer.verifyShortlistPayment("tok", { reference: "ref-sl" });
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/me/shortlist-credits/verify-payment`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ reference: "ref-sl" }),
+      }),
+    );
+  });
+
+  it("employer.jobShortlist lists matched candidates", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        job_id: "j2",
+        candidates: [],
+        unlocked_count: 0,
+        credits_balance: 3,
+      }),
+    );
+    await employer.jobShortlist("tok", "j2");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/jobs/j2/shortlist`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it("employer.unlockShortlistCandidate debits a credit", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        unlocked: true,
+        credits_balance: 2,
+        candidate_id: "c1",
+        contact: { email: "c@example.com" },
+      }),
+    );
+    await employer.unlockShortlistCandidate("tok", "j2", "c1");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/jobs/j2/shortlist/c1/unlock`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
 });
