@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.jobs import Job
+
 CompanySizeBand = Literal[
     "micro", "small", "medium", "large", "very_large", "unknown"
 ]
@@ -51,6 +53,21 @@ class CompanyListResponse(BaseModel):
     items: list[CompanyPublic]
     next_offset: int | None = None
     total: int | None = None
+
+
+class CompanyJobsResponse(BaseModel):
+    """Returned by GET /companies/{slug}/jobs.
+
+    Splits a company's publicly-listable jobs into currently-open roles and
+    recently-closed/archived ones so the company profile page can show both
+    its active openings and a sense of how frequently it hires.
+    """
+
+    company: CompanyPublic
+    open_jobs: list[Job] = []
+    closed_jobs: list[Job] = []
+    open_count: int = 0
+    closed_count: int = 0
 
 
 class ProcurementSourcePublic(BaseModel):

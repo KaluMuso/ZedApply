@@ -12,13 +12,80 @@ import {
 } from "lucide-react";
 import {
   companies as companiesApi,
+  companyLogoUrl,
   type CompanyPublic,
   SIZE_BAND_LABEL,
 } from "@/lib/companies-api";
-import { ApiError } from "@/lib/api";
+import { ApiError, type Job } from "@/lib/api";
+import { JobCard } from "@/components/JobCard";
+import { Avatar } from "@/components/ui/Avatar";
 
 interface Props {
   slug: string;
+}
+
+function CompanyJobsSection({
+  title,
+  emptyHint,
+  jobs,
+}: {
+  title: string;
+  emptyHint: string;
+  jobs: Job[];
+}) {
+  return (
+    <div className="rounded-2xl border bg-card p-6 mb-6">
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h2 className="font-semibold text-base">{title}</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {jobs.length}
+        </span>
+      </div>
+      {jobs.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{emptyHint}</p>
+      ) : (
+        <div className="space-y-3">
+          {jobs.map((job) => (
+            <JobCard
+              key={job.id}
+              id={job.id}
+              title={job.title}
+              company={job.company}
+              companySlug={job.company_slug}
+              location={job.location}
+              skills={job.skills}
+              closingDate={job.closing_date}
+              postedAt={job.posted_at}
+              salaryMin={job.salary_min}
+              salaryMax={job.salary_max}
+              employmentType={job.employment_type}
+              workArrangement={job.work_arrangement}
+              hybridDaysPerWeek={job.hybrid_days_per_week}
+              payFrequency={job.pay_frequency}
+              listingClosed={job.visibility_status !== "open"}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CompanyLogo({ company }: { company: CompanyPublic }) {
+  const logo = companyLogoUrl(company.logo_storage_path);
+  if (logo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logo}
+        alt={`${company.name} logo`}
+        width={56}
+        height={56}
+        className="h-14 w-14 rounded-xl object-contain border bg-background shrink-0"
+      />
+    );
+  }
+  return <Avatar name={company.name} size={56} />;
 }
 
 // Inline Facebook icon — lucide-react in our version doesn't export Facebook.
@@ -60,6 +127,8 @@ function LinkedinIcon({ className }: { className?: string }) {
 
 export default function CompanyDetailClient({ slug }: Props) {
   const [company, setCompany] = useState<CompanyPublic | null>(null);
+  const [openJobs, setOpenJobs] = useState<Job[]>([]);
+  const [closedJobs, setClosedJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,8 +136,11 @@ export default function CompanyDetailClient({ slug }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const data = await companiesApi.get(slug);
-      setCompany(data);
+      // One call returns the profile plus its open/closed jobs.
+      const data = await companiesApi.jobs(slug);
+      setCompany(data.company);
+      setOpenJobs(data.open_jobs);
+      setClosedJobs(data.closed_jobs);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError(
@@ -130,8 +202,9 @@ export default function CompanyDetailClient({ slug }: Props) {
 
       {/* Header */}
       <div className="rounded-2xl border bg-card p-6 sm:p-8 mb-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-start gap-4">
+          <CompanyLogo company={company} />
+          <div className="min-w-0 flex-1">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
               {company.name}
             </h1>
@@ -175,6 +248,22 @@ export default function CompanyDetailClient({ slug }: Props) {
             {company.summary}
           </p>
         </div>
+      ) : null}
+
+      {/* Open roles */}
+      <CompanyJobsSection
+        title="Open roles"
+        emptyHint={`No open roles listed for ${company.name} right now. Check back soon.`}
+        jobs={openJobs}
+      />
+
+      {/* Closed roles */}
+      {closedJobs.length > 0 ? (
+        <CompanyJobsSection
+          title="Recently closed roles"
+          emptyHint=""
+          jobs={closedJobs}
+        />
       ) : null}
 
       {/* Footprint */}

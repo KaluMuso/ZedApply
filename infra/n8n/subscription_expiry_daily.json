@@ -32,7 +32,11 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{}"
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "Downgrade Expired Subscriptions",
       "type": "n8n-nodes-base.httpRequest",

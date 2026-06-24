@@ -41,7 +41,11 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{}"
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "Prune User Notifications",
       "type": "n8n-nodes-base.httpRequest",

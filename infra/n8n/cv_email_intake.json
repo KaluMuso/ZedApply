@@ -1,0 +1,85 @@
+{
+  "name": "Zed CV - CV Email Intake (apply@)",
+  "nodes": [
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "read",
+        "format": "resolved",
+        "options": { "allowUnauthorizedCerts": false }
+      },
+      "name": "IMAP: apply@vergeo.company",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "credentials": { "imap": { "id": "REPLACE_WITH_IMAP_CRED_ID", "name": "apply@ inbox" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ Object.keys($binary || {}).length }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ]
+        }
+      },
+      "name": "Has attachment?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_URL }}/api/v1/intake/cv",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "INGEST_API_KEY", "value": "={{ $env.INGEST_API_KEY }}" }]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "attachment_0"
+            },
+            {
+              "parameterType": "formData",
+              "name": "email",
+              "value": "={{ ($json.from && $json.from.value && $json.from.value[0] && $json.from.value[0].address) || $json.from }}"
+            },
+            {
+              "parameterType": "formData",
+              "name": "send_ack",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "POST /intake/cv",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 260]
+    }
+  ],
+  "connections": {
+    "IMAP: apply@vergeo.company": {
+      "main": [[{ "node": "Has attachment?", "type": "main", "index": 0 }]]
+    },
+    "Has attachment?": {
+      "main": [[{ "node": "POST /intake/cv", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {},
+  "meta": {
+    "description": "F6 CV intake: watch the apply@ inbox, forward the first attachment to POST /api/v1/intake/cv with the sender's email. The backend resolves the existing user, parses+matches the CV, and sends the WhatsApp 'your matches are in' congratulations. Env: FASTAPI_URL, INGEST_API_KEY. The 'file' part must carry the attachment binary; n8n names the first attachment 'attachment_0' when format=resolved."
+  }
+}
