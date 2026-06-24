@@ -1795,6 +1795,55 @@ components:
         per_page: { type: integer }
         pages: { type: integer }
 
+    CompanyPublic:
+      type: object
+      description: |
+        Public employer profile. Excludes admin-only fields
+        (careers_page_url, email_contacts) so an anonymous browse can't
+        snowball private data.
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        industry: { type: string, nullable: true }
+        application_method: { type: string, nullable: true }
+        provinces: { type: array, items: { type: string } }
+        districts: { type: array, items: { type: string } }
+        employee_count_band:
+          type: string
+          enum: [micro, small, medium, large, very_large, unknown]
+          default: unknown
+        raw_employee_count: { type: string, nullable: true }
+        linkedin_url: { type: string, nullable: true }
+        facebook_url: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        vacancy_frequency: { type: string, nullable: true }
+        summary: { type: string, nullable: true }
+        logo_storage_path: { type: string, nullable: true }
+        is_active: { type: boolean, default: true }
+        created_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: string, format: date-time, nullable: true }
+
+    CompanyListResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CompanyPublic' } }
+        next_offset: { type: integer, nullable: true }
+        total: { type: integer, nullable: true }
+
+    CompanyJobsResponse:
+      type: object
+      description: A company's publicly-listable jobs, split into open vs closed.
+      required: [company]
+      properties:
+        company: { $ref: '#/components/schemas/CompanyPublic' }
+        open_jobs: { type: array, items: { $ref: '#/components/schemas/Job' } }
+        closed_jobs: { type: array, items: { $ref: '#/components/schemas/Job' } }
+        open_count: { type: integer }
+        closed_count: { type: integer }
+
     JobSitemapEntry:
       type: object
       required: [id]
@@ -4325,6 +4374,67 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/BuildFromScratchResponse' }
         '422': { description: Validation error }
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [Companies]
+      security: []
+      description: Public, paginated directory of active employer profiles.
+      parameters:
+        - { name: industry, in: query, schema: { type: string }, description: Exact industry match. }
+        - { name: province, in: query, schema: { type: string }, description: One of the 10 Zambian provinces; matches the company's provinces array. }
+        - name: employee_count_band
+          in: query
+          schema: { type: string, enum: [micro, small, medium, large, very_large, unknown] }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free-text name + summary search. }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyListResponse' }
+
+  /companies/{slug}:
+    get:
+      operationId: getCompanyBySlug
+      tags: [Companies]
+      security: []
+      description: Public employer profile detail (omits admin-only fields).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPublic' }
+        '404':
+          description: No active company with that slug.
+
+  /companies/{slug}/jobs:
+    get:
+      operationId: getCompanyJobs
+      tags: [Companies]
+      security: []
+      description: |
+        Publicly-listable jobs for a company, split into currently-open roles
+        and recently-closed/archived ones. Applies the same publish gate as
+        the main /jobs feed (apply contact present OR admin_published, and
+        not review-required).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+          description: Max rows returned per bucket (open / closed).
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyJobsResponse' }
+        '404':
+          description: No active company with that slug.
 
   /jobs:
     get:
