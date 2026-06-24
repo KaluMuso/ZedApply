@@ -1,0 +1,59 @@
+"""Pin migration 138: POWER(5) semantic scoring must keep the 071 hidden-employer
+filter and the 090 search_path hardening.
+
+Regression context: 137 (CREATE OR REPLACE from the 060-era body) re-applied the
+POWER(5) semantic scale but dropped 071's hidden-employer WHERE clause and reset
+the search_path set by 090. 138 restores both while keeping POWER(5). This test
+locks in that the latest match_jobs_for_user definition has all three.
+"""
+from pathlib import Path
+
+MIGRATIONS_DIR = (
+    Path(__file__).parent.parent.parent.parent / "infra" / "supabase" / "migrations"
+)
+MIGRATION_138 = MIGRATIONS_DIR / "138_match_jobs_power_semantic_with_hidden_employer.sql"
+
+
+def test_migration_138_exists():
+    assert MIGRATION_138.exists(), f"Migration 138 missing at {MIGRATION_138}"
+
+
+def test_migration_138_keeps_power5_semantic():
+    sql = MIGRATION_138.read_text()
+    compact = "".join(sql.split())
+    # POWER(GREATEST(0, 1 - distance), 5) * 50 — the anisotropy penalty from 137.
+    assert (
+        "POWER(GREATEST(0::REAL,(1-(j.embedding<=>v_user_embedding))),5)*50" in compact
+    )
+
+
+def test_migration_138_restores_hidden_employer_filter():
+    sql = MIGRATION_138.read_text()
+    assert "hidden_employer_name" in sql
+    assert "v_hidden_employer" in sql
+    # The WHERE clause that excludes the user's current employer.
+    assert "POSITION(LOWER(v_hidden_employer) IN LOWER(TRIM(j.company)))" in sql
+
+
+def test_migration_138_repins_search_path():
+    sql = MIGRATION_138.read_text()
+    assert "SET search_path = public, pg_catalog" in sql
+
+
+def test_migration_138_is_latest_match_jobs_definition():
+    """138 must out-number every other migration that (re)defines the function,
+    so it is the one that actually applies."""
+    defining = []
+    for path in MIGRATIONS_DIR.glob("*.sql"):
+        text = path.read_text()
+        if "FUNCTION public.match_jobs_for_user(" in text and (
+            "CREATE OR REPLACE FUNCTION public.match_jobs_for_user("
+            in text
+            or "CREATE FUNCTION public.match_jobs_for_user(" in text
+        ):
+            defining.append(path.name)
+    prefixes = sorted(int(name.split("_", 1)[0]) for name in defining)
+    assert prefixes, "no migration defines match_jobs_for_user"
+    assert max(prefixes) == 138, (
+        f"138 must be the highest match_jobs_for_user definition; found {defining}"
+    )
