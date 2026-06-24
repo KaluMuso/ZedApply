@@ -5,6 +5,7 @@ import CvStylePageClient from "./CvStylePageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "CV Style",
+  path: "/profile/cv-style",
   description: "Select your CV template, customize style preferences, and upload a professional photo.",
 });
 

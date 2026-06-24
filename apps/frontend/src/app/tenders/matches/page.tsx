@@ -5,6 +5,7 @@ import TendersMatchesPageClient from "./TendersMatchesPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "My Tender Matches",
+  path: "/tenders/matches",
   description:
     "AI-matched procurement opportunities tailored to your business profile.",
 });

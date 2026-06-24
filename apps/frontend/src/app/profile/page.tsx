@@ -5,6 +5,7 @@ import ProfilePageClient from "./ProfilePageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Profile",
+  path: "/profile",
   description:
     "Manage your CV, skills, job preferences, and AI-generated CVs on ZedApply.",
 });

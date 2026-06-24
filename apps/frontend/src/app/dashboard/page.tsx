@@ -4,6 +4,7 @@ import { DashboardPageClient } from "./DashboardPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Dashboard",
+  path: "/dashboard",
   description: "Your ZedApply job matching overview — matches, applications, and activity.",
 });
 
