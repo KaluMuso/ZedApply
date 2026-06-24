@@ -37,6 +37,8 @@ EmploymentTypeLiteral = Literal[
     "contract",
     "freelance",
     "internship",
+    "apprenticeship",
+    "industrial_attachment",
     "temporary",
 ]
 WorkArrangementLiteral = Literal["on_site", "remote", "hybrid"]
@@ -48,6 +50,8 @@ _VALID_EMPLOYMENT_TYPES = frozenset(
         "contract",
         "freelance",
         "internship",
+    "apprenticeship",
+    "industrial_attachment",
         "temporary",
     }
 )
@@ -58,7 +62,7 @@ JOB_ENRICH_SYSTEM_PROMPT = """You extract structured job metadata from job posti
 Return ONLY valid JSON matching this exact shape:
 {
   "skills": ["skill1", "skill2"],
-  "employment_type": "full_time" | "part_time" | "contract" | "freelance" | "internship" | "temporary" | null,
+  "employment_type": "full_time" | "part_time" | "contract" | "freelance" | "internship" | "apprenticeship" | "industrial_attachment" | "temporary" | null,
   "work_arrangement": "on_site" | "remote" | "hybrid" | null,
   "experience_min_years": <integer or null>,
   "experience_max_years": <integer or null>,
@@ -75,7 +79,7 @@ Rules for skills:
 
 Rules for employment_type and work_arrangement:
 - Use null when the description does not clearly state the value. Do NOT guess.
-- employment_type must be one of: full_time, part_time, contract, freelance, internship, temporary.
+- employment_type must be one of: full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary.
 - work_arrangement must be one of: on_site, remote, hybrid.
 
 Rules for experience and seniority:

@@ -1,0 +1,14 @@
+name,institution_type,province,district,contact_email,partner_program,website,priority_tier
+TEVETA,government_agency,National,,info@teveta.org.zm,teveta,https://www.teveta.org.zm,1
+Copperbelt University,university,Copperbelt,Kitwe,registry@cbu.edu.zm,nap,https://www.cbu.edu.zm,1
+Zambia Institute of Business Studies and Industrial Practice,tvet,Lusaka,Lusaka,,teveta,,1
+Livingstone Institute of Business and Engineering Studies,trades_college,Southern,Livingstone,,nap,,1
+Evelyn Hone College,tvet,Lusaka,Lusaka,,teveta,https://www.evelynhone.edu.zm,2
+Natural Resources Development College,tvet,Lusaka,Lusaka,,teveta,,2
+Kabwe Institute of Technology,trades_college,Central,Kabwe,,teveta,,2
+Kitwe Institute of Technology,trades_college,Copperbelt,Kitwe,,teveta,,2
+Mulungushi University,university,Central,Kabwe,,graduate_placement,https://www.mu.ac.zm,2
+University of Zambia,university,Lusaka,Lusaka,careers@unza.zm,graduate_placement,https://www.unza.zm,2
+Ndola Technical Secondary School,trades_college,Copperbelt,Ndola,,constituency_skills,,3
+Lusaka Youth Resource Centre,youth_resource_centre,Lusaka,Lusaka,,ministry_youth,,3
+Chipata Youth Resource Centre,youth_resource_centre,Eastern,Chipata,,ministry_youth,,3
