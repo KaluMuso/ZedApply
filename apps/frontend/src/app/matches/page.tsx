@@ -5,6 +5,7 @@ import MatchesPageClient from "./MatchesPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Matches",
+  path: "/matches",
   description:
     "See AI-scored job matches tailored to your CV and skills on Zed Apply.",
 });

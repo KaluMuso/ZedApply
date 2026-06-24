@@ -84,7 +84,9 @@ export const siteDefaultMetadata: Metadata = {
   ...(googleVerification
     ? { verification: { google: googleVerification } }
     : {}),
-  alternates: { canonical: SITE_URL },
+  // Do not set a global canonical here — it merged into child routes and
+  // pointed /jobs, /pricing, etc. at the homepage. Each route sets its own
+  // via pageMetadata({ path }) or generateMetadata.
   other: {
     "mobile-web-app-capable": "yes",
   },
@@ -100,18 +102,35 @@ export const siteDefaultMetadata: Metadata = {
 type PageMetaInput = {
   title: string;
   description: string;
+  /** Route path for canonical + OG url, e.g. "/jobs". Omit on dynamic routes using generateMetadata. */
+  path?: string;
 };
 
+/** Build absolute canonical URL from a site path (always under SITE_URL). */
+export function buildCanonicalUrl(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const clean =
+    normalized === "/" ? normalized : normalized.replace(/\/$/, "");
+  return `${SITE_URL}${clean}`;
+}
+
 /** Per-route metadata — `title` becomes "{title} - Zed Apply" via the root template. */
-export function pageMetadata({ title, description }: PageMetaInput): Metadata {
+export function pageMetadata({
+  title,
+  description,
+  path,
+}: PageMetaInput): Metadata {
   const ogTitle = `${title} - ${SITE_NAME}`;
+  const canonical = path ? buildCanonicalUrl(path) : undefined;
   return {
     title,
     description,
+    ...(canonical ? { alternates: { canonical } } : {}),
     openGraph: {
       title: ogTitle,
       description,
       type: "website",
+      ...(canonical ? { url: canonical } : {}),
       images: [{ url: SITE_OG_IMAGE_PATH, width: 1200, height: 630 }],
     },
     twitter: {
@@ -137,10 +156,11 @@ type LegalPageMetaInput = PageMetaInput & {
 export function legalPageMetadata({
   title,
   description,
+  path,
   modifiedTime,
   version,
 }: LegalPageMetaInput): Metadata {
-  const base = pageMetadata({ title, description });
+  const base = pageMetadata({ title, description, path });
   return {
     ...base,
     openGraph: {

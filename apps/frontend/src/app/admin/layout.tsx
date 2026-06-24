@@ -5,6 +5,7 @@ import { AdminShell } from "./_components/AdminShell";
 
 export const metadata: Metadata = pageMetadata({
   title: "Admin",
+  path: "/admin",
   description: "Internal admin dashboard for Zed Apply operations.",
 });
 

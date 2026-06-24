@@ -5,6 +5,7 @@ import CompaniesPageClient from "./CompaniesPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Employers",
+  path: "/companies",
   description:
     "Browse 140+ companies hiring across Zambia — industry, headcount, footprint, and direct social links.",
 });
