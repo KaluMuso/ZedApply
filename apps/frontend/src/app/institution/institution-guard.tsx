@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { institution } from "@/lib/api";
-import { InstitutionShell } from "../_components/InstitutionShell";
+import { InstitutionShell } from "./_components/InstitutionShell";
 
 export function InstitutionGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
