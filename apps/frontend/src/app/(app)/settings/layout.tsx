@@ -3,6 +3,7 @@ import { pageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Settings",
+  path: "/settings",
   description: "Notification preferences, auto-matching, and account options for Zed Apply.",
 });
 

@@ -852,7 +852,9 @@ async def _run_matching_task(user_id: str, cv_id: str, supabase):
         if new_credited:
             digest_rows = (
                 supabase.table("matches")
-                .select("job_id, score, jobs(title, company, company_id, companies(slug))")
+                .select(
+                    "job_id, score, matched_skills, jobs(title, company, company_id, apply_url, source_url, companies(slug))"
+                )
                 .eq("user_id", user_id)
                 .not_.is_("credited_at", "null")
                 .order("score", desc=True)
@@ -861,9 +863,61 @@ async def _run_matching_task(user_id: str, cv_id: str, supabase):
             )
             digest_rows_data = dedupe_match_rows_by_listing(digest_rows.data or [])
             sent_ids = await _fetch_sent_job_ids(user_id, supabase)
-            matches_to_send = [m for m in digest_rows_data if str(m.get("job_id")) not in sent_ids]
-            
-            if matches_to_send:
+            matches_to_send = [
+                m for m in digest_rows_data if str(m.get("job_id")) not in sent_ids
+            ]
+
+            user_res = (
+                supabase.table("users")
+                .select(
+                    "phone, whatsapp_number, whatsapp_verified, email_notifications_enabled, "
+                    "preferred_notification_channel, quiet_hours_start, quiet_hours_end, "
+                    "display_timezone, subscription_tier"
+                )
+                .eq("id", user_id)
+                .limit(1)
+                .execute()
+            )
+            user = (user_res.data or [{}])[0] if user_res.data else {}
+            now = datetime.now(timezone.utc)
+            phone = (user.get("whatsapp_number") or user.get("phone") or "").strip()
+
+            if (
+                matches_to_send
+                and wants_whatsapp_digest(user)
+                and phone
+                and not user_in_quiet_hours(user, now)
+            ):
+                try:
+                    await send_match_digest(
+                        phone,
+                        [
+                            {
+                                "title": (m.get("jobs") or {}).get("title"),
+                                "company": (m.get("jobs") or {}).get("company"),
+                                "score": m.get("score", 0),
+                                "matched_skills": m.get("matched_skills", []),
+                            }
+                            for m in matches_to_send[:3]
+                        ],
+                    )
+                    await record_digest_notifications(
+                        user_id,
+                        [
+                            str(m["job_id"])
+                            for m in matches_to_send[:3]
+                            if m.get("job_id")
+                        ],
+                        "whatsapp_auto_match",
+                        supabase,
+                        now=now,
+                    )
+                except Exception:
+                    logger.warning(
+                        "match digest WhatsApp failed for user=%s", user_id, exc_info=True
+                    )
+
+            if matches_to_send and wants_email_digest(user):
                 try:
                     if await send_match_digest_email(user_id, matches_to_send, supabase):
                         await record_digest_notifications(

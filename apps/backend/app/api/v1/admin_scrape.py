@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from supabase import Client
 from typing import Any
 
-from app.core.deps import get_supabase, require_admin
+from app.core.deps import get_supabase, require_admin, require_admin_or_ingest_key
 from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs
 
 router = APIRouter()
@@ -64,7 +64,7 @@ async def delete_target(
 @router.post("/trigger", response_model=dict[str, Any])
 async def trigger_scrape(
     supabase: Client = Depends(get_supabase),
-    _=Depends(require_admin),
+    _=Depends(require_admin_or_ingest_key),
 ):
     """Trigger the dynamic scrape targets that are past their cron interval."""
     from app.services.target_scraper import trigger_scrape_targets

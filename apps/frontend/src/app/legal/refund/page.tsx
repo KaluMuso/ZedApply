@@ -8,6 +8,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = legalPageMetadata({
   title: "Refund Policy",
+  path: "/legal/refund",
   description:
     "Zed Apply refund rules — 7-day money-back guarantee, Lenco and DPO Pay billing, and how to request a refund.",
   modifiedTime: LAST_UPDATED,

@@ -10,6 +10,8 @@ import type { MetadataRoute } from "next";
 // the per-job list more often than that costs the backend more than
 // crawlers actually benefit from.
 
+import { LOCATION_HUBS, CATEGORY_HUBS } from "@/lib/seo-hubs";
+
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://www.zedapply.com";
@@ -140,6 +142,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly",
       priority: 0.3,
     },
+    ...LOCATION_HUBS.map((hub) => ({
+      url: `${BASE_URL}/jobs/location/${hub.slug}`,
+      lastModified: now,
+      changeFrequency: "daily" as const,
+      priority: 0.75,
+    })),
+    ...CATEGORY_HUBS.map((hub) => ({
+      url: `${BASE_URL}/jobs/category/${hub.slug}`,
+      lastModified: now,
+      changeFrequency: "daily" as const,
+      priority: 0.75,
+    })),
   ];
 
   const ids = (await fetchJobIds()).slice(0, MAX_JOB_URLS);

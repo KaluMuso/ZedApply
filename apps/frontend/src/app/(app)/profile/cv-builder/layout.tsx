@@ -3,6 +3,7 @@ import { pageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "CV Builder",
+  path: "/profile/cv-builder",
   description: "Tailor your CV and cover letter for a specific job with AI-assisted editing.",
 });
 

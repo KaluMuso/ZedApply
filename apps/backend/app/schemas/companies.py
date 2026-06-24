@@ -38,6 +38,7 @@ class CompanyPublic(BaseModel):
     vacancy_frequency: str | None = None
     summary: str | None = None
     logo_storage_path: str | None = None
+    logo_url: str | None = None
     is_active: bool = True
     created_at: datetime | None = None
     updated_at: datetime | None = None

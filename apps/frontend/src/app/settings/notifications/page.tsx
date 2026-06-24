@@ -4,6 +4,7 @@ import { NotificationsSection } from "../_sections/NotificationsSection";
 
 export const metadata: Metadata = pageMetadata({
   title: "Notifications",
+  path: "/settings/notifications",
   description: "WhatsApp and email digest preferences on Zed Apply.",
 });
 

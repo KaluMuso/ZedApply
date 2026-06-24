@@ -7,6 +7,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.config import get_settings
 from app.core.lenco_startup import assert_lenco_production_ready
+from app.core.webhook_startup import assert_webhook_secrets_production_ready
 from app.core.errors import register_exception_handlers
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import limiter
@@ -45,6 +46,7 @@ from app.api.v1 import (
     whatsapp_scraper_webhook,
     analytics,
     employers,
+    employer_jobs,
     notifications,
     boosters,
     match_cards,
@@ -64,6 +66,7 @@ def create_app() -> FastAPI:
     """Build the FastAPI application (middleware, routes, handlers)."""
     settings = get_settings()
     assert_lenco_production_ready(settings)
+    assert_webhook_secrets_production_ready(settings)
     docs_url = "/docs" if settings.debug else None
     redoc_url = "/redoc" if settings.debug else None
     openapi_url = "/openapi.json" if settings.debug else None
@@ -169,6 +172,7 @@ def create_app() -> FastAPI:
     application.include_router(users.router, prefix="/api/v1")
     application.include_router(notifications.router, prefix="/api/v1")
     application.include_router(employers.router, prefix="/api/v1")
+    application.include_router(employer_jobs.router, prefix="/api/v1")
     application.include_router(webhooks.router, prefix="/api/v1")
     application.include_router(intake.router, prefix="/api/v1")
     application.include_router(

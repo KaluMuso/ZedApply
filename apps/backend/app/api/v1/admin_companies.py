@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.core.deps import get_supabase, require_admin
@@ -39,12 +40,18 @@ from app.services.companies_csv import (
     iter_csv_rows,
     procurement_source_row_to_upsert,
 )
+from app.services.company_logo import resolve_company_logo_url
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["Admin Companies"])
 
 _MAX_CSV_BYTES = 5 * 1024 * 1024
+_COMPANY_LOGOS_BUCKET = "company-logos"
+_MAX_LOGO_BYTES = 2 * 1024 * 1024
+_ACCEPTED_LOGO_TYPES = frozenset(
+    {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
+)
 
 
 async def _read_csv_payload(file: UploadFile) -> bytes:
@@ -153,6 +160,94 @@ async def import_companies_csv(
     return CsvImportResponse(
         inserted=inserted, updated=updated, skipped=skipped, errors=errors
     )
+
+
+@router.post("/companies/{slug}/logo")
+async def upload_company_logo(
+    slug: str,
+    file: UploadFile = File(..., description="Company logo (JPEG, PNG, WebP, or SVG)."),
+    _admin: dict = Depends(require_admin),
+    supabase: Client = Depends(get_supabase),
+) -> dict:
+    """Upload or replace a company logo in the public company-logos bucket."""
+    content_type = (file.content_type or "").lower()
+    if content_type not in _ACCEPTED_LOGO_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Logo must be JPEG, PNG, WebP, or SVG.",
+        )
+
+    logo_bytes = await file.read()
+    if not logo_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty logo upload.")
+    if len(logo_bytes) > _MAX_LOGO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Logo exceeds {_MAX_LOGO_BYTES // (1024 * 1024)} MB limit.",
+        )
+
+    company_res = (
+        supabase.table("companies")
+        .select("id, slug, website, logo_storage_path")
+        .eq("slug", slug)
+        .limit(1)
+        .execute()
+    )
+    if not company_res.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
+    company = company_res.data[0]
+
+    ext_by_type = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+        "image/svg+xml": "svg",
+    }
+    ext = ext_by_type.get(content_type, "bin")
+    storage_path = f"{slug}/logo.{ext}"
+    old_path = company.get("logo_storage_path")
+
+    if old_path and old_path != storage_path and not str(old_path).startswith("http"):
+        try:
+            supabase.storage.from_(_COMPANY_LOGOS_BUCKET).remove([old_path])
+        except Exception:
+            pass
+
+    try:
+        await run_in_threadpool(
+            supabase.storage.from_(_COMPANY_LOGOS_BUCKET).upload,
+            storage_path,
+            logo_bytes,
+            {"content-type": content_type, "upsert": "true"},
+        )
+    except Exception as exc:
+        logger.exception("company logo upload failed slug=%s", slug)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not upload logo to storage.",
+        ) from exc
+
+    try:
+        supabase.table("companies").update({"logo_storage_path": storage_path}).eq(
+            "id", company["id"]
+        ).execute()
+    except Exception as exc:
+        try:
+            supabase.storage.from_(_COMPANY_LOGOS_BUCKET).remove([storage_path])
+        except Exception:
+            pass
+        logger.exception("companies.logo_storage_path update failed slug=%s", slug)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not save logo path.",
+        ) from exc
+
+    logo_url = resolve_company_logo_url(
+        logo_storage_path=storage_path,
+        website=company.get("website"),
+        supabase=supabase,
+    )
+    return {"storage_path": storage_path, "logo_url": logo_url}
 
 
 @router.post(

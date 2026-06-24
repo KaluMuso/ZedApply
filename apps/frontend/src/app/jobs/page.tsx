@@ -5,6 +5,7 @@ import JobsPageClient from "./JobsPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Jobs",
+  path: "/jobs",
   description:
     "Browse open roles across Zambia — filter by location, salary, and employment type on Zed Apply.",
 });

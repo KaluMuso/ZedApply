@@ -9,7 +9,7 @@ from supabase import Client
 
 from app.core.config import get_settings
 from app.core.tier_gating import TIER_DISPLAY
-from app.services.email import send_renewal_reminder_email
+from app.services.email import send_subscription_period_end_reminder_email
 from app.services.tier_config import get_tier_prices
 
 logger = logging.getLogger(__name__)
@@ -78,7 +78,7 @@ async def run_renewal_reminder_emails(supabase: Client) -> dict[str, int]:
             continue
 
         price_ngwee = tier_prices.get(tier, 0)
-        ok = await send_renewal_reminder_email(
+        ok = await send_subscription_period_end_reminder_email(
             user_id=user_id,
             tier=tier,
             tier_label=TIER_DISPLAY.get(tier, tier),

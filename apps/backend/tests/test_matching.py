@@ -382,8 +382,30 @@ class TestMatchRpcRegression:
             _SingleQuery(data=[{"tier": "starter", "status": "active"}]),
         )
         fake_supabase.set_table(
+            "users",
+            FakeSupabaseQuery(
+                data=[
+                    {
+                        "phone": "+260971234567",
+                        "email": "user@example.com",
+                        "email_notifications_enabled": True,
+                        "preferred_notification_channel": "email",
+                        "subscription_tier": "starter",
+                    }
+                ]
+            ),
+        )
+        fake_supabase.set_table(
             "matches",
-            FakeSupabaseQuery(data=[{"score": 80, "jobs": {"title": "X", "company": "Y"}}]),
+            FakeSupabaseQuery(
+                data=[
+                    {
+                        "job_id": "job-1",
+                        "score": 80,
+                        "jobs": {"title": "X", "company": "Y"},
+                    }
+                ]
+            ),
         )
         with patch.object(
             matches_module, "run_matching_for_user", new=AsyncMock(return_value=[{
@@ -392,7 +414,9 @@ class TestMatchRpcRegression:
                 "matched_skills": [], "missing_skills": [],
             }]),
         ), patch.object(
-            matches_module, "store_matches", new=AsyncMock(return_value=1),
+            matches_module, "store_matches", new=AsyncMock(return_value=None),
+        ), patch.object(
+            matches_module, "credit_matches_for_cycle", new=AsyncMock(return_value=["job-1"]),
         ), patch.object(
             matches_module, "send_match_digest_email", new=AsyncMock(side_effect=RuntimeError("smtp boom")),
         ):

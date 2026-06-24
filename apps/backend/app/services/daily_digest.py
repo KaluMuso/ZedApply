@@ -20,6 +20,7 @@ EMAIL_DAILY_DIGEST_CHANNEL = "email_digest"
 WHATSAPP_DAILY_DIGEST_CHANNEL = "whatsapp_daily_digest"
 DIGEST_MATCH_LIMIT = 100
 DIGEST_TOP_N = 3
+WEEKLY_DIGEST_TOP_N = 5
 JOB_RECENCY_HOURS = 24
 UPCOMING_INTERVIEW_HOURS = 48
 
@@ -194,6 +195,7 @@ async def _select_digest_matches(
     supabase: Client,
     *,
     min_score: float,
+    top_n: int = DIGEST_TOP_N,
 ) -> list[dict[str, Any]]:
     """Top N RPC matches not yet sent on ANY channel."""
     try:
@@ -222,7 +224,7 @@ async def _select_digest_matches(
         if not job_id or str(job_id) in sent_ids:
             continue
         selected.append(row)
-        if len(selected) >= DIGEST_TOP_N:
+        if len(selected) >= top_n:
             break
     return selected
 

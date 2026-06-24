@@ -4,6 +4,7 @@ import { BillingSection } from "../_sections/BillingSection";
 
 export const metadata: Metadata = pageMetadata({
   title: "Billing",
+  path: "/settings/billing",
   description: "Your Zed Apply plan and upgrade options.",
 });
 

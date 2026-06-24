@@ -1,0 +1,7 @@
+# Routes intentionally omitted from docs/openapi.yaml.
+# Prefer adding the path to the spec instead of extending this list.
+
+allow_missing:
+  - method: GET
+    path: /api/v1/test-error
+    reason: Sentry smoke endpoint; not part of the public contract
