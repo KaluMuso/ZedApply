@@ -53,6 +53,11 @@ export interface TenderIngestPdfResponse {
   tenders: any[];
 }
 
+export interface CompanyLogoUploadResponse {
+  storage_path: string;
+  logo_url: string | null;
+}
+
 export const adminIngestApi = {
   importCompaniesCsv: (token: string, file: File) => {
     const formData = new FormData();
@@ -109,4 +114,17 @@ export const adminIngestApi = {
       token,
       body: JSON.stringify(data),
     }),
+
+  uploadCompanyLogo: (token: string, slug: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiFetch<CompanyLogoUploadResponse>(
+      `/admin/companies/${encodeURIComponent(slug)}/logo`,
+      {
+        method: "POST",
+        token,
+        body: formData,
+      },
+    );
+  },
 };

@@ -1,0 +1,94 @@
+{
+  "name": "ZedApply - Behavioral Social Hooks (Daily)",
+  "meta": {
+    "description": "Fetches growth insights and posts hooks to operator WhatsApp for manual Channel/FB Group sharing. Extend with Facebook/WhatsApp Channel nodes when credentials are ready.",
+    "recommendedActive": false,
+    "deprecated": true,
+    "replacedBy": "behavioral_content_engine_v2.json",
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "WAHA_API_URL", "WAHA_API_KEY", "ADMIN_ALERT_PHONE"],
+    "optionalEnv": ["ADMIN_API_KEY"]
+  },
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 9 * * *" }]
+        }
+      },
+      "name": "Daily 09:00 UTC (11:00 CAT)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-560, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"],\n    wahaUrl: $env[\"WAHA_API_URL\"],\n    wahaKey: $env[\"WAHA_API_KEY\"],\n    adminPhone: $env[\"ADMIN_ALERT_PHONE\"]\n  }\n}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-336, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth-insights",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Fetch Growth Insights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-112, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst hooks = data.social_hooks || [];\nconst lines = ['ZedApply daily social hooks:', '', ...hooks.map((h, i) => `${i + 1}. ${h}`)];\nif (hooks.length === 0) {\n  lines.push('No hooks today — check growth-insights API.');\n}\nlines.push('', 'Post to WhatsApp Channel + Facebook Groups, link: https://www.zedapply.com/jobs');\nreturn [{ json: { message: lines.join('\\n'), adminPhone: $('Load cron env').item.json.adminPhone, wahaUrl: $('Load cron env').item.json.wahaUrl, wahaKey: $('Load cron env').item.json.wahaKey } }];"
+      },
+      "name": "Format Hooks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [112, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.wahaUrl }}/api/sendText",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Api-Key", "value": "={{ $json.wahaKey }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session: 'default', chatId: $json.adminPhone + '@c.us', text: $json.message }) }}"
+      },
+      "name": "Notify Operator (WAHA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [336, 0]
+    }
+  ],
+  "connections": {
+    "Daily 09:00 UTC (11:00 CAT)": {
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [[{ "node": "Fetch Growth Insights", "type": "main", "index": 0 }]]
+    },
+    "Fetch Growth Insights": {
+      "main": [[{ "node": "Format Hooks", "type": "main", "index": 0 }]]
+    },
+    "Format Hooks": {
+      "main": [[{ "node": "Notify Operator (WAHA)", "type": "main", "index": 0 }]]
+    }
+  }
+}

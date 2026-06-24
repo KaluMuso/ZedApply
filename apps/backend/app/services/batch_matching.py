@@ -14,6 +14,7 @@ from app.services.matching import (
     run_matching_for_user,
     store_matches,
 )
+from app.services.notifications import notify_high_match_web_pushes
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,18 @@ async def run_on_demand_match_for_user(
     )
     job_ids = [str(m["job_id"]) for m in matches if m.get("job_id")]
     if job_ids:
-        await credit_matches_for_cycle(user_id, job_ids, supabase)
+        newly_credited = await credit_matches_for_cycle(user_id, job_ids, supabase)
+        if newly_credited:
+            try:
+                await notify_high_match_web_pushes(
+                    user_id, newly_credited, supabase
+                )
+            except Exception:
+                logger.warning(
+                    "high-match web push failed after CV upload user=%s",
+                    user_id,
+                    exc_info=True,
+                )
     return batch_id, stored
 
 

@@ -44,6 +44,15 @@ _COMPANY_PUBLIC_COLUMNS = (
 )
 
 
+def _company_public(row: dict, supabase: Client) -> CompanyPublic:
+    logo_url = resolve_company_logo_url(
+        logo_storage_path=row.get("logo_storage_path"),
+        website=row.get("website"),
+        supabase=supabase,
+    )
+    return CompanyPublic(**{**row, "logo_url": logo_url})
+
+
 @router.get("", response_model=CompanyListResponse)
 async def list_companies(
     industry: str | None = Query(None, description="Exact industry match."),
@@ -93,7 +102,7 @@ async def list_companies(
     rows = res.data or []
     total = res.count if hasattr(res, "count") and isinstance(res.count, int) else None
     next_offset = offset + limit if len(rows) == limit else None
-    items = [CompanyPublic(**r) for r in rows]
+    items = [_company_public(r, supabase) for r in rows]
     return CompanyListResponse(items=items, next_offset=next_offset, total=total)
 
 

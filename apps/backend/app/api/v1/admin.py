@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
-from app.core.deps import get_supabase, require_admin
+from app.core.deps import get_supabase, require_admin, require_superadmin
 from app.schemas.push import PushTestRequest, PushTestResponse
 from app.services.matching import get_credited_match_count
 from app.services.match_delivery_repair import repair_user_match_delivery
@@ -746,7 +746,7 @@ async def bulk_deactivate_expired(
 async def hard_delete_job(
     job_id: str,
     supabase=Depends(get_supabase),
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(require_superadmin),
 ):
     """Permanently delete a job and ALL referencing rows (matches, saved_jobs, etc).
     Destructive — admin only. Use sparingly; prefer soft-deactivate via is_active=false.
@@ -767,6 +767,7 @@ async def re_embed_all(
     target: str = Query("all", description="One of: jobs, cvs, all"),
     limit: int = Query(200, ge=1, le=2000, description="Cap on rows to re-embed in this call"),
     supabase=Depends(get_supabase),
+    _current_user: dict = Depends(require_superadmin),
 ):
     """Re-embed existing jobs and/or CVs with the current EMBEDDING_MODEL.
 
@@ -1541,6 +1542,7 @@ async def update_user_role(
     user_id: str,
     body: dict,
     supabase=Depends(get_supabase),
+    _current_user: dict = Depends(require_superadmin),
 ):
     role = body.get("role")
     if role not in {"user", "admin", "superadmin"}:
@@ -1917,7 +1919,7 @@ async def admin_re_enrich_job(
 @router.delete("/jobs/{job_id}")
 async def delete_admin_job(
     job_id: str,
-    current_user: dict = Depends(require_admin),
+    current_user: dict = Depends(require_superadmin),
     supabase=Depends(get_supabase),
 ):
     """Hard-delete a job row from the database.

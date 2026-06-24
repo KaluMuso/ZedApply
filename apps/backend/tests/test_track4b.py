@@ -157,6 +157,56 @@ class MemorySupabase:
     def table(self, table):
         return MemoryQuery(self, table)
 
+    def rpc(self, name, args=None, **kwargs):
+        payload = args if isinstance(args, dict) else kwargs
+        if name == "credit_matches_for_cycle":
+            return _CreditMatchesRpc(self, payload)
+        raise NotImplementedError(name)
+
+
+class _CreditMatchesRpc:
+    """In-memory simulation of migration 143 credit_matches_for_cycle."""
+
+    _ACTIVE = frozenset({"new", "viewed", "applied", "saved"})
+
+    def __init__(self, db: MemorySupabase, args: dict):
+        self._db = db
+        self._args = args
+
+    def execute(self):
+        user_id = self._args["p_user_id"]
+        job_ids = list(self._args.get("p_job_ids") or [])
+        quota = int(self._args.get("p_quota") or 0)
+        month_start = str(self._args.get("p_month_start") or "")
+        now = self._args.get("p_now")
+
+        credited_n = sum(
+            1
+            for row in self._db.rows("matches")
+            if row.get("user_id") == user_id
+            and row.get("credited_at")
+            and str(row["credited_at"]) >= month_start
+            and (row.get("status") or "new") in self._ACTIVE
+        )
+        remaining = max(0, quota - credited_n)
+        candidates = [
+            row
+            for row in self._db.rows("matches")
+            if row.get("user_id") == user_id
+            and row.get("job_id") in job_ids
+            and not row.get("credited_at")
+        ]
+        candidates.sort(
+            key=lambda row: (-(row.get("score") or 0), str(row.get("created_at") or ""))
+        )
+        out: list[dict] = []
+        for row in candidates[:remaining]:
+            row["credited_at"] = now
+            out.append({"job_id": row["job_id"]})
+        result = MagicMock()
+        result.data = out
+        return result
+
 
 def _job(**overrides):
     from app.schemas.jobs import JobCreate, JobSource

@@ -7,7 +7,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from supabase import Client, create_client
 
-from app.core.admin_auth import _admin_key_matches
+from app.core.admin_auth import _admin_key_matches, constant_time_key_match
 from app.core.config import Settings, get_settings
 from app.core.tier_gating import verify_tier_access
 from app.lib.supabase_resilience import disable_http2, execute_with_retry
@@ -58,12 +58,20 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}")
 
     result = execute_with_retry(
-        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+        lambda: supabase.table("users")
+        .select("id, phone, role, last_active_at")
+        .eq("id", user_id)
+        .limit(1)
+        .execute()
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
-    return result.data[0]
+    user = result.data[0]
+    from app.services.user_activity import touch_user_activity
+
+    touch_user_activity(supabase, user_id, last_active_at=user.get("last_active_at"))
+    return user
 
 
 def is_superadmin(user: dict) -> bool:
@@ -96,7 +104,8 @@ def _ingest_key_matches(
     x_ingest_api_key: str | None,
 ) -> bool:
     supplied = ingest_api_key or x_ingest_api_key
-    return bool(settings.ingest_api_key and supplied == settings.ingest_api_key)
+    expected = (settings.ingest_api_key or "").strip()
+    return constant_time_key_match(supplied, expected)
 
 
 async def require_admin_api_key_or_superadmin(

@@ -199,6 +199,15 @@ class Settings(BaseSettings):
     sentry_dsn: str = ""
     sentry_environment: str = "production"
 
+    # Growth automation (Wave 2+)
+    whatsapp_publish_channel_id: str = ""
+    whatsapp_channel_publish_enabled: bool = False
+    facebook_group_webhook_url: str = ""
+    retention_engine_enabled: bool = True
+    weekly_growth_loop_enabled: bool = True
+    behavioral_content_auto_publish: bool = True
+    content_factory_daily_limit: int = 10
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
     @field_validator("admin_alert_phone", mode="before")
@@ -223,8 +232,13 @@ class Settings(BaseSettings):
 
 
 def resolve_admin_api_key(settings: Settings) -> str:
-    """Effective secret for /admin/* cron routes (n8n)."""
-    return settings.admin_api_key or settings.ingest_api_key
+    """Privileged admin secret (tier config, broadcast compose).
+
+    Cron/ingest routes use INGEST_API_KEY via require_cron_api_key instead.
+    Legacy single-key deployments leave this empty and admin_auth falls back
+    to INGEST_API_KEY with a deprecation warning.
+    """
+    return (settings.admin_api_key or "").strip()
 
 
 @lru_cache
