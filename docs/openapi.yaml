@@ -1965,6 +1965,34 @@ components:
         source_url: { type: string, nullable: true }
         is_active: { type: boolean, default: true }
 
+    InternshipListItem:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        company: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        employment_type: { type: string, nullable: true }
+        work_arrangement: { type: string, nullable: true }
+        salary_min: { type: integer, nullable: true }
+        salary_max: { type: integer, nullable: true }
+        currency: { type: string, nullable: true }
+        closing_date: { type: string, format: date-time, nullable: true }
+        source_url: { type: string, nullable: true }
+        apply_url: { type: string, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+
+    InternshipListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InternshipListItem' }
+        next_offset: { type: integer, nullable: true }
+        total: { type: integer, nullable: true }
+
     PublicStats:
       type: object
       required: [jobs_active, avg_skills_matched, hours_saved_total]
@@ -4616,6 +4644,27 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/JobSitemapResponse' }
+
+  /internships:
+    get:
+      operationId: listInternships
+      tags: [Internships]
+      security: []
+      description: Public internship feed filtered to employment_type=internship.
+      parameters:
+        - name: location
+          in: query
+          schema: { type: string }
+          description: Free-text location substring filter.
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Title or company search. }
+        - { name: verified_only, in: query, schema: { type: boolean, default: false } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternshipListResponse' }
 
   /jobs:
     get:

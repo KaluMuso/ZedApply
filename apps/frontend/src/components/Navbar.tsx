@@ -33,6 +33,7 @@ type NavLink = {
 
 const SIGNED_IN_LINKS: NavLink[] = [
   { href: "/jobs", label: "Jobs" },
+  { href: "/internships", label: "Internships" },
   { href: "/tenders", label: "Tenders" },
   { href: "/matches", label: "Matches" },
   { href: "/applications", label: "Applications", authOnly: true },
@@ -41,6 +42,7 @@ const SIGNED_IN_LINKS: NavLink[] = [
 
 const SIGNED_OUT_LINKS: NavLink[] = [
   { href: "/jobs", label: "Jobs" },
+  { href: "/internships", label: "Internships" },
   { href: "/tenders", label: "Tenders" },
   { href: "/matches", label: "Matches" },
   { href: "/pricing", label: "Pricing" },
