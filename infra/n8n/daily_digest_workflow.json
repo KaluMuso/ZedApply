@@ -1,5 +1,10 @@
 {
   "name": "Zed CV - Daily Match Digest",
+  "meta": {
+    "description": "Orphan workflow — only calls deactivate_expired_jobs RPC. Digest delivery is handled by daily_digest_dual_channel.json. Do not activate.",
+    "n8nWorkflowId": "XAmpEqMqahFa6uOI",
+    "recommendedActive": false
+  },
   "nodes": [
     {
       "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 7 * * *" }] } },
@@ -61,5 +66,6 @@
   ],
   "connections": {
     "Every Day at 7AM": { "main": [[{ "node": "Deactivate Expired Jobs", "type": "main", "index": 0 }, { "node": "Get Active Users", "type": "main", "index": 0 }]] }
-  }
+  },
+  "active": false
 }
