@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from app.core.deps import get_supabase, get_current_user_id
 import asyncio
+from app.lib.supabase_resilience import execute_with_retry
 from app.schemas.cv_sections import CVSections
 from app.services.referral import count_referral_signups, count_referral_qualified
 from app.schemas.user import (
@@ -48,13 +49,19 @@ def _extract_cv_sections(parsed_data) -> CVSections | None:
 async def _build_profile(user_id: str, supabase) -> UserProfile:
     # Kick off all independent Supabase queries concurrently
     user_task = asyncio.to_thread(
-        lambda: supabase.table("users").select("*").eq("id", user_id).single().execute()
+        lambda: execute_with_retry(
+            lambda: supabase.table("users").select("*").eq("id", user_id).single().execute()
+        )
     )
     skills_task = asyncio.to_thread(
-        lambda: supabase.table("user_skills").select("skills(name)").eq("user_id", user_id).execute()
+        lambda: execute_with_retry(
+            lambda: supabase.table("user_skills").select("skills(name)").eq("user_id", user_id).execute()
+        )
     )
     cv_task = asyncio.to_thread(
-        lambda: supabase.table("cvs").select("id, parsed_data").eq("user_id", user_id).eq("is_primary", True).limit(1).execute()
+        lambda: execute_with_retry(
+            lambda: supabase.table("cvs").select("id, parsed_data").eq("user_id", user_id).eq("is_primary", True).limit(1).execute()
+        )
     )
     ref_signups_task = asyncio.to_thread(
         lambda: count_referral_signups(user_id, supabase)
