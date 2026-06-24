@@ -9,13 +9,13 @@ from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.core.deps import get_current_user_id, get_supabase
 from app.core.employer_tier_gating import (
-    assert_contact_quota,
     contact_limit_for_tier,
-    increment_contact_usage,
     load_active_employer_subscription,
     load_employer_membership,
     price_ngwee_for_tier,
+    release_contact_quota,
     require_employer_subscription,
+    reserve_contact_quota,
 )
 from app.core.rate_limit import limiter
 from app.schemas.employer import (
@@ -198,19 +198,21 @@ async def request_contact(
     employer_id, employer, seat = await _employer_context(user_id, supabase)
     if seat.get("role") == "viewer":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Viewers cannot request contact")
-    sub = await require_employer_subscription(employer_id, supabase)
-    await assert_contact_quota(employer_id, sub, supabase)
-
-    req = await create_contact_request(
-        supabase,
-        employer_id=employer_id,
-        employer_name=employer.get("company_name", "An employer"),
-        initiator_user_id=user_id,
-        candidate_user_id=candidate_id,
-        message_text=body.message_text,
-        channel=body.channel,
-    )
-    await increment_contact_usage(employer_id, supabase)
+    await require_employer_subscription(employer_id, supabase)
+    await reserve_contact_quota(employer_id, supabase)
+    try:
+        req = await create_contact_request(
+            supabase,
+            employer_id=employer_id,
+            employer_name=employer.get("company_name", "An employer"),
+            initiator_user_id=user_id,
+            candidate_user_id=candidate_id,
+            message_text=body.message_text,
+            channel=body.channel,
+        )
+    except Exception:
+        await release_contact_quota(employer_id, supabase)
+        raise
 
     return ContactRequestRow(**enrich_contact_row(req, None))
 
