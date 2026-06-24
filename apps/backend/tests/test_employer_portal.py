@@ -365,6 +365,72 @@ class TestEmployerConsent:
         assert row["candidate_email"] == "cand@example.com"
 
 
+class TestEmployerContactStatuses:
+    def test_pending_request_reports_pending_not_unavailable(
+        self, client, employer_a_setup
+    ):
+        """A sent-but-unanswered request must surface as 'pending'.
+
+        Regression: enrich_contact_row used to reclassify every row without an
+        attached candidate (i.e. every non-consented row) as 'unavailable',
+        zeroing the dashboard 'Pending' stat and mislabeling awaiting-reply
+        rows on the contacts page.
+        """
+        employer_a_setup.set_table(
+            "employer_users",
+            FilteringSupabaseQuery(
+                data=[
+                    {
+                        "id": "seat-a",
+                        "employer_id": "emp-a",
+                        "user_id": "owner-a",
+                        "role": "owner",
+                        "accepted_at": "2026-01-01T00:00:00Z",
+                    }
+                ]
+            ),
+        )
+        employer_a_setup.set_table(
+            "employers",
+            FakeSupabaseQuery(
+                data=[{"id": "emp-a", "company_name": "A Co", "verified": False}]
+            ),
+        )
+        employer_a_setup.set_table(
+            "candidate_contact_requests",
+            FilteringSupabaseQuery(
+                data=[
+                    {
+                        "id": "ccr-pending",
+                        "employer_id": "emp-a",
+                        "candidate_user_id": "cand-1",
+                        "initiated_by_user_id": "owner-a",
+                        "message_text": "Hi",
+                        "channel": "both",
+                        "sent_at": "2026-01-01T00:00:00Z",
+                        "expires_at": "2099-01-01T00:00:00Z",
+                        "candidate_consented": None,
+                    }
+                ]
+            ),
+        )
+
+        resp = client.get(
+            "/api/v1/employers/me/contacts",
+            headers=_headers("owner-a"),
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["total"] == 1
+        assert body["summary"]["pending"] == 1
+        assert body["summary"]["unavailable"] == 0
+        row = body["contacts"][0]
+        assert row["status"] == "pending"
+        # PII must still be withheld until the candidate consents.
+        assert row["candidate_phone"] is None
+        assert row["candidate_email"] is None
+
+
 class TestEmployerIsolation:
     def test_employer_b_cannot_see_a_contacts(self, client, employer_a_setup):
         employer_a_setup.set_table(
