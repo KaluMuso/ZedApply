@@ -1,0 +1,36 @@
+"""Single WAHA sendText entry point — only called by the queue dispatcher."""
+from __future__ import annotations
+
+import logging
+
+import httpx
+
+from app.core.config import Settings, get_settings
+
+logger = logging.getLogger(__name__)
+
+
+async def waha_send_text(
+    *,
+    chat_id: str,
+    text: str,
+    session: str | None = None,
+    settings: Settings | None = None,
+) -> dict:
+    """POST /api/sendText to WAHA. No retries — queue layer owns retry policy."""
+    cfg = settings or get_settings()
+    if not cfg.waha_api_url:
+        raise RuntimeError("WAHA_API_URL is not configured")
+
+    session_name = session or cfg.waha_session_name or "default"
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f"{cfg.waha_api_url.rstrip('/')}/api/sendText",
+            json={"chatId": chat_id, "text": text, "session": session_name},
+            headers={"X-Api-Key": cfg.waha_api_key},
+            timeout=15.0,
+        )
+        response.raise_for_status()
+        data = response.json()
+        logger.debug("waha_send_text ok chat_id=%s", chat_id[:12])
+        return data if isinstance(data, dict) else {"raw": data}

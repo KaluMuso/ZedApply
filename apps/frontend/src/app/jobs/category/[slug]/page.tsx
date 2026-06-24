@@ -37,11 +37,15 @@ export default function CategoryJobsPage({ params }: Props) {
   };
 
   const initialFilters =
-    hub.filterKey === "q"
-      ? { initialSearchQuery: hub.filterValue }
-      : hub.filterKey === "employment_type"
-        ? { initialEmploymentType: hub.filterValue as "internship" }
-        : { initialWorkArrangement: hub.filterValue as "remote" };
+    hub.slug === "fastest-closing-jobs"
+      ? { initialSort: "closing" as const }
+      : hub.slug === "top-jobs-today"
+        ? { initialSort: "recent" as const }
+        : hub.filterKey === "q"
+          ? { initialSearchQuery: hub.filterValue }
+          : hub.filterKey === "employment_type"
+            ? { initialEmploymentType: hub.filterValue as "internship" }
+            : { initialWorkArrangement: hub.filterValue as "remote" };
 
   return (
     <>

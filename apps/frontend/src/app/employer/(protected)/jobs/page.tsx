@@ -92,7 +92,14 @@ export default function EmployerJobsPage() {
                   >
                     Pay K500 to publish
                   </Link>
-                ) : null}
+                ) : (
+                  <Link
+                    href={`/employer/jobs/${job.id}/shortlist`}
+                    className="self-center rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-muted/30"
+                  >
+                    View matched candidates
+                  </Link>
+                )}
               </li>
             );
           })}

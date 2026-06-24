@@ -15,7 +15,10 @@ interface SitemapTenderId {
 
 async function fetchTenderIds(): Promise<SitemapTenderId[]> {
   try {
-    const res = await fetch(`${API_BASE}/tenders/sitemap`, { next: { revalidate } });
+    const res = await fetch(`${API_BASE}/tenders/sitemap`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(4000),
+    });
     if (!res.ok) return [];
     const body = (await res.json()) as { ids?: SitemapTenderId[] };
     return body.ids ?? [];
