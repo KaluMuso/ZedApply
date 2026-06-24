@@ -1881,6 +1881,10 @@ components:
         vacancy_frequency: { type: string, nullable: true }
         summary: { type: string, nullable: true }
         logo_storage_path: { type: string, nullable: true }
+        logo_url:
+          type: string
+          nullable: true
+          description: Browser-ready logo URL (uploaded asset or website favicon fallback).
         is_active: { type: boolean, default: true }
         created_at: { type: string, format: date-time, nullable: true }
         updated_at: { type: string, format: date-time, nullable: true }
@@ -3523,6 +3527,40 @@ paths:
               schema:
                 type: string
                 example: 'attachment; filename="companies.csv"'
+        '403': { description: Admin only }
+
+  /admin/companies/{slug}/logo:
+    post:
+      operationId: uploadCompanyLogo
+      tags: [Admin Companies]
+      summary: Upload or replace a company logo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, WebP, or SVG (max 2 MB).
+      responses:
+        '200':
+          description: Logo uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [storage_path, logo_url]
+                properties:
+                  storage_path: { type: string }
+                  logo_url: { type: string, nullable: true }
+        '404': { description: Company not found }
         '403': { description: Admin only }
 
   /admin/users:
