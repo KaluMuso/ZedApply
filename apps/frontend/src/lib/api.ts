@@ -1077,6 +1077,7 @@ export interface AdminWhatsAppQueueDrainResult {
   errors: number;
 }
 
+// @openapi AdminWhatsAppHealthCheckResult
 export interface AdminWhatsAppHealthCheckResult {
   is_healthy: boolean;
   session_status?: string | null;
@@ -3090,6 +3091,7 @@ export interface InstitutionCohort {
   expected_headcount?: number | null;
 }
 
+// @openapi InstitutionMeResponse
 export interface InstitutionMe {
   institution: InstitutionSummary;
   my_role: string;

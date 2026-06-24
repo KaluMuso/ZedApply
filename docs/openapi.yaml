@@ -2487,6 +2487,89 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/InstitutionPublic' } }
         total: { type: integer, nullable: true }
 
+    InstitutionUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 256, nullable: true }
+        institution_type:
+          type: string
+          enum: [university, tvet, trades_college, vocational_centre, youth_resource_centre, government_agency, ngo, other]
+          nullable: true
+        province: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        contact_email: { type: string, format: email, nullable: true }
+        contact_phone: { type: string, pattern: '^\+260[0-9]{9}$', nullable: true }
+        website: { type: string, nullable: true }
+        partner_program: { type: string, nullable: true }
+        is_active: { type: boolean, nullable: true }
+
+    CohortCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 128 }
+        label: { type: string, nullable: true }
+        program_type: { type: string, nullable: true }
+        graduation_date: { type: string, format: date, nullable: true }
+        expected_headcount: { type: integer, minimum: 1, maximum: 10000, nullable: true }
+        status:
+          type: string
+          enum: [draft, active, graduated, archived]
+          default: active
+
+    CohortPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        institution_id: { type: string, format: uuid }
+        name: { type: string }
+        label: { type: string, nullable: true }
+        program_type: { type: string, nullable: true }
+        graduation_date: { type: string, format: date, nullable: true }
+        status: { type: string }
+        expected_headcount: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+
+    InstitutionMemberPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        institution_id: { type: string, format: uuid }
+        cohort_id: { type: string, format: uuid, nullable: true }
+        role: { type: string, enum: [student, counselor, admin] }
+        status: { type: string, enum: [invited, active, graduated, withdrawn] }
+        joined_at: { type: string, format: date-time, nullable: true }
+        full_name: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+
+    BatchMatchCohortResponse:
+      type: object
+      properties:
+        cohort_id: { type: string, format: uuid }
+        users_processed: { type: integer }
+        matches_created: { type: integer }
+        error_count: { type: integer }
+
+    AssignCounselorBody:
+      type: object
+      required: [user_id]
+      properties:
+        user_id: { type: string, format: uuid }
+        role:
+          type: string
+          enum: [student, counselor, admin]
+          default: counselor
+
+    AdminWhatsAppHealthCheckResult:
+      type: object
+      properties:
+        is_healthy: { type: boolean }
+        session_status: { type: string, nullable: true }
+        reachable: { type: boolean }
+        alert_sent: { type: boolean }
+        checked_at: { type: string, format: date-time }
+
     InstitutionMeResponse:
       type: object
       properties:
@@ -2508,6 +2591,8 @@ components:
         cohort_name: { type: string }
         total_students: { type: integer }
         active_students: { type: integer }
+        graduated_students: { type: integer }
+        invited_students: { type: integer }
         cv_uploaded: { type: integer }
         first_match: { type: integer }
         applied: { type: integer }
@@ -5146,14 +5231,7 @@ paths:
           description: Health check result
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  is_healthy: { type: boolean }
-                  session_status: { type: string, nullable: true }
-                  reachable: { type: boolean }
-                  alert_sent: { type: boolean }
-                  checked_at: { type: string, format: date-time }
+              schema: { $ref: '#/components/schemas/AdminWhatsAppHealthCheckResult' }
 
   /admin/stats:
     get:
@@ -8298,6 +8376,24 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CohortAnalytics' }
+  /institutions/cohorts/{cohort_id}/members:
+    get:
+      tags: [Institutions]
+      summary: List cohort members (counselor portal)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InstitutionMemberPublic' }
+        '404': { description: Cohort not found }
   /admin/institutions:
     get:
       tags: [Admin Institutions]
@@ -8322,6 +8418,97 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InstitutionPublic' }
+  /admin/institutions/{institution_id}:
+    get:
+      tags: [Admin Institutions]
+      summary: Get institution by ID
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionPublic' }
+        '404': { description: Not found }
+    patch:
+      tags: [Admin Institutions]
+      summary: Update institution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstitutionUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionPublic' }
+  /admin/institutions/{institution_id}/cohorts:
+    post:
+      tags: [Admin Institutions]
+      summary: Create cohort for institution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CohortCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CohortPublic' }
+  /admin/institutions/{institution_id}/cohorts/{cohort_id}/batch-match:
+    post:
+      tags: [Admin Institutions]
+      summary: Batch-match all active students in a cohort
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchMatchCohortResponse' }
+  /admin/institutions/{institution_id}/staff:
+    post:
+      tags: [Admin Institutions]
+      summary: Assign counselor or admin staff to institution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignCounselorBody' }
+      responses:
+        '201': { description: Staff member assigned }
   /admin/institutions/{institution_id}/cohorts/{cohort_id}/import-csv:
     post:
       tags: [Admin Institutions]
