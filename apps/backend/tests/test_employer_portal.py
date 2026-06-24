@@ -269,11 +269,15 @@ class TestEmployerConsent:
         new_callable=AsyncMock,
     )
     @patch(
-        "app.core.employer_tier_gating.increment_contact_usage",
+        "app.api.v1.employers.reserve_contact_quota",
+        new_callable=AsyncMock,
+    )
+    @patch(
+        "app.api.v1.employers.release_contact_quota",
         new_callable=AsyncMock,
     )
     def test_contact_request_and_yes_reply(
-        self, mock_inc, mock_sub, mock_notify, client, employer_a_setup
+        self, mock_release, mock_reserve, mock_sub, mock_notify, client, employer_a_setup
     ):
         mock_sub.return_value = {
             "id": "sub-1",
@@ -281,7 +285,7 @@ class TestEmployerConsent:
             "status": "active",
             "contacts_used_this_period": 0,
         }
-        mock_inc.return_value = 1
+        mock_reserve.return_value = 1
         client.post(
             "/api/v1/employers/register",
             headers=_headers("owner-a"),
