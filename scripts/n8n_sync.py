@@ -7,10 +7,13 @@ Usage:
   export N8N_API_KEY="your-api-key"
   python scripts/n8n_sync.py
 
+  python scripts/n8n_sync.py --validate   # CI: validate exports without API key
+
 It looks for `meta.n8nWorkflowId` in each JSON file. If present, it PUTs the workflow
 to /api/v1/workflows/{id}. If not, it skips or creates it.
 """
 
+import argparse
 import os
 import glob
 import json
@@ -20,6 +23,65 @@ import sys
 
 N8N_HOST = os.environ.get("N8N_HOST", "http://localhost:5678").rstrip("/")
 N8N_API_KEY = os.environ.get("N8N_API_KEY")
+
+DEPRECATED_ACTIVE_FALSE = {
+    "notification_digest_every_24h.json",
+    "daily_digest_workflow.json",
+    "subscription_renewal_reminder_daily.json",
+    "deep_enrich_cron_6h.json",
+}
+
+
+def validate_workflows(n8n_dir: str) -> list[str]:
+    """Return list of validation error messages (empty if all pass)."""
+    errors: list[str] = []
+    json_files = glob.glob(os.path.join(n8n_dir, "*.json"))
+
+    for file_path in sorted(json_files):
+        filename = os.path.basename(file_path)
+        try:
+            with open(file_path, "r", encoding="utf-8") as handle:
+                workflow_data = json.load(handle)
+        except json.JSONDecodeError as exc:
+            errors.append(f"{filename}: invalid JSON ({exc})")
+            continue
+
+        if "nodes" not in workflow_data or not isinstance(workflow_data["nodes"], list):
+            errors.append(f"{filename}: missing nodes array")
+
+        if filename == "scrape_targets_cron_hourly.json":
+            for node in workflow_data.get("nodes", []):
+                if node.get("type") != "n8n-nodes-base.httpRequest":
+                    continue
+                url = node.get("parameters", {}).get("url", "")
+                if "/api/v1/admin/scrape-targets/trigger" not in url:
+                    errors.append(f"{filename}: scrape trigger URL not fixed")
+                if "/admin/scrape-targets/trigger" in url.replace(
+                    "/api/v1/admin/scrape-targets/trigger", ""
+                ):
+                    errors.append(f"{filename}: legacy scrape URL still present")
+
+        if filename == "daily_digest_dual_channel.json":
+            tz = workflow_data.get("settings", {}).get("timezone")
+            if tz != "Africa/Lusaka":
+                errors.append(f"{filename}: timezone must be Africa/Lusaka (got {tz!r})")
+
+        if filename == "bwana_chat_pipeline.json":
+            with open(file_path, "r", encoding="utf-8") as handle:
+                raw = handle.read()
+            if "+260761359005" in raw:
+                errors.append(f"{filename}: hardcoded operator phone found")
+
+        if filename in DEPRECATED_ACTIVE_FALSE:
+            if workflow_data.get("active") is not False:
+                errors.append(f"{filename}: deprecated workflow must set active: false")
+            if workflow_data.get("meta", {}).get("recommendedActive") is not False:
+                errors.append(
+                    f"{filename}: deprecated workflow must set meta.recommendedActive: false"
+                )
+
+    return errors
+
 
 def sync_workflows():
     if not N8N_API_KEY:
@@ -79,4 +141,23 @@ def sync_workflows():
         sys.exit(1)
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Sync or validate n8n workflow exports")
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help="Validate infra/n8n JSON exports without calling the n8n API",
+    )
+    args = parser.parse_args()
+
+    n8n_dir = os.path.join(os.path.dirname(__file__), "..", "infra", "n8n")
+
+    if args.validate:
+        validation_errors = validate_workflows(n8n_dir)
+        if validation_errors:
+            for err in validation_errors:
+                print(f"ERROR: {err}")
+            sys.exit(1)
+        print("All n8n workflow exports passed validation.")
+        sys.exit(0)
+
     sync_workflows()

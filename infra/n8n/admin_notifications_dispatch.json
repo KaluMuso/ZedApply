@@ -19,6 +19,10 @@
           "parameters": [
             { "name": "INGEST_API_KEY", "value": "={{ $env.INGEST_API_KEY }}" }
           ]
+        },
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
         }
       },
       "name": "Dispatch Due Admin Notifications",
