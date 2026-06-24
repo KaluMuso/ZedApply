@@ -14,6 +14,7 @@ import {
   coverLetter,
   cv,
   dataRights,
+  employer,
   health,
   jobs,
   matches,
@@ -699,5 +700,80 @@ describe("admin API", () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ jobs_found: 1 }));
     await admin.scrapeTargets.force("1", "tok");
     expect(fetch).toHaveBeenCalledWith(`${API_BASE}/admin/scrape-targets/force`, expect.objectContaining({ method: "POST" }));
+  });
+});
+
+describe("employer API", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("employer.listJobs fetches job posts", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ jobs: [{ id: "j1", title: "Engineer", is_active: false }], total: 1 }),
+    );
+    const data = await employer.listJobs("tok");
+    expect(data.total).toBe(1);
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/jobs`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it("employer.createJob posts a draft listing", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ id: "j2", title: "Analyst", is_active: false }),
+    );
+    await employer.createJob("tok", {
+      title: "Analyst",
+      description: "Prepare reports",
+      apply_email: "hr@example.com",
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/jobs`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          title: "Analyst",
+          description: "Prepare reports",
+          apply_email: "hr@example.com",
+        }),
+      }),
+    );
+  });
+
+  it("employer.jobCheckout starts listing payment", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        job_id: "j2",
+        reference: "ref-1",
+        amount_ngwee: 50000,
+        public_key: "pk",
+        label: "Job listing",
+      }),
+    );
+    await employer.jobCheckout("tok", "j2");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/jobs/j2/checkout`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("employer.verifyJobPayment confirms listing payment", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ status: "paid", job_id: "j2", reference: "ref-1", message: "ok" }),
+    );
+    await employer.verifyJobPayment("tok", "j2", { reference: "ref-1" });
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/employers/jobs/j2/verify-payment`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ reference: "ref-1" }),
+      }),
+    );
   });
 });

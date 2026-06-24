@@ -1,11 +1,11 @@
 """Pydantic models for the employer portal API."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class EmployerSizeBand(str, Enum):
@@ -44,6 +44,10 @@ EMPLOYER_CONTACT_LIMITS: dict[str, int] = {
     "lite": 5,
     "pro": 99999,
 }
+
+# Pay-per-job listing (F9). K500 per post — same nominal price as Lite monthly
+# in the birds-eye doc; distinct product from the contact subscription.
+EMPLOYER_JOB_POST_PRICE_NGWEE: int = 50000
 
 
 class EmployerRegisterBody(BaseModel):
@@ -169,5 +173,68 @@ class EmployerVerifyPaymentBody(BaseModel):
 class EmployerVerifyPaymentResponse(BaseModel):
     status: str
     tier: str
+    reference: str
+    message: str
+
+
+class EmployerJobCreateBody(BaseModel):
+    title: str = Field(..., min_length=3, max_length=500)
+    description: str = Field(..., min_length=20, max_length=5000)
+    location: Optional[str] = Field(None, max_length=255)
+    apply_url: Optional[str] = Field(None, max_length=2000)
+    apply_email: Optional[str] = Field(None, max_length=255)
+    contact_phone: Optional[str] = Field(None, max_length=20)
+    skills_required: list[str] = Field(default_factory=list, max_length=50)
+    employment_type: Optional[str] = Field(None, max_length=32)
+    work_arrangement: Optional[str] = Field(None, max_length=32)
+    closing_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def _apply_path_required(self) -> "EmployerJobCreateBody":
+        has_url = bool(self.apply_url and self.apply_url.strip())
+        has_email = bool(self.apply_email and self.apply_email.strip())
+        has_phone = bool(self.contact_phone and self.contact_phone.strip())
+        if not (has_url or has_email or has_phone):
+            raise ValueError(
+                "At least one of apply_url, apply_email, or contact_phone is required"
+            )
+        if has_url and has_email:
+            raise ValueError("Provide apply_url or apply_email, not both")
+        return self
+
+
+class EmployerJobRow(BaseModel):
+    id: str
+    title: str
+    company: Optional[str] = None
+    location: Optional[str] = None
+    is_active: bool = False
+    listing_paid_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    apply_url: Optional[str] = None
+    apply_email: Optional[str] = None
+    contact_phone: Optional[str] = None
+
+
+class EmployerJobListResponse(BaseModel):
+    jobs: list[EmployerJobRow]
+    total: int
+
+
+class EmployerJobCheckoutResponse(BaseModel):
+    job_id: str
+    reference: str
+    amount_ngwee: int
+    public_key: str
+    label: str = "ZedApply Job Listing"
+
+
+class EmployerJobVerifyPaymentBody(BaseModel):
+    reference: str = Field(..., min_length=8, max_length=128)
+
+
+class EmployerJobVerifyPaymentResponse(BaseModel):
+    status: str
+    job_id: str
     reference: str
     message: str

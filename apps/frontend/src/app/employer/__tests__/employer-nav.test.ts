@@ -22,4 +22,10 @@ describe("employerSectionFromPath", () => {
     expect(billing?.href).toBe("/employer/billing");
     expect(billing?.description).toMatch(/lite|pro/i);
   });
+
+  it("exposes jobs nav entry for pay-per-post listings", () => {
+    const jobs = EMPLOYER_NAV.find((n) => n.slug === "jobs");
+    expect(jobs?.href).toBe("/employer/jobs");
+    expect(employerSectionFromPath("/employer/jobs/new")).toBe("jobs");
+  });
 });
