@@ -956,6 +956,20 @@ components:
         - $ref: '#/components/schemas/CVUploadResponse'
         - $ref: '#/components/schemas/CVUploadQueuedResponse'
 
+    IntakeCvResponse:
+      type: object
+      required: [status]
+      description: POST /intake/cv result. `status` discriminates outcome.
+      properties:
+        status:
+          type: string
+          enum: [matched, not_registered, no_contact, unsupported_type, too_large, no_text, busy, failed]
+        cv_id: { type: string, format: uuid, nullable: true }
+        parsed_skills: { type: array, items: { type: string } }
+        matches_found: { type: integer, default: 0 }
+        congrats_sent: { type: boolean, default: false }
+        ack_sent: { type: boolean, default: false }
+
     CVUploadProblem:
       type: object
       description: RFC 7807 body when upload fails due to an image-only PDF.
@@ -5615,6 +5629,50 @@ paths:
       tags: [Webhooks]
       responses:
         '200': { description: Webhook processed }
+
+  /intake/cv:
+    post:
+      operationId: intakeCv
+      summary: Inbound CV intake (WhatsApp/email-first flow, n8n-forwarded)
+      description: |
+        F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
+        inbound WhatsApp document, resolves the matching existing user by
+        phone/email, runs the parse → embed → store → match pipeline, and
+        fires the immediate "your matches are in" WhatsApp congratulations.
+
+        Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
+        (same service credential as the scraper ingest path).
+
+        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        response `status` is `not_registered` so the caller can reply with a
+        sign-up link.
+      tags: [Intake]
+      security:
+        - bearerAuth: []
+        - adminApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                phone: { type: string, description: "Sender phone; normalised to +260XXXXXXXXX" }
+                email: { type: string }
+                send_ack: { type: boolean, default: true, description: "Send the 'got your CV' receipt first" }
+      responses:
+        '200':
+          description: |
+            Always 200 with a `status` discriminator. `matched` on success;
+            otherwise one of not_registered | no_contact | unsupported_type |
+            too_large | no_text | busy | failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeCvResponse' }
+        '401': { description: Missing/invalid service credential }
+        '403': { description: Not authorised }
 
   /whatsapp/scraper-webhook:
     post:
