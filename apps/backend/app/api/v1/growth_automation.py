@@ -8,6 +8,7 @@ from app.core.deps import get_supabase
 from app.api.v1.admin_ingest import _require_cron_auth
 from app.services.behavioral_content import build_behavioral_payload, run_behavioral_content_engine
 from app.services.channel_publisher import publish_deadline_reminders, publish_job_to_channels
+from app.services.content_channel_publisher import repost_unpublished_content_to_channel
 from app.services.content_factory import run_content_factory
 from app.services.growth_insights import fetch_growth_insights
 from app.services.retention_engine import run_retention_nudges
@@ -150,7 +151,24 @@ async def content_factory(
     _require_cron_auth(
         settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
     )
-    return await run_content_factory(supabase)
+    result = await run_content_factory(supabase)
+    repost = await repost_unpublished_content_to_channel(supabase)
+    return {**result, "channel_repost": repost}
+
+
+@router.post("/content-repost-channel")
+async def content_repost_channel(
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    supabase=Depends(get_supabase),
+    settings: Settings = Depends(get_settings),
+):
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    return await repost_unpublished_content_to_channel(supabase)
 
 
 @router.get("/metrics")

@@ -43,6 +43,23 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load cron env').item.json.fastapiUrl }}/api/v1/admin/growth/content-repost-channel",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $('Load cron env').item.json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $('Load cron env').item.json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Repost to WhatsApp Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [220, 0]
     }
   ],
   "connections": {
@@ -51,6 +68,9 @@
     },
     "Load cron env": {
       "main": [[{ "node": "Run Content Factory", "type": "main", "index": 0 }]]
+    },
+    "Run Content Factory": {
+      "main": [[{ "node": "Repost to WhatsApp Channel", "type": "main", "index": 0 }]]
     }
   }
 }

@@ -56,16 +56,28 @@ async def run_content_factory(supabase: Client) -> dict[str, int]:
             if not body:
                 failed += 1
                 continue
-            supabase.table("content_posts").insert(
-                {
-                    "kind": kind,
-                    "platform": "internal",
-                    "title": kind.replace("_", " ").title(),
-                    "body": body,
-                    "metadata": {"generated_at": datetime.now(timezone.utc).isoformat()},
-                }
-            ).execute()
+            insert_res = (
+                supabase.table("content_posts")
+                .insert(
+                    {
+                        "kind": kind,
+                        "platform": "internal",
+                        "title": kind.replace("_", " ").title(),
+                        "body": body,
+                        "metadata": {"generated_at": datetime.now(timezone.utc).isoformat()},
+                    }
+                )
+                .select("id")
+                .execute()
+            )
             created += 1
+            post_id = None
+            if insert_res.data:
+                post_id = str(insert_res.data[0].get("id") or "")
+            if post_id:
+                from app.services.content_channel_publisher import publish_content_post_to_channel
+
+                await publish_content_post_to_channel(supabase, post_id)
         except Exception as exc:
             failed += 1
             record_automation_failure(supabase, METRIC, str(exc))

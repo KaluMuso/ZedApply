@@ -242,6 +242,47 @@ components:
           items: { type: object, additionalProperties: true }
           description: Professional certifications from users.certifications (JSONB).
 
+    ReferralRewardRow:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reward_type: { type: string, enum: [matches, cash, tier_promo] }
+        reward_value:
+          type: integer
+          description: Ngwee for cash; match count or promo months otherwise.
+        milestone_count: { type: integer, minimum: 1 }
+        status: { type: string, enum: [pending_payout, credited, rejected] }
+        earned_at: { type: string, format: date-time }
+
+    ReferralMilestoneProgress:
+      type: object
+      properties:
+        reward_type: { type: string, enum: [matches, cash, tier_promo] }
+        required_count: { type: integer, minimum: 1 }
+        reward_value: { type: integer }
+        current_count: { type: integer, minimum: 0 }
+        progress_pct: { type: integer, minimum: 0, maximum: 100 }
+        is_active: { type: boolean, default: true }
+
+    ReferralDashboard:
+      type: object
+      properties:
+        referral_code: { type: string }
+        trackable_invite_path:
+          type: string
+          description: API path for click tracking; prepend NEXT_PUBLIC_API_URL on the client.
+        clicks_count: { type: integer, minimum: 0 }
+        signups_count: { type: integer, minimum: 0 }
+        qualified_count: { type: integer, minimum: 0 }
+        paid_referrals_count: { type: integer, minimum: 0 }
+        referral_match_bonus: { type: integer, minimum: 0 }
+        rewards:
+          type: array
+          items: { $ref: '#/components/schemas/ReferralRewardRow' }
+        milestones:
+          type: array
+          items: { $ref: '#/components/schemas/ReferralMilestoneProgress' }
+
     CVSections:
       type: object
       description: |
@@ -2931,6 +2972,33 @@ paths:
               schema: { $ref: '#/components/schemas/AuthTokens' }
         '401': { description: Invalid OTP }
 
+  /referrals/click/{referral_ref}:
+    get:
+      operationId: trackReferralClick
+      summary: Log referral click and redirect to sign-up
+      tags: [Referrals]
+      parameters:
+        - name: referral_ref
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to /auth with ref preserved
+
+  /referrals/dashboard:
+    get:
+      operationId: getReferralDashboard
+      summary: Referral stats, rewards, and milestone progress
+      tags: [Referrals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferralDashboard' }
+        '401': { description: Unauthorized }
+
   /profile:
     get:
       operationId: getProfile
@@ -5043,6 +5111,56 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/content-factory:
+    post:
+      operationId: runContentFactory
+      summary: Generate daily AI content and auto-repost to WhatsApp Channel when enabled
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: integer }
+                  failed: { type: integer }
+                  skipped: { type: integer }
+                  channel_repost:
+                    type: object
+                    properties:
+                      published: { type: integer }
+                      skipped: { type: integer }
+                      failed: { type: integer }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/content-repost-channel:
+    post:
+      operationId: repostContentToChannel
+      summary: Publish unpublished content_posts to WhatsApp Channel
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  published: { type: integer }
+                  skipped: { type: integer }
+                  failed: { type: integer }
         '401': { description: Invalid admin or ingest API key }
 
   /admin/growth-insights:
