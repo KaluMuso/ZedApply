@@ -98,7 +98,22 @@ export async function SeoJobsLanding({
         <ul className="grid gap-4 sm:grid-cols-2">
           {jobs.map((job) => (
             <li key={job.id}>
-              <JobCard job={job} />
+              <JobCard
+                id={job.id}
+                title={job.title}
+                company={job.company}
+                companySlug={job.company_slug}
+                location={job.location}
+                skills={job.skills}
+                closingDate={job.closing_date}
+                postedAt={job.posted_at}
+                salaryMin={job.salary_min}
+                salaryMax={job.salary_max}
+                employmentType={job.employment_type}
+                workArrangement={job.work_arrangement}
+                hybridDaysPerWeek={job.hybrid_days_per_week}
+                payFrequency={job.pay_frequency}
+              />
             </li>
           ))}
         </ul>
