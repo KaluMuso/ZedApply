@@ -6040,27 +6040,6 @@ paths:
               schema: { $ref: '#/components/schemas/ReferralDashboard' }
         '401': { description: Unauthorized }
 
-  /profile:
-    get:
-      operationId: listCompanies
-      tags: [Companies]
-      security: []
-      description: Public, paginated directory of active employer profiles.
-      parameters:
-        - { name: industry, in: query, schema: { type: string }, description: Exact industry match. }
-        - { name: province, in: query, schema: { type: string }, description: One of the 10 Zambian provinces; matches the company's provinces array. }
-        - name: employee_count_band
-          in: query
-          schema: { type: string, enum: [micro, small, medium, large, very_large, unknown] }
-        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free-text name + summary search. }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CompanyListResponse' }
-
   /companies/{slug}:
     get:
       operationId: getCompanyBySlug
@@ -7784,69 +7763,6 @@ paths:
         '404':
           description: No active company with that slug.
 
-  /jobs:
-    get:
-      operationId: listJobs
-      tags: [Jobs]
-      security: []
-      description: |
-        Public job discovery feed. Optional Bearer token enables `saved_only`.
-        Expired listings are hidden using the same 3-day grace window as the
-        frontend (`isJobHiddenFromUserFeed`): jobs with `closing_date` more than
-        three calendar days in the past are excluded unless `include_closed=true`.
-      parameters:
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
-        - { name: location, in: query, schema: { type: string }, description: Case-insensitive substring match on jobs.location }
-        - { name: search, in: query, schema: { type: string }, description: Case-insensitive substring match across title, company, description }
-        - name: sort
-          in: query
-          schema:
-            type: string
-            enum: [relevance, recent, closing]
-            default: recent
-        - name: skills
-          in: query
-          schema: { type: string }
-          description: Comma-separated skill names. OR semantics; resolves canonical names and skill_aliases.
-        - name: source
-          in: query
-          schema: { type: string }
-          description: Comma-separated source values (manual, scraper, ocr, partner). OR semantics.
-        - name: employment_type
-          in: query
-          schema: { type: string }
-          description: Comma-separated employment types. OR semantics (full_time, part_time, contract, freelance, internship, temporary).
-        - name: work_arrangement
-          in: query
-          schema: { type: string }
-          description: Comma-separated work arrangements. OR semantics (remote, hybrid, on_site).
-        - name: has_salary
-          in: query
-          schema: { type: boolean, default: false }
-          description: When true, only jobs with salary_min and/or salary_max set.
-        - name: saved_only
-          in: query
-          schema: { type: boolean, default: false }
-          description: When true, restrict to jobs saved by the authenticated user. Requires Bearer token.
-        - name: include_closed
-          in: query
-          schema: { type: boolean, default: false }
-          description: Deprecated alias for include_archived.
-        - name: include_archived
-          in: query
-          schema: { type: boolean, default: false }
-          description: When true, include archived jobs (hidden after 3-day post-close grace).
-        - name: closed_only
-          in: query
-          schema: { type: boolean, default: false }
-          description: When true, only recently closed and archived jobs (jobs page “Show closed” filter).
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
   /internships:
     get:
       tags:
@@ -8935,6 +8851,17 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RenewalReminderSendResponse' }
         '401': { description: Invalid admin or ingest API key }
+    delete:
+      tags:
+      - CV Templates
+      summary: Delete Cv Photo
+      description: Remove CV profile photo from user settings and storage.
+      operationId: delete_cv_photo_api_v1_me_cv_photo_delete
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
 
   /admin/trigger-weekly-digest-email:
     post:
@@ -10152,3 +10079,633 @@ paths:
           content:
             application/json:
               schema: {}
+
+# --- Stage 4 backfill (auto-generated from FastAPI) ---
+  /matches/refresh:
+    post:
+      tags:
+      - Matching
+      summary: Refresh Matches
+      description: Return cached nightly batch matches; live RPC only when none exist yet.
+      operationId: refresh_matches_api_v1_matches_refresh_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: min_score
+        in: query
+        required: false
+        schema:
+          type: number
+          maximum: 100.0
+          minimum: 0.0
+          default: 50
+          title: Min Score
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchRefreshResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /cv/generations/{generation_id}/preview-html:
+    get:
+      tags:
+      - CV Templates
+      summary: Get Preview Html
+      description: Render and return the compiled CV HTML page (auth-gated to owner).
+      operationId: get_preview_html_api_v1_cv_generations__generation_id__preview_html_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: generation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Generation Id
+      - name: template_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Template Id
+      - name: show_photo
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Show Photo
+      - name: token
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/html:
+              schema:
+                type: string
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/insights:
+    get:
+      tags:
+      - Admin Growth
+      summary: Growth Insights
+      operationId: growth_insights_api_v1_admin_growth_insights_get
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/behavioral-v2:
+    get:
+      tags:
+      - Admin Growth
+      summary: Behavioral V2 Preview
+      operationId: behavioral_v2_preview_api_v1_admin_growth_behavioral_v2_get
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/behavioral-publish:
+    post:
+      tags:
+      - Admin Growth
+      summary: Behavioral Publish
+      operationId: behavioral_publish_api_v1_admin_growth_behavioral_publish_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/channel-publish-job/{job_id}:
+    post:
+      tags:
+      - Admin Growth
+      summary: Channel Publish Job
+      operationId: channel_publish_job_api_v1_admin_growth_channel_publish_job__job_id__post
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/deadline-reminders:
+    post:
+      tags:
+      - Admin Growth
+      summary: Deadline Reminders
+      operationId: deadline_reminders_api_v1_admin_growth_deadline_reminders_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/weekly-growth-loop:
+    post:
+      tags:
+      - Admin Growth
+      summary: Weekly Growth Loop
+      operationId: weekly_growth_loop_api_v1_admin_growth_weekly_growth_loop_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/weekly-referral-broadcast:
+    post:
+      tags:
+      - Admin Growth
+      summary: Weekly Referral Broadcast
+      operationId: weekly_referral_broadcast_api_v1_admin_growth_weekly_referral_broadcast_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/retention-nudges:
+    post:
+      tags:
+      - Admin Growth
+      summary: Retention Nudges
+      operationId: retention_nudges_api_v1_admin_growth_retention_nudges_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/metrics:
+    get:
+      tags:
+      - Admin Growth
+      summary: Automation Metrics Snapshot
+      operationId: automation_metrics_snapshot_api_v1_admin_growth_metrics_get
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/scrape-targets/trigger:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Trigger Scrape
+      description: Trigger the dynamic scrape targets that are past their cron interval.
+      operationId: trigger_scrape_api_v1_admin_scrape_targets_trigger_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Trigger Scrape Api V1 Admin Scrape Targets Trigger Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/scrape-targets/force:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Force Scrape Target
+      description: Force an immediate scrape for a specific target, regardless of interval.
+      operationId: force_scrape_target_api_v1_admin_scrape_targets_force_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForceScrapeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Force Scrape Target Api V1 Admin Scrape Targets Force Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
