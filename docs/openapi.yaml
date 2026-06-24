@@ -8201,7 +8201,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InternshipListResponse' }
 
-  /jobs:
+  /tenders/matches:
     get:
       tags:
       - Tenders
@@ -11132,5 +11132,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+
+# --- Stage 4 backfill (auto-generated from FastAPI) ---
+  /tenders:
+    get:
+      tags:
+      - Tenders
+      summary: List Tenders
+      description: Public tender browse endpoint. No auth required.
+      operationId: list_tenders_api_v1_tenders_get
+      parameters:
+      - name: sector
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Exact sector match (Construction, ICT, Health, …).
+          title: Sector
+        description: Exact sector match (Construction, ICT, Health, …).
+      - name: tender_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Open, Selective, RFP, …
+          title: Tender Type
+        description: Open, Selective, RFP, …
+      - name: province
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Exact Zambian province match.
+          title: Province
+        description: Exact Zambian province match.
+      - name: authenticity_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - unverified
+            - verified
+            - suspicious
+            - fraudulent
+            type: string
+          - type: 'null'
+          description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
+            useful values for public clients are 'verified' and 'unverified'.
+          title: Authenticity Status
+        description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
+          useful values for public clients are 'verified' and 'unverified'.
+      - name: closing_within_days
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 365
+            minimum: 1
+          - type: 'null'
+          description: Only tenders closing within this many days from now.
+          title: Closing Within Days
+        description: Only tenders closing within this many days from now.
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: Free-text search across title + procuring_entity (ILIKE).
+          title: Q
+        description: Free-text search across title + procuring_entity (ILIKE).
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Admin-only knob; non-admins always see active-only.
+          default: false
+          title: Include Inactive
+        description: Admin-only knob; non-admins always see active-only.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tenders/matches:
+    get:
+      tags:
+      - Tenders
+      summary: Get Tender Matches
+      description: Calculate and return AI-matched procurement opportunities for the user's business profile.
+      operationId: get_tender_matches_api_v1_tenders_matches_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: object
+                type: array
+                title: Response Get Tender Matches Api V1 Tenders Matches Get
       security:
       - HTTPBearer: []
