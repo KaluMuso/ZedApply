@@ -176,7 +176,21 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
         )
 
     body = await request.json()
-    if body.get("event") != "message":
+    event = body.get("event")
+
+    if event == "message.ack":
+        from app.services.notification_queue.receipts import process_message_ack
+
+        payload = body.get("payload", {})
+        return await process_message_ack(supabase, payload)
+
+    if event == "session.status":
+        from app.services.notification_queue.health_monitor import run_waha_health_check
+
+        await run_waha_health_check(supabase, settings)
+        return {"status": "session_status_recorded"}
+
+    if event != "message":
         return {"status": "ignored"}
 
     payload = body.get("payload", {})
@@ -229,69 +243,74 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
     command = COMMANDS.get(message_body, "unknown")
 
-    if command == "welcome":
-        await send_whatsapp_message(phone, "*Welcome to ZedApply!*\n\nI help you find jobs that match your skills in Zambia.\n\nCommands:\n*matches* - See your job matches\n*cv* - Check your CV status\n*plan* - View subscription info\n*help* - Show this menu")
-    elif command == "menu":
-        await send_whatsapp_message(phone, "*ZedApply Menu*\n\n*matches* - See your job matches\n*cv* - Check CV status\n*plan* - View your plan\n*upgrade* - Upgrade plan")
-    elif command == "matches":
-        user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
-        if not user.data:
-            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.")
-        else:
-            mr = supabase.table("matches").select("*, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).limit(5).execute()
-            if mr.data:
-                await send_match_digest(phone, [{"title": m.get("jobs", {}).get("title", "?"), "company": m.get("jobs", {}).get("company", "?"), "score": m["score"], "matched_skills": m.get("matched_skills", [])} for m in mr.data])
+    try:
+        if command == "welcome":
+            await send_whatsapp_message(phone, "*Welcome to ZedApply!*\n\nI help you find jobs that match your skills in Zambia.\n\nCommands:\n*matches* - See your job matches\n*cv* - Check your CV status\n*plan* - View subscription info\n*help* - Show this menu", message_type="webhook_welcome")
+        elif command == "menu":
+            await send_whatsapp_message(phone, "*ZedApply Menu*\n\n*matches* - See your job matches\n*cv* - Check CV status\n*plan* - View your plan\n*upgrade* - Upgrade plan", message_type="webhook_menu")
+        elif command == "matches":
+            user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
+            if not user.data:
+                await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.", message_type="webhook_no_user")
             else:
-                await send_whatsapp_message(phone, "No matches yet. Upload your CV at zedapply.com and we'll start matching!")
-    elif command == "subscription":
-        user = supabase.table("users").select("id, subscription_tier").eq("phone", phone).limit(1).execute()
-        if user.data:
-            tier = user.data[0]["subscription_tier"]
-            plan_info = await build_plan_info_by_tier(supabase)
-            await send_whatsapp_message(
-                phone,
-                f"*Your Plan:* {plan_info.get(tier, tier)}\n\nVisit zedapply.com/pricing to upgrade.",
-            )
-    elif command == "more_matches":
-        user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
-        if not user.data:
-            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.")
-        else:
-            mr = supabase.table("matches").select("*, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).range(5, 9).execute()
-            if mr.data:
-                await send_match_digest(phone, [{"title": m.get("jobs", {}).get("title", "?"), "company": m.get("jobs", {}).get("company", "?"), "score": m["score"], "matched_skills": m.get("matched_skills", [])} for m in mr.data])
+                mr = supabase.table("matches").select("*, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).limit(5).execute()
+                if mr.data:
+                    await send_match_digest(phone, [{"title": m.get("jobs", {}).get("title", "?"), "company": m.get("jobs", {}).get("company", "?"), "score": m["score"], "matched_skills": m.get("matched_skills", [])} for m in mr.data])
+                else:
+                    await send_whatsapp_message(phone, "No matches yet. Upload your CV at zedapply.com and we'll start matching!", message_type="webhook_no_matches")
+        elif command == "subscription":
+            user = supabase.table("users").select("id, subscription_tier").eq("phone", phone).limit(1).execute()
+            if user.data:
+                tier = user.data[0]["subscription_tier"]
+                plan_info = await build_plan_info_by_tier(supabase)
+                await send_whatsapp_message(
+                    phone,
+                    f"*Your Plan:* {plan_info.get(tier, tier)}\n\nVisit zedapply.com/pricing to upgrade.",
+                    message_type="webhook_plan",
+                )
+        elif command == "more_matches":
+            user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
+            if not user.data:
+                await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.", message_type="webhook_no_user")
             else:
-                await send_whatsapp_message(phone, "No more matches right now. We'll keep looking!")
-    elif message_body.isdigit() and 1 <= int(message_body) <= get_settings().whatsapp_reply_max_index:
-        # PR Q: resolve the reply index against user_notifications, the
-        # rows actually rendered in the most recent digest. Falls back
-        # to top-by-score when no recent digest exists (covers the path
-        # where the user replied to a 'matches' command, which doesn't
-        # write to user_notifications).
-        idx = int(message_body) - 1
-        user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
-        if not user.data:
-            await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.")
-        else:
-            user_id = user.data[0]["id"]
-            resolved = _resolve_digest_reply_job(supabase, user_id, idx)
-            if resolved is None:
-                # Legacy fallback: query matches ordered by score (the
-                # behaviour before PR Q). Keeps "1" working for users
-                # who reply after a `matches` command.
-                mr = supabase.table("matches").select("job_id, jobs(title, company)").eq("user_id", user_id).order("score", desc=True).limit(10).execute()
-                if mr.data and idx < len(mr.data):
-                    resolved = mr.data[idx]
+                mr = supabase.table("matches").select("*, jobs(title, company)").eq("user_id", user.data[0]["id"]).order("score", desc=True).range(5, 9).execute()
+                if mr.data:
+                    await send_match_digest(phone, [{"title": m.get("jobs", {}).get("title", "?"), "company": m.get("jobs", {}).get("company", "?"), "score": m["score"], "matched_skills": m.get("matched_skills", [])} for m in mr.data])
+                else:
+                    await send_whatsapp_message(phone, "No more matches right now. We'll keep looking!", message_type="webhook_no_more_matches")
+        elif message_body.isdigit() and 1 <= int(message_body) <= get_settings().whatsapp_reply_max_index:
+            # PR Q: resolve the reply index against user_notifications, the
+            # rows actually rendered in the most recent digest. Falls back
+            # to top-by-score when no recent digest exists (covers the path
+            # where the user replied to a 'matches' command, which doesn't
+            # write to user_notifications).
+            idx = int(message_body) - 1
+            user = supabase.table("users").select("id").eq("phone", phone).limit(1).execute()
+            if not user.data:
+                await send_whatsapp_message(phone, "You haven't signed up yet! Visit zedapply.com to create your account.", message_type="webhook_no_user")
+            else:
+                user_id = user.data[0]["id"]
+                resolved = _resolve_digest_reply_job(supabase, user_id, idx)
+                if resolved is None:
+                    # Legacy fallback: query matches ordered by score (the
+                    # behaviour before PR Q). Keeps "1" working for users
+                    # who reply after a `matches` command.
+                    mr = supabase.table("matches").select("job_id, jobs(title, company)").eq("user_id", user_id).order("score", desc=True).limit(10).execute()
+                    if mr.data and idx < len(mr.data):
+                        resolved = mr.data[idx]
 
-            if resolved:
-                job_id = resolved.get("job_id")
-                title = (resolved.get("jobs") or {}).get("title", "Unknown")
-                company = (resolved.get("jobs") or {}).get("company", "Unknown")
-                await send_whatsapp_message(phone, f"Here is the link to apply for *{title}* at {company}:\n\nhttps://zedapply.com/jobs/{job_id}")
-            else:
-                await send_whatsapp_message(phone, f"Could not find job #{message_body}. Try sending 'matches' again.")
-    else:
-        await send_whatsapp_message(phone, "I didn't understand that. Reply *help* to see available commands.")
+                if resolved:
+                    job_id = resolved.get("job_id")
+                    title = (resolved.get("jobs") or {}).get("title", "Unknown")
+                    company = (resolved.get("jobs") or {}).get("company", "Unknown")
+                    await send_whatsapp_message(phone, f"Here is the link to apply for *{title}* at {company}:\n\nhttps://zedapply.com/jobs/{job_id}", message_type="webhook_job_link")
+                else:
+                    await send_whatsapp_message(phone, f"Could not find job #{message_body}. Try sending 'matches' again.", message_type="webhook_job_not_found")
+        else:
+            await send_whatsapp_message(phone, "I didn't understand that. Reply *help* to see available commands.", message_type="webhook_unknown")
+    except Exception:
+        logger.exception("WhatsApp command reply failed for phone=%s command=%s", phone[:8], command)
+        return {"status": "reply_failed", "command": command}
     return {"status": "ok"}
 
 

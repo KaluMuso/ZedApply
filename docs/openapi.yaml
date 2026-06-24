@@ -55,6 +55,65 @@ components:
         domain_verified: { type: boolean, nullable: true }
         domains_listed: { type: integer, nullable: true }
 
+    AdminWhatsAppReceiptsToday:
+      type: object
+      properties:
+        sent: { type: integer }
+        delivered: { type: integer }
+        failed: { type: integer }
+        total: { type: integer }
+
+    AdminWahaHealthSnapshot:
+      type: object
+      properties:
+        session_name: { type: string, nullable: true }
+        is_healthy: { type: boolean }
+        session_status: { type: string, nullable: true }
+        checked_at: { type: string, format: date-time, nullable: true }
+        dashboard_flag: { type: boolean }
+        alert_sent_at: { type: string, format: date-time, nullable: true }
+
+    AdminWhatsAppDashboard:
+      type: object
+      properties:
+        sent_today: { type: integer }
+        pending_count: { type: integer }
+        retry_queue_count: { type: integer }
+        dead_letter_count: { type: integer }
+        delivery_rate_pct: { type: number, nullable: true }
+        failure_rate_pct: { type: number, nullable: true }
+        receipts_today: { $ref: '#/components/schemas/AdminWhatsAppReceiptsToday' }
+        waha_health: { $ref: '#/components/schemas/AdminWahaHealthSnapshot', nullable: true }
+        recent_dead_letters:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              message_type: { type: string }
+              destination: { type: string }
+              last_error: { type: string }
+              moved_at: { type: string, format: date-time }
+        recent_retry_queue:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              message_type: { type: string }
+              destination: { type: string }
+              attempt_count: { type: integer }
+              next_attempt_at: { type: string, format: date-time }
+              last_error: { type: string, nullable: true }
+
+    AdminWhatsAppQueueDrainResult:
+      type: object
+      properties:
+        sent: { type: integer }
+        retry_scheduled: { type: integer }
+        dead_letter: { type: integer }
+        errors: { type: integer }
+
     PushSubscriptionKeys:
       type: object
       required: [p256dh, auth]
@@ -2555,6 +2614,73 @@ components:
         reference: { type: string }
         message: { type: string }
 
+    EmployerShortlistCreditsResponse:
+      type: object
+      properties:
+        credits_balance: { type: integer }
+        credits_purchased_total: { type: integer }
+        pack_price_ngwee: { type: integer, description: 'K2,500 pack = 250000 ngwee' }
+        pack_credits: { type: integer, description: '20 unlocks per pack' }
+
+    EmployerShortlistCheckoutResponse:
+      type: object
+      properties:
+        reference: { type: string }
+        amount_ngwee: { type: integer }
+        credits: { type: integer }
+        public_key: { type: string }
+        label: { type: string }
+
+    EmployerShortlistVerifyPaymentBody:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: string, minLength: 8, maxLength: 128 }
+
+    EmployerShortlistVerifyPaymentResponse:
+      type: object
+      properties:
+        status: { type: string }
+        reference: { type: string }
+        credits_added: { type: integer }
+        credits_balance: { type: integer }
+        message: { type: string }
+
+    JobShortlistCandidate:
+      type: object
+      properties:
+        candidate_id: { type: string, format: uuid }
+        match_id: { type: string, format: uuid, nullable: true }
+        match_score: { type: number }
+        unlocked: { type: boolean }
+        headline: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        years_experience: { type: integer, nullable: true }
+        skills: { type: array, items: { type: string } }
+        matched_skills: { type: array, items: { type: string } }
+        missing_skills: { type: array, items: { type: string } }
+        match_hint: { type: string, nullable: true }
+        full_name: { type: string, nullable: true, description: Only when unlocked }
+        phone: { type: string, nullable: true, description: Only when unlocked }
+        email: { type: string, nullable: true, description: Only when unlocked }
+
+    JobShortlistResponse:
+      type: object
+      properties:
+        job_id: { type: string, format: uuid }
+        job_title: { type: string }
+        candidates: { type: array, items: { $ref: '#/components/schemas/JobShortlistCandidate' } }
+        total: { type: integer }
+        unlocked_count: { type: integer }
+        credits_balance: { type: integer }
+
+    UnlockShortlistCandidateResponse:
+      type: object
+      properties:
+        candidate: { $ref: '#/components/schemas/JobShortlistCandidate' }
+        credits_balance: { type: integer }
+        message: { type: string }
+
     Subscription:
       type: object
       description: |
@@ -4958,6 +5084,57 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdminEmailHealth' }
         '403': { description: Admin only }
+
+  /admin/whatsapp/dashboard:
+    get:
+      operationId: adminWhatsAppDashboard
+      summary: WhatsApp delivery metrics, retry queue, dead letters, WAHA health
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWhatsAppDashboard' }
+        '401': { description: Unauthorized }
+        '403': { description: Admin only }
+
+  /admin/whatsapp/queue/drain:
+    post:
+      operationId: adminWhatsAppQueueDrain
+      summary: Process due notification_queue items
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWhatsAppQueueDrainResult' }
+        '401': { description: Unauthorized }
+
+  /admin/whatsapp/health/check:
+    post:
+      operationId: adminWhatsAppHealthCheck
+      summary: Run WAHA health check immediately
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      responses:
+        '200':
+          description: Health check result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_healthy: { type: boolean }
+                  session_status: { type: string, nullable: true }
+                  reachable: { type: boolean }
+                  alert_sent: { type: boolean }
+                  checked_at: { type: string, format: date-time }
 
   /admin/stats:
     get:
@@ -10087,18 +10264,191 @@ paths:
         required: true
       responses:
         '200':
-          description: Successful Response
+          description: Subscription activated
+        '202':
+          description: Payment processing
+
+  /employers/jobs:
+    post:
+      operationId: employerCreateJob
+      summary: Create a draft job listing (publish after K500 payment)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobCreateBody' }
+      responses:
+        '201':
+          description: Draft job created
           content:
             application/json:
-              schema:
-                type: object
-                title: Response Toggle Target Api V1 Admin Scrape Targets Toggle Patch
-        '422':
-          description: Validation Error
+              schema: { $ref: '#/components/schemas/EmployerJobRow' }
+        '409':
+          description: Duplicate listing
+    get:
+      operationId: employerListJobs
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Employer's job listings
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+              schema: { $ref: '#/components/schemas/EmployerJobListResponse' }
+
+  /employers/jobs/{job_id}/checkout:
+    post:
+      operationId: employerJobCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lenco widget checkout parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerJobCheckoutResponse' }
+        '409':
+          description: Listing already published
+
+  /employers/jobs/{job_id}/verify-payment:
+    post:
+      operationId: employerJobVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Listing published
+        '202':
+          description: Payment processing
+
+  /employers/me/shortlist-credits:
+    get:
+      operationId: employerShortlistCredits
+      summary: Shortlist credit balance (K2,500 = 20 unlocks)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerShortlistCreditsResponse' }
+
+  /employers/me/shortlist-credits/checkout:
+    post:
+      operationId: employerShortlistCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerShortlistCheckoutResponse' }
+
+  /employers/me/shortlist-credits/verify-payment:
+    post:
+      operationId: employerShortlistVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerShortlistVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Credits added
+        '202':
+          description: Payment processing
+
+  /employers/jobs/{job_id}/shortlist:
+    get:
+      operationId: employerJobShortlist
+      summary: Matched candidates for a published job (anonymized until unlocked)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobShortlistResponse' }
+        '402':
+          description: Job not published yet
+
+  /employers/jobs/{job_id}/shortlist/{candidate_id}/unlock:
+    post:
+      operationId: employerUnlockShortlistCandidate
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: candidate_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnlockShortlistCandidateResponse' }
+        '402':
+          description: No shortlist credits remaining
+
+  /webhooks/dpo:
+    post:
+      operationId: dpoWebhook
+      tags: [Webhooks]
+      responses:
+        '200': { description: Webhook processed }
+
+  /webhooks/whatsapp:
+    post:
+      operationId: whatsappWebhook
+      tags: [Webhooks]
+      responses:
+        '200': { description: Webhook processed }
+
+  /intake/cv:
+    post:
+      operationId: intakeCv
+      summary: Inbound CV intake (WhatsApp/email-first flow, n8n-forwarded)
+      description: |
+        F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
+        inbound WhatsApp document, resolves the matching existing user by
+        phone/email, runs the parse → embed → store → match pipeline, and
+        fires the immediate "your matches are in" WhatsApp congratulations.
+
+        Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
+        (same service credential as the scraper ingest path).
+
+        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        response `status` is `not_registered` so the caller can reply with a
+        sign-up link.
+      tags: [Intake]
       security:
       - HTTPBearer: []
   /admin/scrape-targets/delete:

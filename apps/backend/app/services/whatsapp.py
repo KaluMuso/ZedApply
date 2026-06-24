@@ -1,32 +1,39 @@
-"""WAHA WhatsApp integration."""
+"""WAHA WhatsApp integration — all sends route through notification_queue."""
 import asyncio
 import logging
 import httpx
 from app.core.config import get_settings
-from app.lib.delivery_retry import async_call_with_delivery_retry
+from app.core.deps import get_supabase
+from app.services.notification_queue.enqueue import enqueue_notification
+from app.services.notification_queue.processor import wait_for_queue_delivery
 
 logger = logging.getLogger(__name__)
 
 
-async def send_whatsapp_message(phone: str, text: str) -> dict:
-    settings = get_settings()
-    chat_id = phone.replace("+", "") + "@c.us"
-
-    async def _post() -> dict:
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                f"{settings.waha_api_url}/api/sendText",
-                json={"chatId": chat_id, "text": text, "session": "default"},
-                headers={"X-Api-Key": settings.waha_api_key},
-                timeout=10.0,
-            )
-            response.raise_for_status()
-            return response.json()
-
-    return await async_call_with_delivery_retry(
-        _post,
-        log_prefix=f"waha sendText to {phone[:6]}…",
+async def send_whatsapp_message(
+    phone: str,
+    text: str,
+    *,
+    message_type: str = "generic",
+    user_id: str | None = None,
+    priority: int = 50,
+    wait: bool = True,
+    idempotency_key: str | None = None,
+) -> dict:
+    """Enqueue then dispatch a 1:1 WhatsApp message via the central queue."""
+    supabase = get_supabase()
+    queue_id = await enqueue_notification(
+        supabase,
+        phone=phone,
+        body=text,
+        message_type=message_type,
+        user_id=user_id,
+        priority=priority,
+        idempotency_key=idempotency_key,
     )
+    if not wait:
+        return {"queued": True, "queue_id": queue_id}
+    return await wait_for_queue_delivery(supabase, queue_id, timeout_seconds=45.0)
 
 
 async def send_whatsapp_otp(phone: str, code: str) -> dict:
@@ -34,6 +41,8 @@ async def send_whatsapp_otp(phone: str, code: str) -> dict:
         phone,
         f"*Zed CV* - Your verification code\n\nYour OTP code is: *{code}*\n\n"
         f"This code expires in 5 minutes.\nDo not share this code with anyone.",
+        message_type="otp",
+        priority=100,
     )
 
 
@@ -57,6 +66,8 @@ async def send_cv_received_ack(phone: str, name: str | None = None) -> dict:
         f"Hi {greeting}! 👋 Got your CV — thank you.\n\n"
         "Our AI is matching you against live jobs across Zambia right now.\n\n"
         "We'll send your top matches here as soon as they're ready. 🇿🇲",
+        message_type="cv_ack",
+        priority=80,
     )
 
 
@@ -105,13 +116,20 @@ async def send_match_congrats(
     lines.append(f"See full details + apply → {matches_url}")
     lines.append("")
     lines.append("More matches land every morning. No spam, ever.")
-    return await send_whatsapp_message(phone, "\n".join(lines))
+    return await send_whatsapp_message(
+        phone,
+        "\n".join(lines),
+        message_type="match_congrats",
+        priority=70,
+    )
 
 
 async def send_match_digest(phone: str, matches: list[dict]) -> dict:
     if not matches:
         return await send_whatsapp_message(
-            phone, "No new job matches today. We'll keep looking! Update your CV for better results."
+            phone,
+            "No new job matches today. We'll keep looking! Update your CV for better results.",
+            message_type="digest_empty",
         )
     lines = ["*Zed CV* - Your Daily Job Matches\n"]
     for i, m in enumerate(matches[:5], 1):
@@ -123,7 +141,12 @@ async def send_match_digest(phone: str, matches: list[dict]) -> dict:
         lines.append("")
     count = len(matches[:5])
     lines.append(f"Reply with a number (1-{count}) to see details.")
-    return await send_whatsapp_message(phone, "\n".join(lines))
+    return await send_whatsapp_message(
+        phone,
+        "\n".join(lines),
+        message_type="match_digest",
+        priority=60,
+    )
 
 
 async def ensure_session_started(
