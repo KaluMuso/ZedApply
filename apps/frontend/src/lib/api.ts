@@ -1917,7 +1917,11 @@ export const matches = {
   },
   refresh: (token: string, minScore?: number) =>
     apiFetch<MatchRefreshResponse>(
-      `/matches/refresh${minScore ? `?min_score=${minScore}` : ""}`,
+      // Use a null check, not truthiness: callers pass minScore=0 to fetch
+      // every stored match and filter client-side. A truthy check dropped
+      // the param for 0, letting the backend fall back to min_score=50 and
+      // silently hiding matches scored 35–49 after a refresh.
+      `/matches/refresh${minScore != null ? `?min_score=${minScore}` : ""}`,
       { method: "POST", token }
     ),
   /**

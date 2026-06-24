@@ -280,7 +280,11 @@ export default function MatchesPageClient() {
           const userProfile = await profileApi.get(token);
           if (userProfile.cv_uploaded) {
             setAutoTriggering(true);
-            const refreshed = await matchesApi.refresh(token);
+            // minScore 0: fetch every stored match (>=35) and let the
+            // client-side score filter control visibility, matching the
+            // initial loadMatches() call. Passing nothing here would let
+            // the backend default to 50 and hide 35–49 matches.
+            const refreshed = await matchesApi.refresh(token, 0);
             setData(refreshed);
             setAutoTriggering(Boolean(refreshed.refresh_computing));
           }

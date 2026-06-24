@@ -248,12 +248,15 @@ def enrich_contact_row(
         "candidate_email": None,
         "candidate_name": None,
     }
-    if status_label == "consented" and candidate:
-        out["candidate_phone"] = candidate.get("phone")
-        out["candidate_email"] = candidate.get("email")
-        out["candidate_name"] = candidate.get("full_name")
-    elif status_label in ("declined", "expired"):
-        pass
-    elif not candidate:
-        out["status"] = "unavailable"
+    if status_label == "consented":
+        if candidate:
+            out["candidate_phone"] = candidate.get("phone")
+            out["candidate_email"] = candidate.get("email")
+            out["candidate_name"] = candidate.get("full_name")
+        else:
+            # Consented, but the candidate record could not be loaded (e.g.
+            # the account was deleted). Surface as unavailable rather than an
+            # empty "consented" row. Pending/declined/expired/draft statuses
+            # must be preserved even though no candidate PII is attached.
+            out["status"] = "unavailable"
     return out

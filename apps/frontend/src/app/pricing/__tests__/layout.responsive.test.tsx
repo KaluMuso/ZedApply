@@ -89,6 +89,19 @@ beforeEach(() => {
     http.get(`${API}/subscription`, () =>
       HttpResponse.json({ tier: "free", status: "active" }),
     ),
+    // The Monthly/Yearly toggle is admin-gated behind enable_yearly_pricing
+    // (commit c4b5704). Default it ON here so the toggle-behaviour tests
+    // below exercise the real toggle; the "hidden when disabled" test
+    // overrides this handler.
+    http.get(`${API}/bwana/public-config`, () =>
+      HttpResponse.json({
+        chatbot_display_name: "Bwana",
+        support_email: "info@vergeo.company",
+        support_phone: "+260971234567",
+        escalation_sla_hours: 24,
+        enable_yearly_pricing: true,
+      }),
+    ),
   );
 });
 
@@ -112,9 +125,10 @@ vi.mock("next/script", () => ({
 }));
 
 describe("PricingPage Monthly/Yearly toggle", () => {
-  it("defaults to Monthly (does not surprise users into annual billing)", () => {
-    const { getByRole } = renderWithProviders(<PricingPage />);
-    const monthlyTab = getByRole("button", { name: /^monthly$/i });
+  it("defaults to Monthly (does not surprise users into annual billing)", async () => {
+    const { findByRole, getByRole } = renderWithProviders(<PricingPage />);
+    // The toggle renders after the admin public-config resolves, so await it.
+    const monthlyTab = await findByRole("button", { name: /^monthly$/i });
     const yearlyTab = getByRole("button", { name: /yearly/i });
 
     // Monthly is the visually-selected tab — its background changes when
@@ -124,17 +138,17 @@ describe("PricingPage Monthly/Yearly toggle", () => {
     expect(yearlyTab.className).not.toMatch(/bg-\[var\(--ink\)\]/);
   });
 
-  it("advertises the actual 30% annual saving on the Yearly toggle badge", () => {
-    const { getByText } = renderWithProviders(<PricingPage />);
+  it("advertises the actual 30% annual saving on the Yearly toggle badge", async () => {
+    const { findByText } = renderWithProviders(<PricingPage />);
     // The exact discount matters — 20% understates the offer (K125 × 12 →
     // K1050 is 30% off, see PR #310). Don't accept "Save 20%" silently
     // again.
-    expect(getByText(/save 30%/i)).toBeTruthy();
+    expect(await findByText(/save 30%/i)).toBeTruthy();
   });
 
   it("swaps the launch-discount banner when the Yearly tab is selected", async () => {
     const user = userEvent.setup();
-    const { findByText, queryByText, getByRole } = renderWithProviders(
+    const { findByText, findByRole, queryByText } = renderWithProviders(
       <PricingPage />,
     );
 
@@ -146,12 +160,37 @@ describe("PricingPage Monthly/Yearly toggle", () => {
     // Click Yearly. The 50%-off banner must disappear (PR #306 skips the
     // welcome promo for annual rows; surfacing it on the Yearly tab
     // would mislead users into expecting K525 at checkout for an annual
-    // plan).
-    await user.click(getByRole("button", { name: /yearly/i }));
+    // plan). The toggle is admin-gated, so await it before clicking.
+    await user.click(await findByRole("button", { name: /yearly/i }));
 
     expect(queryByText(/first month: 50% off for paid tiers/i)).toBeNull();
     expect(
       await findByText(/pay annually and save 30%/i),
     ).toBeTruthy();
+  });
+
+  it("hides the toggle when yearly pricing is disabled (admin default)", async () => {
+    // The toggle is hidden in prod until an admin flips enable_yearly_pricing
+    // (hidden temporarily, commit 6986c75). When disabled, users only see the
+    // monthly launch-discount banner and never an annual billing choice.
+    server.use(
+      http.get(`${API}/bwana/public-config`, () =>
+        HttpResponse.json({
+          chatbot_display_name: "Bwana",
+          support_email: "info@vergeo.company",
+          support_phone: "+260971234567",
+          escalation_sla_hours: 24,
+          enable_yearly_pricing: false,
+        }),
+      ),
+    );
+
+    const { findByText, queryByRole } = renderWithProviders(<PricingPage />);
+    // The monthly banner still renders (it is not gated by the flag).
+    expect(
+      await findByText(/first month: 50% off for paid tiers/i),
+    ).toBeTruthy();
+    expect(queryByRole("button", { name: /yearly/i })).toBeNull();
+    expect(queryByRole("button", { name: /^monthly$/i })).toBeNull();
   });
 });
