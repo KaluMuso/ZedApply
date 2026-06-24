@@ -1230,6 +1230,13 @@ async def _ingest_one_job(
             )
 
         schedule_deep_link_enrichment(supabase, job_id, new_job)
+        try:
+            from app.services.channel_publisher import publish_job_to_channels
+
+            loop = asyncio.get_running_loop()
+            loop.create_task(publish_job_to_channels(supabase, str(job_id)))
+        except Exception:
+            logger.debug("channel publish schedule failed job=%s", job_id, exc_info=True)
         return "ingested", ""
     except Exception as exc:
         logger.error(

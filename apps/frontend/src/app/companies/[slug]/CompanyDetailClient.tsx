@@ -78,7 +78,7 @@ function CompanyJobsSection({
 }
 
 function CompanyLogo({ company }: { company: CompanyPublic }) {
-  const logo = companyLogoUrl(company);
+  const logo = companyLogoUrl(company.logo_storage_path);
   if (logo) {
     return (
       // eslint-disable-next-line @next/next/no-img-element

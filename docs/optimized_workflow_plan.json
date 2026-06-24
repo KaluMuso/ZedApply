@@ -1,0 +1,22 @@
+{
+  "version": "2026-06-24",
+  "merge": [],
+  "deactivate": [
+    "notification_digest_every_24h.json",
+    "daily_digest_workflow.json",
+    "deep_enrich_cron_6h.json",
+    "behavioral_social_hooks_daily.json"
+  ],
+  "activate": [
+    "whatsapp_channel_auto_publish.json",
+    "behavioral_content_engine_v2.json",
+    "weekly_whatsapp_growth_loop.json",
+    "retention_engine_n8n.json",
+    "content_factory_v1.json"
+  ],
+  "env_required": [
+    "WHATSAPP_PUBLISH_CHANNEL_ID",
+    "WHATSAPP_CHANNEL_PUBLISH_ENABLED=true",
+    "FACEBOOK_GROUP_WEBHOOK_URL"
+  ]
+}
