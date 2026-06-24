@@ -33,6 +33,8 @@ export interface CompanyPublic {
   vacancy_frequency: string | null;
   summary: string | null;
   logo_storage_path: string | null;
+  /** Browser-ready logo URL (uploaded asset or website favicon fallback). */
+  logo_url: string | null;
   is_active: boolean;
   created_at: string | null;
   updated_at: string | null;

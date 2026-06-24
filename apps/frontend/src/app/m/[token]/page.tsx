@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buildCanonicalUrl, matchOgImageUrl, SITE_NAME } from "@/lib/site-metadata";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
@@ -49,19 +50,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const desc = card.sender_first_name
     ? `${card.sender_first_name} found this match on ZedApply. Upload your CV and AI will find roles like this for you in 30 seconds.`
     : `${who} match on ZedApply. Upload your CV and AI will find roles like this for you in 30 seconds.`;
+  const url = buildCanonicalUrl(`/m/${token}`);
+  const ogImage = matchOgImageUrl(token);
   return {
     title: titleLine,
     description: desc,
+    alternates: { canonical: url },
     openGraph: {
       title: titleLine,
       description: desc,
       type: "website",
-      siteName: "ZedApply",
+      url,
+      siteName: SITE_NAME,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: titleLine }],
     },
     twitter: {
       card: "summary_large_image",
       title: titleLine,
       description: desc,
+      images: [ogImage],
     },
   };
 }

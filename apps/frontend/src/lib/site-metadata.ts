@@ -147,6 +147,11 @@ export function jobOgImageUrl(jobId: string): string {
   return `${SITE_URL}/api/og?jobId=${encodeURIComponent(jobId)}`;
 }
 
+/** Absolute URL for shared match-card OG previews. */
+export function matchOgImageUrl(token: string): string {
+  return `${SITE_URL}/api/og?matchToken=${encodeURIComponent(token)}`;
+}
+
 type LegalPageMetaInput = PageMetaInput & {
   modifiedTime: string;
   version: string;

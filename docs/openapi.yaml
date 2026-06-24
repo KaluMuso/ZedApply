@@ -1965,6 +1965,47 @@ components:
           maxItems: 50000
           items: { $ref: '#/components/schemas/JobSitemapEntry' }
 
+    CompanySitemapEntry:
+      type: object
+      required: [slug]
+      properties:
+        slug: { type: string }
+        lastmod:
+          type: string
+          format: date-time
+          nullable: true
+
+    CompanySitemapResponse:
+      type: object
+      required: [slugs]
+      properties:
+        slugs:
+          type: array
+          maxItems: 50000
+          items: { $ref: '#/components/schemas/CompanySitemapEntry' }
+
+    TenderPublicPreview:
+      type: object
+      required: [id, title, procuring_entity, province, closing_date, is_active]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        procuring_entity: { type: string }
+        procuring_entity_verified: { type: boolean, default: false }
+        reference_number: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        sector: { type: string, nullable: true }
+        province: { type: string, default: National }
+        closing_date: { type: string, format: date-time }
+        description: { type: string, nullable: true }
+        scope_of_work: { type: string, nullable: true }
+        authenticity_status:
+          type: string
+          enum: [unverified, verified, suspicious, fraudulent]
+          default: unverified
+        source_url: { type: string, nullable: true }
+        is_active: { type: boolean, default: true }
+
     PublicStats:
       type: object
       required: [jobs_active, avg_skills_matched, hours_saved_total]
@@ -3025,6 +3066,1390 @@ components:
           type: string
           description: Last known outcome for OpenRouter calls (ok, error, unknown).
 
+    ActiveSourceInfo:
+      properties:
+        id:
+          type: string
+          title: Id
+        tender_url:
+          type: string
+          title: Tender Url
+        priority_score:
+          type: integer
+          title: Priority Score
+      type: object
+      required:
+      - id
+      - tender_url
+      - priority_score
+      title: ActiveSourceInfo
+    AddTargetRequest:
+      properties:
+        company_name:
+          type: string
+          title: Company Name
+        url:
+          type: string
+          title: Url
+        cron_interval_hours:
+          type: integer
+          title: Cron Interval Hours
+        target_type:
+          type: string
+          title: Target Type
+          default: jobs
+      type: object
+      required:
+      - company_name
+      - url
+      - cron_interval_hours
+      title: AddTargetRequest
+    AdminIngestUrlRequest:
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          title: Url
+        override_company:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Override Company
+        override_location:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Override Location
+      type: object
+      required:
+      - url
+      title: AdminIngestUrlRequest
+    AdminIngestUrlResponse:
+      properties:
+        job_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Id
+        status:
+          type: string
+          title: Status
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+        company:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Company
+        extraction_warnings:
+          items:
+            type: string
+          type: array
+          title: Extraction Warnings
+          default: []
+      type: object
+      required:
+      - status
+      title: AdminIngestUrlResponse
+    AdminJobDismissRequest:
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+          minLength: 3
+          title: Reason
+        reason_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason Code
+          description: Optional category (foreign_country, duplicate, spam, closed, low_quality, other)
+      type: object
+      required:
+      - reason
+      title: AdminJobDismissRequest
+    AdminScrapeLinkRequest:
+      properties:
+        url:
+          type: string
+          maxLength: 1000
+          title: Url
+      type: object
+      required:
+      - url
+      title: AdminScrapeLinkRequest
+    AdminScrapeLinkResponse:
+      properties:
+        jobs_found:
+          type: integer
+          title: Jobs Found
+        jobs_ingested:
+          type: integer
+          title: Jobs Ingested
+        details:
+          items:
+            type: string
+          type: array
+          title: Details
+      type: object
+      required:
+      - jobs_found
+      - jobs_ingested
+      - details
+      title: AdminScrapeLinkResponse
+    Body_import_companies_csv_api_v1_admin_companies_import_csv_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          title: File
+          description: Careers CSV (Company Name header required).
+      type: object
+      required:
+      - file
+      title: Body_import_companies_csv_api_v1_admin_companies_import_csv_post
+    Body_import_procurement_sources_csv_api_v1_admin_procurement_sources_import_csv_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          title: File
+          description: Tenders CSV (Organization Name header required).
+      type: object
+      required:
+      - file
+      title: Body_import_procurement_sources_csv_api_v1_admin_procurement_sources_import_csv_post
+    Body_import_tenders_csv_api_v1_admin_tenders_import_csv_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          title: File
+          description: Tenders CSV (see tenders_csv.py for schema).
+      type: object
+      required:
+      - file
+      title: Body_import_tenders_csv_api_v1_admin_tenders_import_csv_post
+    Body_submit_student_verification_api_v1_me_student_verification_post:
+      properties:
+        metadata:
+          type: string
+          title: Metadata
+          description: JSON-encoded StudentVerificationSubmit payload (institution_name required; course_of_study + expected_graduation_year
+            optional).
+        photo:
+          type: string
+          format: binary
+          title: Photo
+          description: Student ID photo — JPEG/PNG/WebP, max 5 MB.
+      type: object
+      required:
+      - metadata
+      - photo
+      title: Body_submit_student_verification_api_v1_me_student_verification_post
+    Body_upload_cv_photo_api_v1_me_cv_photo_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_upload_cv_photo_api_v1_me_cv_photo_post
+    BoosterPurchaseRequest:
+      properties:
+        sku:
+          type: string
+          title: Sku
+      type: object
+      required:
+      - sku
+      title: BoosterPurchaseRequest
+    BoosterPurchaseResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        transaction_id:
+          type: string
+          title: Transaction Id
+        reference:
+          type: string
+          title: Reference
+        amount_ngwee:
+          type: integer
+          title: Amount Ngwee
+      type: object
+      required:
+      - message
+      - transaction_id
+      - reference
+      - amount_ngwee
+      title: BoosterPurchaseResponse
+    BusinessProfileResponse:
+      properties:
+        company_name:
+          type: string
+          maxLength: 200
+          minLength: 2
+          title: Company Name
+        phone_number:
+          type: string
+          maxLength: 20
+          minLength: 10
+          title: Phone Number
+        industry_tags:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Industry Tags
+        operating_provinces:
+          items:
+            type: string
+          type: array
+          maxItems: 10
+          title: Operating Provinces
+        company_bio:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Company Bio
+        id:
+          type: string
+          title: Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - company_name
+      - phone_number
+      - id
+      - created_at
+      - updated_at
+      title: BusinessProfileResponse
+      description: Returned shape from GET / PUT.
+    BusinessProfileUpdate:
+      properties:
+        company_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 2
+          - type: 'null'
+          title: Company Name
+        phone_number:
+          anyOf:
+          - type: string
+            maxLength: 20
+            minLength: 10
+          - type: 'null'
+          title: Phone Number
+        industry_tags:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 20
+          - type: 'null'
+          title: Industry Tags
+        operating_provinces:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 10
+          - type: 'null'
+          title: Operating Provinces
+        company_bio:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Company Bio
+      additionalProperties: false
+      type: object
+      title: BusinessProfileUpdate
+      description: 'Payload for PUT /business-profile when a row already exists.
+
+
+        Every field optional — partial updates allowed. `extra=''forbid''` so
+
+        typos surface as 422 rather than silent no-ops.'
+    ConsumeBoosterRequest:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+      type: object
+      required:
+      - job_id
+      title: ConsumeBoosterRequest
+    CreateMatchShareResponse:
+      properties:
+        token:
+          type: string
+          title: Token
+          description: Short urlsafe token used in the share URL.
+        share_url:
+          type: string
+          title: Share Url
+          description: Canonical share URL the sender can forward.
+        is_new:
+          type: boolean
+          title: Is New
+          description: True if this call created a new share row, False if a prior share was reused.
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - token
+      - share_url
+      title: CreateMatchShareResponse
+      description: Returned from POST /api/v1/matches/{match_id}/share.
+    CsvImportResponse:
+      properties:
+        inserted:
+          type: integer
+          title: Inserted
+          default: 0
+        updated:
+          type: integer
+          title: Updated
+          default: 0
+        skipped:
+          type: integer
+          title: Skipped
+          default: 0
+        errors:
+          items:
+            $ref: '#/components/schemas/CsvImportErrorItem'
+          type: array
+          title: Errors
+          default: []
+      type: object
+      title: CsvImportResponse
+    CvPreferencesResponse:
+      properties:
+        cv_template_preference:
+          type: string
+          title: Cv Template Preference
+        cv_show_photo:
+          type: boolean
+          title: Cv Show Photo
+        has_photo:
+          type: boolean
+          title: Has Photo
+        photo_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Photo Url
+      type: object
+      required:
+      - cv_template_preference
+      - cv_show_photo
+      - has_photo
+      title: CvPreferencesResponse
+    CvPreferencesUpdate:
+      properties:
+        cv_template_preference:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cv Template Preference
+        cv_show_photo:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Cv Show Photo
+      type: object
+      title: CvPreferencesUpdate
+    CvTemplateMetaResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+        preview_url:
+          type: string
+          title: Preview Url
+        accent_color:
+          type: string
+          title: Accent Color
+      type: object
+      required:
+      - id
+      - display_name
+      - preview_url
+      - accent_color
+      title: CvTemplateMetaResponse
+    DeleteTargetRequest:
+      properties:
+        id:
+          type: string
+          title: Id
+      type: object
+      required:
+      - id
+      title: DeleteTargetRequest
+    EntitlementResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        user_id:
+          type: string
+          title: User Id
+        sku:
+          type: string
+          title: Sku
+        payment_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Id
+        status:
+          type: string
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        consumed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Consumed At
+      type: object
+      required:
+      - id
+      - user_id
+      - sku
+      - payment_id
+      - status
+      - created_at
+      - consumed_at
+      title: EntitlementResponse
+    ForceScrapeRequest:
+      properties:
+        id:
+          type: string
+          title: Id
+      type: object
+      required:
+      - id
+      title: ForceScrapeRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    JobIngestRequest:
+      properties:
+        api_key:
+          type: string
+          title: Api Key
+        jobs:
+          items:
+            type: object
+          type: array
+          title: Jobs
+      type: object
+      required:
+      - api_key
+      - jobs
+      title: JobIngestRequest
+      description: 'Payload from n8n''s Zambia Job Scraper workflow.
+
+
+        Auth is by shared secret in the body (settings.ingest_api_key) rather
+
+        than a header so the n8n HTTP Request node can use Predefined
+
+        Credential Type = None and just send JSON.
+
+
+        ``jobs`` is validated row-by-row in the ingest handler so one bad
+
+        scraper row never 422s the entire batch.'
+    JobIngestResponse:
+      properties:
+        ingested:
+          type: integer
+          title: Ingested
+        duplicates:
+          type: integer
+          title: Duplicates
+        merged:
+          type: integer
+          title: Merged
+          default: 0
+        skipped:
+          type: integer
+          title: Skipped
+          default: 0
+        errors:
+          items:
+            $ref: '#/components/schemas/JobIngestErrorItem'
+          type: array
+          title: Errors
+          default: []
+      type: object
+      required:
+      - ingested
+      - duplicates
+      title: JobIngestResponse
+    MergeRawSkillRequest:
+      properties:
+        raw_skill_id:
+          type: string
+          format: uuid
+          title: Raw Skill Id
+        canonical_skill_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Canonical Skill Name
+      type: object
+      required:
+      - raw_skill_id
+      - canonical_skill_name
+      title: MergeRawSkillRequest
+    MergeRawSkillResponse:
+      properties:
+        raw_skill_id:
+          type: string
+          format: uuid
+          title: Raw Skill Id
+        canonical_skill:
+          $ref: '#/components/schemas/CanonicalSkill'
+        mapping:
+          $ref: '#/components/schemas/RawSkillMapping'
+      type: object
+      required:
+      - raw_skill_id
+      - canonical_skill
+      - mapping
+      title: MergeRawSkillResponse
+    PendingRawSkillsResponse:
+      properties:
+        pending:
+          items:
+            $ref: '#/components/schemas/PendingRawSkillRow'
+          type: array
+          title: Pending
+      type: object
+      required:
+      - pending
+      title: PendingRawSkillsResponse
+    PhotoUploadResponse:
+      properties:
+        success:
+          type: boolean
+          title: Success
+        storage_path:
+          type: string
+          title: Storage Path
+      type: object
+      required:
+      - success
+      - storage_path
+      title: PhotoUploadResponse
+    ProcurementSourceListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ProcurementSourcePublic'
+          type: array
+          title: Items
+        next_offset:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Next Offset
+        total:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total
+      type: object
+      required:
+      - items
+      title: ProcurementSourceListResponse
+    ProcurementSourcePublic:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        slug:
+          type: string
+          title: Slug
+        industry:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Industry
+        provinces:
+          items:
+            type: string
+          type: array
+          title: Provinces
+          default: []
+        districts:
+          items:
+            type: string
+          type: array
+          title: Districts
+          default: []
+        website:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Website
+        tender_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tender Url
+        grant_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Grant Url
+        supplier_registration_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Supplier Registration Url
+        opportunity_types:
+          items:
+            type: string
+          type: array
+          title: Opportunity Types
+          default: []
+        update_frequency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Update Frequency
+        priority_score:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Priority Score
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Created At
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      title: ProcurementSourcePublic
+      description: Public shape for /procurement-sources.
+    PublicMatchCard:
+      properties:
+        title:
+          type: string
+          title: Title
+        company:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Company
+        location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location
+        score:
+          type: integer
+          maximum: 100.0
+          minimum: 0.0
+          title: Score
+          description: Match score 0-100.
+        matched_skills_count:
+          type: integer
+          minimum: 0.0
+          title: Matched Skills Count
+          default: 0
+        top_matched_skills:
+          items:
+            type: string
+          type: array
+          maxItems: 3
+          title: Top Matched Skills
+        sender_first_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender First Name
+        sender_referral_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender Referral Code
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - score
+      title: PublicMatchCard
+      description: 'Blurred public preview for the recipient at /m/<token>.
+
+
+        Intentionally minimal: no contact info, no match_id, no user_id.
+
+        Sender''s first name + referral_code are the only attribution data
+
+        surfaced, and they''re already public-by-design (referral_code is the
+
+        public invite identifier).'
+    ScrapeSourceResponse:
+      properties:
+        source_id:
+          type: string
+          title: Source Id
+        pdf_links_found:
+          type: integer
+          title: Pdf Links Found
+        tenders_inserted:
+          type: integer
+          title: Tenders Inserted
+        tenders_updated:
+          type: integer
+          title: Tenders Updated
+        errors:
+          items:
+            type: string
+          type: array
+          title: Errors
+      type: object
+      required:
+      - source_id
+      - pdf_links_found
+      - tenders_inserted
+      - tenders_updated
+      - errors
+      title: ScrapeSourceResponse
+    StudentVerificationAdminQueueResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/StudentVerificationAdminQueueItem'
+          type: array
+          title: Items
+        next_offset:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Next Offset
+        total:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total
+      type: object
+      required:
+      - items
+      title: StudentVerificationAdminQueueResponse
+      description: Paginated admin queue.
+    StudentVerificationApproveRequest:
+      properties:
+        institution_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Institution Name
+        reviewer_notes:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Reviewer Notes
+      additionalProperties: false
+      type: object
+      title: StudentVerificationApproveRequest
+      description: Admin approve payload — optional overrides for self-reported fields.
+    StudentVerificationRecord:
+      properties:
+        id:
+          type: string
+          title: Id
+        institution_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Institution Name
+        course_of_study:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Course Of Study
+        expected_graduation_year:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Expected Graduation Year
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+          title: Status
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+        photo_signed_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Photo Signed Url
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        reviewed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Reviewed At
+      type: object
+      required:
+      - id
+      - status
+      - created_at
+      title: StudentVerificationRecord
+      description: Per-attempt row from public.student_verifications.
+    StudentVerificationRejectRequest:
+      properties:
+        rejection_reason:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Rejection Reason
+        reviewer_notes:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Reviewer Notes
+      additionalProperties: false
+      type: object
+      required:
+      - rejection_reason
+      title: StudentVerificationRejectRequest
+      description: Admin reject payload — rejection_reason is shown to the user.
+    StudentVerificationStatusResponse:
+      properties:
+        is_student:
+          type: boolean
+          title: Is Student
+        student_verification_status:
+          anyOf:
+          - type: string
+            enum:
+            - pending
+            - approved
+            - rejected
+          - type: 'null'
+          title: Student Verification Status
+        latest:
+          anyOf:
+          - $ref: '#/components/schemas/StudentVerificationRecord'
+          - type: 'null'
+      type: object
+      required:
+      - is_student
+      - student_verification_status
+      title: StudentVerificationStatusResponse
+      description: 'Returned by GET /me/student-verification.
+
+
+        `latest` is None when the user has never submitted. When set, it
+
+        represents the most recent attempt (so a user who was rejected and
+
+        re-submitted sees the new pending row, not the old rejection).'
+    TenderIngestPdfRequest:
+      properties:
+        pdf_url:
+          type: string
+          title: Pdf Url
+        procuring_entity:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Procuring Entity
+        override_province:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Override Province
+        authenticity_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authenticity Status
+        source_url_override:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url Override
+      type: object
+      required:
+      - pdf_url
+      title: TenderIngestPdfRequest
+    TenderIngestPdfResponse:
+      properties:
+        inserted:
+          type: integer
+          title: Inserted
+        updated:
+          type: integer
+          title: Updated
+        skipped:
+          type: integer
+          title: Skipped
+        errors:
+          items:
+            type: string
+          type: array
+          title: Errors
+        tenders:
+          items:
+            $ref: '#/components/schemas/TenderIngestResult'
+          type: array
+          title: Tenders
+      type: object
+      required:
+      - inserted
+      - updated
+      - skipped
+      - errors
+      - tenders
+      title: TenderIngestPdfResponse
+    TenderIngestPipelineStartResponse:
+      properties:
+        run_id:
+          type: string
+          title: Run Id
+        status:
+          type: string
+          title: Status
+        started_at:
+          type: string
+          title: Started At
+        sources_queued:
+          type: integer
+          title: Sources Queued
+      type: object
+      required:
+      - run_id
+      - status
+      - started_at
+      - sources_queued
+      title: TenderIngestPipelineStartResponse
+    TenderIngestPipelineStatusResponse:
+      properties:
+        run_id:
+          type: string
+          title: Run Id
+        status:
+          type: string
+          title: Status
+        started_at:
+          type: string
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finished At
+        sources_queued:
+          type: integer
+          title: Sources Queued
+        tenders_inserted:
+          type: integer
+          title: Tenders Inserted
+        tenders_updated:
+          type: integer
+          title: Tenders Updated
+        errors_count:
+          type: integer
+          title: Errors Count
+      type: object
+      required:
+      - run_id
+      - status
+      - started_at
+      - sources_queued
+      - tenders_inserted
+      - tenders_updated
+      - errors_count
+      title: TenderIngestPipelineStatusResponse
+    TenderIngestRequest:
+      properties:
+        tenders:
+          items:
+            $ref: '#/components/schemas/TenderCreate'
+          type: array
+          title: Tenders
+      type: object
+      required:
+      - tenders
+      title: TenderIngestRequest
+    TenderIngestResponse:
+      properties:
+        ingested:
+          type: integer
+          title: Ingested
+        duplicates:
+          type: integer
+          title: Duplicates
+        errors:
+          items:
+            $ref: '#/components/schemas/TenderIngestErrorItem'
+          type: array
+          title: Errors
+      type: object
+      required:
+      - ingested
+      - duplicates
+      - errors
+      title: TenderIngestResponse
+    TenderListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TenderListItem'
+          type: array
+          title: Items
+        next_offset:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Next Offset
+        total:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total
+      type: object
+      required:
+      - items
+      title: TenderListResponse
+      description: 'Paginated list of tender cards.
+
+
+        next_offset is the offset to pass back for the next page; None when
+
+        the caller has reached the end. total is an estimate (Supabase head
+
+        count); may be omitted if the count call fails — clients should
+
+        treat None as "unknown".'
+    TenderResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        procuring_entity:
+          type: string
+          title: Procuring Entity
+        procuring_entity_verified:
+          type: boolean
+          title: Procuring Entity Verified
+          default: false
+        reference_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference Number
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        sector:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sector
+        tender_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tender Type
+        funding_source:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Funding Source
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        requirements:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requirements
+        scope_of_work:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Scope Of Work
+        eligibility_criteria:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Eligibility Criteria
+        evaluation_criteria:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Evaluation Criteria
+        bid_security_amount_ngwee:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Bid Security Amount Ngwee
+        bid_security_currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bid Security Currency
+        document_fee_ngwee:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Document Fee Ngwee
+        estimated_value_min_ngwee:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Estimated Value Min Ngwee
+        estimated_value_max_ngwee:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Estimated Value Max Ngwee
+        closing_date:
+          type: string
+          format: date-time
+          title: Closing Date
+        opening_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Opening Date
+        pre_bid_meeting_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Pre Bid Meeting At
+        province:
+          type: string
+          title: Province
+          default: National
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        contact_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Contact Name
+        contact_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Contact Email
+        contact_phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Contact Phone
+        document_urls:
+          anyOf:
+          - items:
+              type: object
+            type: array
+          - type: 'null'
+          title: Document Urls
+        authenticity_status:
+          type: string
+          enum:
+          - unverified
+          - verified
+          - suspicious
+          - fraudulent
+          title: Authenticity Status
+          default: unverified
+        authenticity_verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Authenticity Verified At
+        authenticity_notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authenticity Notes
+        tier_gated:
+          type: boolean
+          title: Tier Gated
+          default: false
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Created At
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - id
+      - title
+      - procuring_entity
+      - closing_date
+      title: TenderResponse
+      description: 'Full tender row, returned by GET /tenders/{id}.
+
+
+        Contact + document fields are PAID-TIER ONLY. The endpoint sets
+
+        them to None for free-tier or unauthenticated callers and sets
+
+        `tier_gated=True` so the frontend can render an upgrade prompt
+
+        instead of empty fields.'
+    ToggleTargetRequest:
+      properties:
+        id:
+          type: string
+          title: Id
+        is_active:
+          type: boolean
+          title: Is Active
+      type: object
+      required:
+      - id
+      - is_active
+      title: ToggleTargetRequest
+    _CanonicalizeRequest:
+      properties:
+        names:
+          items:
+            type: string
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Names
+      type: object
+      required:
+      - names
+      title: _CanonicalizeRequest
+    _CanonicalizeResponse:
+      properties:
+        resolved:
+          items:
+            $ref: '#/components/schemas/_CanonicalizeResult'
+          type: array
+          title: Resolved
+      type: object
+      required:
+      - resolved
+      title: _CanonicalizeResponse
+    _TenderImportResponse:
+      properties:
+        inserted:
+          type: integer
+          title: Inserted
+        updated:
+          type: integer
+          title: Updated
+        skipped:
+          type: integer
+          title: Skipped
+        errors:
+          items:
+            $ref: '#/components/schemas/_TenderImportErrorItem'
+          type: array
+          title: Errors
+      type: object
+      required:
+      - inserted
+      - updated
+      - skipped
+      - errors
+      title: _TenderImportResponse
 paths:
   /health:
     get:
@@ -3141,33 +4566,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthTokens' }
         '401': { description: Invalid OTP }
-
-  /referrals/click/{referral_ref}:
-    get:
-      operationId: trackReferralClick
-      summary: Log referral click and redirect to sign-up
-      tags: [Referrals]
-      parameters:
-        - name: referral_ref
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        '302':
-          description: Redirect to /auth with ref preserved
-
-  /referrals/dashboard:
-    get:
-      operationId: getReferralDashboard
-      summary: Referral stats, rewards, and milestone progress
-      tags: [Referrals]
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ReferralDashboard' }
-        '401': { description: Unauthorized }
 
   /profile:
     get:
@@ -3591,6 +4989,40 @@ paths:
               schema:
                 type: string
                 example: 'attachment; filename="companies.csv"'
+        '403': { description: Admin only }
+
+  /admin/companies/{slug}/logo:
+    post:
+      operationId: uploadCompanyLogo
+      tags: [Admin Companies]
+      summary: Upload or replace a company logo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, WebP, or SVG (max 2 MB).
+      responses:
+        '200':
+          description: Logo uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [storage_path, logo_url]
+                properties:
+                  storage_path: { type: string }
+                  logo_url: { type: string, nullable: true }
+        '404': { description: Company not found }
         '403': { description: Admin only }
 
   /admin/users:
@@ -4581,7 +6013,34 @@ paths:
               schema: { $ref: '#/components/schemas/BuildFromScratchResponse' }
         '422': { description: Validation error }
 
-  /companies:
+  /referrals/click/{referral_ref}:
+    get:
+      operationId: trackReferralClick
+      summary: Log referral click and redirect to sign-up
+      tags: [Referrals]
+      parameters:
+        - name: referral_ref
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to /auth with ref preserved
+
+  /referrals/dashboard:
+    get:
+      operationId: getReferralDashboard
+      summary: Referral stats, rewards, and milestone progress
+      tags: [Referrals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferralDashboard' }
+        '401': { description: Unauthorized }
+
+  /profile:
     get:
       operationId: listCompanies
       tags: [Companies]
@@ -4641,6 +6100,69 @@ paths:
               schema: { $ref: '#/components/schemas/CompanyJobsResponse' }
         '404':
           description: No active company with that slug.
+
+  /companies/sitemap:
+    get:
+      operationId: listCompaniesForSitemap
+      summary: Active company slugs for sitemap generation
+      tags: [Companies]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active company slugs with lastmod timestamps.
+        Used by the Next.js `/sitemap/companies.xml` route.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySitemapResponse' }
+
+  /tenders/sitemap:
+    get:
+      operationId: listTendersForSitemap
+      summary: Active tender IDs for sitemap generation
+      tags: [Tenders]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active tender IDs with lastmod timestamps.
+        Excludes suspicious and fraudulent listings.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
+
+  /tenders/{tender_id}/public:
+    get:
+      operationId: getTenderPublicPreview
+      tags: [Tenders]
+      security: []
+      description: |
+        SEO-safe tender preview for anonymous crawlers and share previews.
+        Omits contact details, documents, and eligibility/evaluation criteria.
+      parameters:
+        - { name: tender_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenderPublicPreview' }
+        '404':
+          description: Tender not found or not publicly listable.
+
+  /internships/sitemap:
+    get:
+      operationId: listInternshipsForSitemap
+      summary: Active internship job IDs for sitemap generation
+      tags: [Internships]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active internship job IDs with lastmod timestamps.
+        Applies the same publish gate as the main /jobs feed.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
 
   /jobs:
     get:
@@ -4816,7 +6338,7 @@ paths:
       summary: Generate tailored cover letter for a job
       description: |
         Uses the authenticated user's primary CV and the job description to
-        produce a 200–250 word cover letter via OpenAI. Persists to
+        produce a 200–250 word cover letter via OpenRouter (Claude/Gemini). Persists to
         generated_documents for dashboard history. Requires Professional
         tier or higher (superadmin bypass).
       tags: [Jobs]
@@ -4831,7 +6353,7 @@ paths:
         '403': { description: Professional tier required }
         '404': { description: Job not found }
         '422': { description: No CV uploaded }
-        '503': { description: OpenAI unavailable or rate limited }
+        '503': { description: LLM provider unavailable or rate limited }
 
   /jobs/{job_id}/save:
     post:
@@ -5049,11 +6571,28 @@ paths:
         '503':
           description: Matching RPC unavailable
 
-  /matches/refresh:
-    post:
-      operationId: refreshMatches
-      summary: Return cached nightly batch matches (live RPC fallback if none)
-      tags: [Matching]
+  /admin/funnel:
+    get:
+      operationId: adminFunnel
+      tags: [Admin]
+      summary: Activation funnel (registered → cv_uploaded → first_match_shown → apply_click)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, default: 14, minimum: 1, maximum: 90 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminFunnel' }
+        '403': { description: Superadmin only }
+
+  /admin/llm-cost-stats:
+    get:
+      operationId: adminLlmCostStats
+      tags: [Admin]
+      summary: Rolling LLM inference cost by model and feature
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: min_score, in: query, schema: { type: number, default: 50 } }
@@ -5246,26 +6785,6 @@ paths:
               schema: { $ref: '#/components/schemas/ReviewQueueAlertResponse' }
         '401': { description: Invalid admin or ingest API key }
 
-  /admin/trigger-renewal-reminders:
-    post:
-      operationId: triggerRenewalReminders
-      summary: Cron — send subscription renewal reminder emails
-      description: |
-        Emails paid users whose subscription_renews_at (or subscription_expires_at)
-        falls within the next 3 days. Uses Resend with per-user/day idempotency keys.
-      tags: [Admin Cron]
-      parameters:
-        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
-        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
-        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
-        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
-        '401': { description: Invalid admin or ingest API key }
-
   /admin/trigger-daily-digest-email:
     post:
       operationId: triggerDailyDigestEmail
@@ -5359,56 +6878,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
-        '401': { description: Invalid admin or ingest API key }
-
-  /admin/growth/content-factory:
-    post:
-      operationId: runContentFactory
-      summary: Generate daily AI content and auto-repost to WhatsApp Channel when enabled
-      tags: [Admin Growth]
-      parameters:
-        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
-        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
-        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
-        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  created: { type: integer }
-                  failed: { type: integer }
-                  skipped: { type: integer }
-                  channel_repost:
-                    type: object
-                    properties:
-                      published: { type: integer }
-                      skipped: { type: integer }
-                      failed: { type: integer }
-        '401': { description: Invalid admin or ingest API key }
-
-  /admin/growth/content-repost-channel:
-    post:
-      operationId: repostContentToChannel
-      summary: Publish unpublished content_posts to WhatsApp Channel
-      tags: [Admin Growth]
-      parameters:
-        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
-        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
-        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
-        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  published: { type: integer }
-                  skipped: { type: integer }
-                  failed: { type: integer }
         '401': { description: Invalid admin or ingest API key }
 
   /admin/growth-insights:
@@ -6211,3 +7680,2475 @@ paths:
           description: Invalid or missing X-Webhook-Token
         '503':
           description: Classifier infrastructure unavailable
+
+# --- Stage 4 backfill (auto-generated from FastAPI) ---
+  /jobs/ingest:
+    post:
+      tags:
+      - Jobs
+      summary: Ingest Jobs
+      description: 'Bulk-ingest jobs from the n8n scraper.
+
+
+        Auth: shared secret in body (`api_key`). Each job is processed
+
+        independently — a single bad row never fails the batch. Returns
+
+        `{ingested, duplicates, errors}` so the operator can triage from
+
+        the n8n execution view.
+
+
+        Dedup is by SHA-256 fingerprint of title|company|first-200-chars-desc
+
+        against the `job_fingerprints` table, or the LinkedIn numeric job ID
+
+        when the URL exposes one (PR F). Skills are linked through `skills`
+
+        then `skill_aliases` (fuzzy matches silently dropped — the AI parser
+
+        can emit noisy strings, and that''s preferable to 500-ing the row).'
+      operationId: ingest_jobs_api_v1_jobs_ingest_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobIngestRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BuildFromScratchResponse' }
+        '422': { description: Validation error }
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [Companies]
+      security: []
+      description: Public, paginated directory of active employer profiles.
+      parameters:
+        - { name: industry, in: query, schema: { type: string }, description: Exact industry match. }
+        - { name: province, in: query, schema: { type: string }, description: One of the 10 Zambian provinces; matches the company's provinces array. }
+        - name: employee_count_band
+          in: query
+          schema: { type: string, enum: [micro, small, medium, large, very_large, unknown] }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free-text name + summary search. }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyListResponse' }
+
+  /companies/{slug}:
+    get:
+      operationId: getCompanyBySlug
+      tags: [Companies]
+      security: []
+      description: Public employer profile detail (omits admin-only fields).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPublic' }
+        '404':
+          description: No active company with that slug.
+
+  /companies/{slug}/jobs:
+    get:
+      operationId: getCompanyJobs
+      tags: [Companies]
+      security: []
+      description: |
+        Publicly-listable jobs for a company, split into currently-open roles
+        and recently-closed/archived ones. Applies the same publish gate as
+        the main /jobs feed (apply contact present OR admin_published, and
+        not review-required).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+          description: Max rows returned per bucket (open / closed).
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyJobsResponse' }
+        '404':
+          description: No active company with that slug.
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [Jobs]
+      security: []
+      description: |
+        Public job discovery feed. Optional Bearer token enables `saved_only`.
+        Expired listings are hidden using the same 3-day grace window as the
+        frontend (`isJobHiddenFromUserFeed`): jobs with `closing_date` more than
+        three calendar days in the past are excluded unless `include_closed=true`.
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: location, in: query, schema: { type: string }, description: Case-insensitive substring match on jobs.location }
+        - { name: search, in: query, schema: { type: string }, description: Case-insensitive substring match across title, company, description }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [relevance, recent, closing]
+            default: recent
+        - name: skills
+          in: query
+          schema: { type: string }
+          description: Comma-separated skill names. OR semantics; resolves canonical names and skill_aliases.
+        - name: source
+          in: query
+          schema: { type: string }
+          description: Comma-separated source values (manual, scraper, ocr, partner). OR semantics.
+        - name: employment_type
+          in: query
+          schema: { type: string }
+          description: Comma-separated employment types. OR semantics (full_time, part_time, contract, freelance, internship, temporary).
+        - name: work_arrangement
+          in: query
+          schema: { type: string }
+          description: Comma-separated work arrangements. OR semantics (remote, hybrid, on_site).
+        - name: has_salary
+          in: query
+          schema: { type: boolean, default: false }
+          description: When true, only jobs with salary_min and/or salary_max set.
+        - name: saved_only
+          in: query
+          schema: { type: boolean, default: false }
+          description: When true, restrict to jobs saved by the authenticated user. Requires Bearer token.
+        - name: include_closed
+          in: query
+          schema: { type: boolean, default: false }
+          description: Deprecated alias for include_archived.
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+          description: When true, include archived jobs (hidden after 3-day post-close grace).
+        - name: closed_only
+          in: query
+          schema: { type: boolean, default: false }
+          description: When true, only recently closed and archived jobs (jobs page “Show closed” filter).
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /internships:
+    get:
+      tags:
+      - Internships
+      summary: List Internships
+      description: Public internship feed. No auth required.
+      operationId: list_internships_api_v1_internships_get
+      parameters:
+      - name: location
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Free-text location substring filter (city or province). Replaces the original `province` param — jobs.province
+            doesn't exist; location is a denormalised free-text field.
+          title: Location
+        description: Free-text location substring filter (city or province). Replaces the original `province` param — jobs.province
+          doesn't exist; location is a denormalised free-text field.
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: Free-text title/company search.
+          title: Q
+        description: Free-text title/company search.
+      - name: verified_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Reserved for a follow-up: filter to student-friendly postings once we tag them. No-op today.'
+          default: false
+          title: Verified Only
+        description: 'Reserved for a follow-up: filter to student-friendly postings once we tag them. No-op today.'
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tenders:
+    get:
+      tags:
+      - Tenders
+      summary: List Tenders
+      description: Public tender browse endpoint. No auth required.
+      operationId: list_tenders_api_v1_tenders_get
+      parameters:
+      - name: sector
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Exact sector match (Construction, ICT, Health, …).
+          title: Sector
+        description: Exact sector match (Construction, ICT, Health, …).
+      - name: tender_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Open, Selective, RFP, …
+          title: Tender Type
+        description: Open, Selective, RFP, …
+      - name: province
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Exact Zambian province match.
+          title: Province
+        description: Exact Zambian province match.
+      - name: authenticity_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - unverified
+            - verified
+            - suspicious
+            - fraudulent
+            type: string
+          - type: 'null'
+          description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
+            useful values for public clients are 'verified' and 'unverified'.
+          title: Authenticity Status
+        description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
+          useful values for public clients are 'verified' and 'unverified'.
+      - name: closing_within_days
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 365
+            minimum: 1
+          - type: 'null'
+          description: Only tenders closing within this many days from now.
+          title: Closing Within Days
+        description: Only tenders closing within this many days from now.
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: Free-text search across title + procuring_entity (ILIKE).
+          title: Q
+        description: Free-text search across title + procuring_entity (ILIKE).
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Admin-only knob; non-admins always see active-only.
+          default: false
+          title: Include Inactive
+        description: Admin-only knob; non-admins always see active-only.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tenders/matches:
+    get:
+      tags:
+      - Tenders
+      summary: Get Tender Matches
+      description: Calculate and return AI-matched procurement opportunities for the user's business profile.
+      operationId: get_tender_matches_api_v1_tenders_matches_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: object
+                type: array
+                title: Response Get Tender Matches Api V1 Tenders Matches Get
+      security:
+      - HTTPBearer: []
+  /tenders/ingest:
+    post:
+      tags:
+      - Tenders
+      summary: Ingest Tenders
+      description: 'Bulk-ingest tenders from n8n scraper.
+
+
+        Auth: X-INGEST-API-KEY / ADMIN_API_KEY header.
+
+        Returns details on ingested, duplicates, and errors.'
+      operationId: ingest_tenders_api_v1_tenders_ingest_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenderIngestRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderIngestResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tenders/{tender_id}:
+    get:
+      tags:
+      - Tenders
+      summary: Get Tender Detail
+      description: 'Tender detail. Requires auth.
+
+
+        Paid tier sees contact_*, document_urls, and full scope/criteria.
+
+        Free tier sees those fields nulled out with `tier_gated=True` so the
+
+        frontend can render an upgrade CTA in those slots.'
+      operationId: get_tender_detail_api_v1_tenders__tender_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: tender_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tender Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /business-profile:
+    get:
+      tags:
+      - Business Profile
+      summary: Get Business Profile
+      description: 'Read the authenticated user''s business profile.
+
+
+        404 if the user hasn''t created one yet — the frontend uses this to
+
+        decide whether to show the setup wizard vs the dashboard.'
+      operationId: get_business_profile_api_v1_business_profile_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessProfileResponse'
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - Business Profile
+      summary: Upsert Business Profile
+      description: 'Create or update the authenticated user''s business profile.
+
+
+        Idempotent upsert keyed on the user''s UUID. First call requires all
+
+        base fields (enforced via BusinessProfileCreate validation); subsequent
+
+        calls can be partial.'
+      operationId: upsert_business_profile_api_v1_business_profile_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessProfileUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+    delete:
+      tags:
+      - Business Profile
+      summary: Delete Business Profile
+      description: 'Clear the authenticated user''s business profile.
+
+
+        Hard delete — RLS keeps users from deleting anyone else''s. Used when a
+
+        user switches from B2B back to B2C usage and wants to remove the
+
+        profile entirely.'
+      operationId: delete_business_profile_api_v1_business_profile_delete
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+  /me/student-verification:
+    get:
+      tags:
+      - Student Verification
+      summary: Get Student Verification Status
+      description: Read the current student verification state for the authenticated user.
+      operationId: get_student_verification_status_api_v1_me_student_verification_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentVerificationStatusResponse'
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - Student Verification
+      summary: Submit Student Verification
+      description: "Submit a new student verification attempt.\n\nOn success:\n  - Inserts a 'pending' row into student_verifications.\n\
+        \  - Sets users.is_student=true and users.student_verification_status='pending'\n    so other endpoints can read the\
+        \ user's claim without joining.\n  - Returns the record with a 1-hour signed photo URL.\n\nA user may submit multiple\
+        \ attempts (e.g., after a rejection). Each\nattempt is its own row; the LATEST row drives the user's effective\nstatus."
+      operationId: submit_student_verification_api_v1_me_student_verification_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_submit_student_verification_api_v1_me_student_verification_post'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentVerificationRecord'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+    delete:
+      tags:
+      - Student Verification
+      summary: Cancel Pending Verification
+      description: 'Cancel a pending student verification attempt.
+
+
+        Only the most recent attempt is cancelable, and only while pending.
+
+        Approved attempts can''t be self-revoked (admin contact required).
+
+        Rejected attempts don''t need cancellation.
+
+
+        NOTE: response_class=Response is needed alongside the 204 status_code
+
+        in FastAPI 0.111+; see feedback_zedcv_fastapi_204_response_class.'
+      operationId: cancel_pending_verification_api_v1_me_student_verification_delete
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
+  /admin/student-verifications:
+    get:
+      tags:
+      - Admin Student Verifications
+      summary: List Queue
+      description: Paginated review queue. Joins user identity columns for display.
+      operationId: list_queue_api_v1_admin_student_verifications_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - pending
+            - approved
+            - rejected
+            type: string
+          - type: 'null'
+          description: Filter by status. Default is 'pending' (the active queue).
+          default: pending
+          title: Status
+        description: Filter by status. Default is 'pending' (the active queue).
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 25
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentVerificationAdminQueueResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/student-verifications/{verification_id}/approve:
+    post:
+      tags:
+      - Admin Student Verifications
+      summary: Approve Attempt
+      description: Approve a verification attempt. Idempotent — re-approving is a no-op.
+      operationId: approve_attempt_api_v1_admin_student_verifications__verification_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: verification_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Verification Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/StudentVerificationApproveRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentVerificationRecord'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/student-verifications/{verification_id}/reject:
+    post:
+      tags:
+      - Admin Student Verifications
+      summary: Reject Attempt
+      description: Reject a verification attempt with a reason shown to the user.
+      operationId: reject_attempt_api_v1_admin_student_verifications__verification_id__reject_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: verification_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Verification Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentVerificationRejectRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentVerificationRecord'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /procurement-sources:
+    get:
+      tags:
+      - Procurement Sources
+      summary: List Procurement Sources
+      description: Public list. Sorted by priority_score DESC.
+      operationId: list_procurement_sources_api_v1_procurement_sources_get
+      parameters:
+      - name: industry
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Industry
+      - name: province
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Province
+      - name: opportunity_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: One of e.g. Tenders, EOI, Consultancy, Accreditation.
+          title: Opportunity Type
+        description: One of e.g. Tenders, EOI, Consultancy, Accreditation.
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: Free-text name search.
+          title: Q
+        description: Free-text name search.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 24
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcurementSourceListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /procurement-sources/{slug}:
+    get:
+      tags:
+      - Procurement Sources
+      summary: Get Procurement Source By Slug
+      operationId: get_procurement_source_by_slug_api_v1_procurement_sources__slug__get
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcurementSourcePublic'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/companies/import-csv:
+    post:
+      tags:
+      - Admin Companies
+      summary: Import Companies Csv
+      operationId: import_companies_csv_api_v1_admin_companies_import_csv_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_import_companies_csv_api_v1_admin_companies_import_csv_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsvImportResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/procurement-sources/import-csv:
+    post:
+      tags:
+      - Admin Companies
+      summary: Import Procurement Sources Csv
+      operationId: import_procurement_sources_csv_api_v1_admin_procurement_sources_import_csv_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_import_procurement_sources_csv_api_v1_admin_procurement_sources_import_csv_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsvImportResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/tenders/import-csv:
+    post:
+      tags:
+      - Admin Tenders
+      summary: Import Tenders Csv
+      operationId: import_tenders_csv_api_v1_admin_tenders_import_csv_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_import_tenders_csv_api_v1_admin_tenders_import_csv_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/_TenderImportResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/tenders/ingest-pdf:
+    post:
+      tags:
+      - Admin Tenders
+      summary: Ingest Tender Pdf
+      operationId: ingest_tender_pdf_api_v1_admin_tenders_ingest_pdf_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenderIngestPdfRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderIngestPdfResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/tenders/scrape-source/{source_id}:
+    post:
+      tags:
+      - Admin Tenders
+      summary: Scrape Source
+      operationId: scrape_source_api_v1_admin_tenders_scrape_source__source_id__post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Source Id
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScrapeSourceResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/procurement-sources/active:
+    get:
+      tags:
+      - Admin Tenders
+      summary: List Active Procurement Sources
+      operationId: list_active_procurement_sources_api_v1_admin_procurement_sources_active_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActiveSourceInfo'
+                title: Response List Active Procurement Sources Api V1 Admin Procurement Sources Active Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/tenders/ingest-pipeline:
+    post:
+      tags:
+      - Admin Tenders
+      summary: Start Ingest Pipeline
+      operationId: start_ingest_pipeline_api_v1_admin_tenders_ingest_pipeline_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderIngestPipelineStartResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/tenders/ingest-pipeline/{run_id}:
+    get:
+      tags:
+      - Admin Tenders
+      summary: Get Ingest Pipeline Status
+      operationId: get_ingest_pipeline_status_api_v1_admin_tenders_ingest_pipeline__run_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Run Id
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderIngestPipelineStatusResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /matches/{match_id}/share:
+    post:
+      tags:
+      - Match cards
+      summary: Create Match Share
+      description: Create or reuse a public share token for one of the caller's matches.
+      operationId: create_match_share_api_v1_matches__match_id__share_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: match_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Match Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateMatchShareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /match-cards/{token}:
+    get:
+      tags:
+      - Match cards
+      summary: Get Match Card
+      description: Public, no-auth preview for a shared match.
+      operationId: get_match_card_api_v1_match_cards__token__get
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicMatchCard'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /cv/templates:
+    get:
+      tags:
+      - CV Templates
+      summary: Get Templates
+      description: Get static list of available CV templates (no auth required).
+      operationId: get_templates_api_v1_cv_templates_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CvTemplateMetaResponse'
+                type: array
+                title: Response Get Templates Api V1 Cv Templates Get
+  /me/cv-preferences:
+    get:
+      tags:
+      - CV Templates
+      summary: Get Cv Preferences
+      description: Read CV style preference, photo visibility toggle, and has_photo status.
+      operationId: get_cv_preferences_api_v1_me_cv_preferences_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CvPreferencesResponse'
+      security:
+      - HTTPBearer: []
+    patch:
+      tags:
+      - CV Templates
+      summary: Update Cv Preferences
+      description: Update CV template preference or photo visibility toggle.
+      operationId: update_cv_preferences_api_v1_me_cv_preferences_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CvPreferencesUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CvPreferencesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /me/cv/photo:
+    post:
+      tags:
+      - CV Templates
+      summary: Upload Cv Photo
+      description: Upload or replace user profile photo for CV templates.
+      operationId: upload_cv_photo_api_v1_me_cv_photo_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_cv_photo_api_v1_me_cv_photo_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RenewalReminderSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-weekly-digest-email:
+    post:
+      operationId: triggerWeeklyDigestEmail
+      summary: Cron — weekly email roundup (alert_frequency=weekly)
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-weekly-digest-whatsapp:
+    post:
+      operationId: triggerWeeklyDigestWhatsapp
+      summary: Cron — weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/content-factory:
+    post:
+      operationId: runContentFactory
+      summary: Generate daily AI content and auto-repost to WhatsApp Channel when enabled
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: integer }
+                  failed: { type: integer }
+                  skipped: { type: integer }
+                  channel_repost:
+                    type: object
+                    properties:
+                      published: { type: integer }
+                      skipped: { type: integer }
+                      failed: { type: integer }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/content-repost-channel:
+    post:
+      operationId: repostContentToChannel
+      summary: Publish unpublished content_posts to WhatsApp Channel
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  published: { type: integer }
+                  skipped: { type: integer }
+                  failed: { type: integer }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth-insights:
+    get:
+      operationId: getGrowthInsights
+      summary: Behavioral stats for n8n social content automation
+      description: |
+        Returns shareable labor-market hooks (applications this week, new jobs today,
+        closing soon, latest jobs) for WhatsApp Channel / Facebook Group posts.
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-daily-digest:
+    get:
+      tags:
+      - CV Templates
+      summary: Get Preview Html
+      description: Render and return the compiled CV HTML page (auth-gated to owner).
+      operationId: get_preview_html_api_v1_cv_generations__generation_id__preview_html_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: generation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Generation Id
+      - name: template_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Template Id
+      - name: show_photo
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Show Photo
+      - name: token
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/html:
+              schema:
+                type: string
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /cv/generations/{generation_id}/preview-pdf:
+    get:
+      tags:
+      - CV Templates
+      summary: Get Preview Pdf
+      description: Compile and return the CV as an A4 PDF (auth-gated to owner).
+      operationId: get_preview_pdf_api_v1_cv_generations__generation_id__preview_pdf_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: generation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Generation Id
+      - name: template_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Template Id
+      - name: show_photo
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Show Photo
+      - name: token
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /boosters:
+    get:
+      tags:
+      - Boosters
+      summary: List Boosters
+      description: Returns user's active and consumed entitlements.
+      operationId: list_boosters_api_v1_boosters_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/EntitlementResponse'
+                type: array
+                title: Response List Boosters Api V1 Boosters Get
+      security:
+      - HTTPBearer: []
+  /boosters/purchase:
+    post:
+      tags:
+      - Boosters
+      summary: Purchase Booster
+      description: Initiates a Lenco checkout for a booster. Creates a pending payment and entitlement.
+      operationId: purchase_booster_api_v1_boosters_purchase_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoosterPurchaseRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoosterPurchaseResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /boosters/{id}/consume:
+    post:
+      tags:
+      - Boosters
+      summary: Consume Booster
+      description: Uses one charge, applies the CV boost.
+      operationId: consume_booster_api_v1_boosters__id__consume_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsumeBoosterRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/cv-queue/drain:
+    post:
+      tags:
+      - Admin
+      summary: Drain Cv Queue
+      description: 'Drain the cv_upload_queue — process rows that were queued when
+
+        /cv/upload hit Gemini''s rate cap.
+
+
+        Called manually after a quota reset OR scheduled via n8n cron at
+
+        00:05 UTC daily. Idempotent: each row is marked ''processing'' before
+
+        work starts, so a re-entrant call won''t double-process. Bumps the
+
+        `attempts` counter; after attempts >= 5 we mark ''failed'' and stop
+
+        retrying so the queue doesn''t grow forever on a stuck row.
+
+
+        Returns per-row status. Errors don''t fail the batch — each row''s
+
+        failure is captured in its own row''s error_message.'
+      operationId: drain_cv_queue_api_v1_admin_cv_queue_drain_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Max queue rows to drain in this call
+          default: 20
+          title: Limit
+        description: Max queue rows to drain in this call
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/waha/bootstrap-session:
+    post:
+      tags:
+      - Admin
+      summary: Bootstrap Waha Session Endpoint
+      description: 'Manually trigger the WAHA session bootstrap.
+
+
+        The backend already runs this on startup, but if WAHA restarts
+
+        mid-runtime (container crash, OOM, manual `docker compose restart waha`),
+
+        the startup hook won''t re-fire and OTP delivery will start returning
+
+        503s. This endpoint lets admin re-run the bootstrap without restarting
+
+        the backend.
+
+
+        Returns `{ok: bool, session: str}`. Safe to call any time — the
+
+        underlying function is idempotent (no-op if session is already
+
+        WORKING).'
+      operationId: bootstrap_waha_session_endpoint_api_v1_admin_waha_bootstrap_session_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: session
+        in: query
+        required: false
+        schema:
+          type: string
+          description: WAHA session name to ensure WORKING
+          default: default
+          title: Session
+        description: WAHA session name to ensure WORKING
+      - name: timeout
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 120
+          minimum: 5
+          description: Max seconds to wait for WORKING
+          default: 45
+          title: Timeout
+        description: Max seconds to wait for WORKING
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/jobs/backfill-html-strip:
+    post:
+      tags:
+      - Admin
+      summary: Backfill Jobs Html Strip
+      description: 'One-shot backfill: sanitize HTML in existing jobs.description rows.
+
+
+        The 2026-05-13 slice added `_strip_html` to ingest_jobs and create_job
+
+        so all NEW rows land as plain text. Existing rows from before that
+
+        deploy still contain raw HTML (Quill markup, `<p>` tags, etc.) which
+
+        renders as visible markup on the /jobs/[id] standalone page because
+
+        whitespace-pre-wrap doesn''t parse HTML.
+
+
+        This endpoint scans up to `limit` rows where description still
+
+        contains `<` or `>` and rewrites them through the same sanitizer.
+
+        Idempotent: a row whose cleaned text equals the original is skipped.
+
+
+        Returns counts so the operator knows how many rows were touched and
+
+        whether another pass is needed.'
+      operationId: backfill_jobs_html_strip_api_v1_admin_jobs_backfill_html_strip_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 2000
+          minimum: 1
+          description: Max rows to scan per call
+          default: 500
+          title: Limit
+        description: Max rows to scan per call
+      - name: dry_run
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: If true, count rows that would change but don't write
+          default: false
+          title: Dry Run
+        description: If true, count rows that would change but don't write
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/jobs/bulk-deactivate-expired:
+    post:
+      tags:
+      - Admin
+      summary: Bulk Deactivate Expired
+      description: Run the existing deactivate_expired_jobs RPC and return count affected.
+      operationId: bulk_deactivate_expired_api_v1_admin_jobs_bulk_deactivate_expired_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /admin/jobs/{job_id}/hard-delete:
+    delete:
+      tags:
+      - Admin
+      summary: Hard Delete Job
+      description: 'Permanently delete a job and ALL referencing rows (matches, saved_jobs, etc).
+
+        Destructive — admin only. Use sparingly; prefer soft-deactivate via is_active=false.'
+      operationId: hard_delete_job_api_v1_admin_jobs__job_id__hard_delete_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/re-embed:
+    post:
+      tags:
+      - Admin
+      summary: Re Embed All
+      description: 'Re-embed existing jobs and/or CVs with the current EMBEDDING_MODEL.
+
+
+        Why this exists: the catalog accumulated embeddings from
+
+        text-embedding-004 (retired May 2026) and gemini-embedding-001. Two
+
+        different coordinate spaces in the same vector(768) column makes
+
+        cosine similarity nonsense. This endpoint rebuilds all embeddings
+
+        using the model that''s currently configured (settings.embedding_model),
+
+        so every row lives in the same space.
+
+
+        Safe to run multiple times — it just overwrites. Idempotent within
+
+        a single embedding model. Rate-limited by Gemini''s free tier at
+
+        1500 req/min, so a typical 100-row pass takes ~5 seconds.'
+      operationId: re_embed_all_api_v1_admin_re_embed_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: target
+        in: query
+        required: false
+        schema:
+          type: string
+          description: 'One of: jobs, cvs, all'
+          default: all
+          title: Target
+        description: 'One of: jobs, cvs, all'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 2000
+          minimum: 1
+          description: Cap on rows to re-embed in this call
+          default: 200
+          title: Limit
+        description: Cap on rows to re-embed in this call
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/capacity:
+    get:
+      tags:
+      - Admin
+      summary: Get Capacity
+      description: "Capacity gauges across the free-tier ceilings we actually have.\n\nReturns a uniform shape per resource:\n\
+        \  { used: int, ceiling: int, pct: float, status: \"ok\"|\"warn\"|\"crit\" }\n\nThresholds: warn >= 75%, crit >= 85%.\
+        \ The frontend can render these\nas traffic-light bars and alert when any goes crit. Sentry alerting\ncan be wired to\
+        \ log a structured event when pct >= 85.\n\nToday this is a snapshot endpoint; the long-term play is a Prometheus\n\
+        /metrics endpoint (see task #45 in the queue) but JSON is enough for\nthe admin dashboard. All counts come from cheap\
+        \ queries — no scans."
+      operationId: get_capacity_api_v1_admin_capacity_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /admin/users/{user_id}/role:
+    patch:
+      tags:
+      - Admin
+      summary: Update User Role
+      operationId: update_user_role_api_v1_admin_users__user_id__role_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/jobs/{job_id}/re-enrich:
+    post:
+      tags:
+      - Admin
+      summary: Admin Re Enrich Job
+      description: 'Force-enrich a single job RIGHT NOW. Useful for admin curation
+
+        when a scraped row has a thin description that didn''t pick up
+
+        via the 6h cron. Calls the same service the cron does, but for
+
+        one row only (clears deep_enriched_at first so the row is
+
+        eligible).'
+      operationId: admin_re_enrich_job_api_v1_admin_jobs__job_id__re_enrich_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/skills/canonicalize:
+    post:
+      tags:
+      - Admin
+      summary: Canonicalize Skills
+      description: 'Resolve a batch of skill names through the production resolver.
+
+
+        Returns one row per input — the canonical `skills.id` it mapped to
+
+        (or null if the input normalized to an empty string). When the
+
+        resolver hits Pass 4 (auto-insert), a new row IS created in
+
+        `skills` and the analytics event fires — so this endpoint has
+
+        side effects. Use against duplicates you want to merge, not against
+
+        arbitrary user-typed input.
+
+
+        Single batch reuses one in-memory cache, so passing the same name
+
+        twice is one resolve call.'
+      operationId: canonicalize_skills_api_v1_admin_skills_canonicalize_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/_CanonicalizeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/_CanonicalizeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/scrape-link:
+    post:
+      tags:
+      - Admin
+      summary: Admin Scrape Link
+      description: Manually fetch and ingest jobs from a URL.
+      operationId: admin_scrape_link_api_v1_admin_scrape_link_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminScrapeLinkRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminScrapeLinkResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/jobs/ingest-url:
+    post:
+      tags:
+      - Admin
+      summary: Admin Jobs Ingest Url
+      description: Manually fetch and ingest a single job from a URL (PR M).
+      operationId: admin_jobs_ingest_url_api_v1_admin_jobs_ingest_url_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminIngestUrlRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminIngestUrlResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/skills/pending:
+    get:
+      tags:
+      - Admin
+      summary: List Pending Raw Skills
+      description: Raw scraper skills awaiting canonical mapping (by occurrences desc).
+      operationId: list_pending_raw_skills_api_v1_admin_skills_pending_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingRawSkillsResponse'
+      security:
+      - HTTPBearer: []
+  /admin/skills/merge:
+    post:
+      tags:
+      - Admin
+      summary: Merge Raw Skill
+      description: Map a raw skill row to a canonical name (create canonical if missing).
+      operationId: merge_raw_skill_api_v1_admin_skills_merge_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeRawSkillRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeRawSkillResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/referrals/config:
+    get:
+      tags:
+      - Admin Referrals
+      summary: Get Referral Config
+      operationId: get_referral_config_api_v1_admin_referrals_config_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /admin/referrals/payouts:
+    get:
+      tags:
+      - Admin Referrals
+      summary: Get Pending Payouts
+      operationId: get_pending_payouts_api_v1_admin_referrals_payouts_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /admin/referrals/payouts/{reward_id}/mark-paid:
+    post:
+      tags:
+      - Admin Referrals
+      summary: Mark Payout Paid
+      operationId: mark_payout_paid_api_v1_admin_referrals_payouts__reward_id__mark_paid_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: reward_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Reward Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/referrals/config/{config_id}:
+    patch:
+      tags:
+      - Admin Referrals
+      summary: Update Referral Config
+      operationId: update_referral_config_api_v1_admin_referrals_config__config_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: config_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Config Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/review-jobs/{job_id}/dismiss:
+    post:
+      tags:
+      - Admin
+      summary: Dismiss Review Queue Job
+      description: Dismiss a job from the review queue with a reason.
+      operationId: dismiss_review_queue_job_api_v1_admin_review_jobs__job_id__dismiss_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminJobDismissRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/scrape-targets/list:
+    get:
+      tags:
+      - Admin Scrape Targets
+      summary: List Targets
+      operationId: list_targets_api_v1_admin_scrape_targets_list_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: object
+                type: array
+                title: Response List Targets Api V1 Admin Scrape Targets List Get
+      security:
+      - HTTPBearer: []
+  /admin/scrape-targets/add:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Add Target
+      operationId: add_target_api_v1_admin_scrape_targets_add_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddTargetRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Add Target Api V1 Admin Scrape Targets Add Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/scrape-targets/toggle:
+    patch:
+      tags:
+      - Admin Scrape Targets
+      summary: Toggle Target
+      operationId: toggle_target_api_v1_admin_scrape_targets_toggle_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToggleTargetRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Toggle Target Api V1 Admin Scrape Targets Toggle Patch
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /admin/scrape-targets/delete:
+    delete:
+      tags:
+      - Admin Scrape Targets
+      summary: Delete Target
+      operationId: delete_target_api_v1_admin_scrape_targets_delete_delete
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteTargetRequest'
+        required: true
+      responses:
+        '200':
+          description: Subscription activated
+        '202':
+          description: Payment processing
+
+  /employers/jobs:
+    post:
+      operationId: employerCreateJob
+      summary: Create a draft job listing (publish after K500 payment)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobCreateBody' }
+      responses:
+        '201':
+          description: Draft job created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerJobRow' }
+        '409':
+          description: Duplicate listing
+    get:
+      operationId: employerListJobs
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Employer's job listings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerJobListResponse' }
+
+  /employers/jobs/{job_id}/checkout:
+    post:
+      operationId: employerJobCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lenco widget checkout parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerJobCheckoutResponse' }
+        '409':
+          description: Listing already published
+
+  /employers/jobs/{job_id}/verify-payment:
+    post:
+      operationId: employerJobVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Listing published
+        '202':
+          description: Payment processing
+
+  /webhooks/dpo:
+    post:
+      operationId: dpoWebhook
+      tags: [Webhooks]
+      responses:
+        '200': { description: Webhook processed }
+
+  /webhooks/whatsapp:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Trigger Scrape
+      description: Trigger the dynamic scrape targets that are past their cron interval.
+      operationId: trigger_scrape_api_v1_admin_scrape_targets_trigger_post
+      responses:
+        '200': { description: Webhook processed }
+
+  /intake/cv:
+    post:
+      operationId: intakeCv
+      summary: Inbound CV intake (WhatsApp/email-first flow, n8n-forwarded)
+      description: |
+        F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
+        inbound WhatsApp document, resolves the matching existing user by
+        phone/email, runs the parse → embed → store → match pipeline, and
+        fires the immediate "your matches are in" WhatsApp congratulations.
+
+        Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
+        (same service credential as the scraper ingest path).
+
+        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        response `status` is `not_registered` so the caller can reply with a
+        sign-up link.
+      tags: [Intake]
+      security:
+        - bearerAuth: []
+        - adminApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                phone: { type: string, description: "Sender phone; normalised to +260XXXXXXXXX" }
+                email: { type: string }
+                send_ack: { type: boolean, default: true, description: "Send the 'got your CV' receipt first" }
+      responses:
+        '200':
+          description: |
+            Always 200 with a `status` discriminator. `matched` on success;
+            otherwise one of not_registered | no_contact | unsupported_type |
+            too_large | no_text | busy | failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakeCvResponse' }
+        '401': { description: Missing/invalid service credential }
+        '403': { description: Not authorised }
+
+  /whatsapp/scraper-webhook:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Force Scrape Target
+      description: Force an immediate scrape for a specific target, regardless of interval.
+      operationId: force_scrape_target_api_v1_admin_scrape_targets_force_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForceScrapeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Force Scrape Target Api V1 Admin Scrape Targets Force Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /webhooks/lenco:
+    post:
+      tags:
+      - Webhooks
+      summary: Lenco Webhook
+      description: 'Process Lenco v2 webhooks with HMAC-SHA512 signature verification.
+
+
+        Signature key: sha256(LENCO_API_KEY).hexdigest() per Lenco docs (stored as
+
+        LENCO_WEBHOOK_SECRET in production). Handles collection.successful,
+
+        collection.failed, and collection.settled.'
+      operationId: lenco_webhook_api_v1_webhooks_lenco_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /test-error:
+    get:
+      summary: Test Error
+      operationId: test_error_api_v1_test_error_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}

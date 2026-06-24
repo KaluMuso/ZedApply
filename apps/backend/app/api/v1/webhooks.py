@@ -653,6 +653,14 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
         # Lenco stops retrying.
         return {"status": "no_company_ref"}
 
+    from app.services.employer_lenco_webhook import (
+        is_employer_lenco_reference,
+        process_employer_lenco_webhook,
+    )
+
+    if is_employer_lenco_reference(company_ref):
+        return await process_employer_lenco_webhook(supabase, fields, payload)
+
     from app.services.lenco_payment_ref import (
         ensure_pending_payment_for_widget_ref,
         find_lenco_payment_row,
