@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.core.deps import get_supabase, get_current_user_id
 from app.core.rate_limit import limiter
+from app.lib.supabase_resilience import execute_with_retry
 from app.schemas.subscription import (
     Subscription,
     PaymentInitiate,
@@ -30,8 +31,8 @@ async def get_subscription(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
-    result = (
-        supabase.table("subscriptions")
+    result = execute_with_retry(
+        lambda: supabase.table("subscriptions")
         .select("*")
         .eq("user_id", user_id)
         .single()
@@ -45,8 +46,8 @@ async def get_subscription(
     tier = sub["tier"]
     matches_limit = await get_effective_match_limit(user_id, supabase)
 
-    user_row = (
-        supabase.table("users")
+    user_row = execute_with_retry(
+        lambda: supabase.table("users")
         .select("welcome_match_bonus, welcome_match_bonus_until")
         .eq("id", user_id)
         .limit(1)

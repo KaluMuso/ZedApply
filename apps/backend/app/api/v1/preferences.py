@@ -17,6 +17,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.deps import get_supabase, get_current_user_id
+from app.lib.supabase_resilience import execute_with_retry
 from app.schemas.preferences import (
     JobPreferences,
     JobPreferencesUpdate,
@@ -171,8 +172,8 @@ def _get_or_create_row(user_id: str, supabase) -> dict[str, Any]:
     404. Idempotent — the INSERT uses upsert(ignore_duplicates) so a
     racing call doesn't 23505.
     """
-    existing = (
-        supabase.table("user_preferences").select("*").eq("user_id", user_id).limit(1).execute()
+    existing = execute_with_retry(
+        lambda: supabase.table("user_preferences").select("*").eq("user_id", user_id).limit(1).execute()
     )
     if existing.data:
         return existing.data[0]
@@ -189,8 +190,8 @@ def _get_or_create_row(user_id: str, supabase) -> dict[str, Any]:
         # genuinely wrong.
         logger.warning("user_preferences upsert raced: %s", exc)
 
-    refreshed = (
-        supabase.table("user_preferences").select("*").eq("user_id", user_id).limit(1).execute()
+    refreshed = execute_with_retry(
+        lambda: supabase.table("user_preferences").select("*").eq("user_id", user_id).limit(1).execute()
     )
     if not refreshed.data:
         raise HTTPException(

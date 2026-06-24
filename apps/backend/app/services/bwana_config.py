@@ -9,6 +9,7 @@ from typing import Any
 
 from supabase import Client
 
+from app.lib.supabase_resilience import execute_with_retry
 from app.schemas.bwana_config import BwanaConfig, FaqIntentItem
 from app.services.bwana_faq_custom import faq_intents_for_db, parse_faq_intents_json
 from app.services.matching_weights_copy import (
@@ -91,8 +92,8 @@ def get_bwana_config(supabase: Client, *, force: bool = False) -> BwanaConfig:
         return _cache["config"]
 
     try:
-        resp = (
-            supabase.table("bwana_platform_config")
+        resp = execute_with_retry(
+            lambda: supabase.table("bwana_platform_config")
             .select("*")
             .eq("id", 1)
             .limit(1)

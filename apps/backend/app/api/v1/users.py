@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 
 from app.core.deps import get_current_user_id, get_supabase
+from app.lib.supabase_resilience import execute_with_retry
 from app.schemas.application_status import (
     ApplicationStatus,
     ApplicationStatusResponse,
@@ -99,8 +100,8 @@ async def list_saved_jobs(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
-    rows = (
-        supabase.table("saved_jobs")
+    rows = execute_with_retry(
+        lambda: supabase.table("saved_jobs")
         .select(
             "application_status, status_updated_at, application_notes, interview_date, "
             "created_at, jobs(*, job_skills(skills(name)))"
@@ -261,8 +262,8 @@ async def get_auto_match_preferences(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
-    result = (
-        supabase.table("users")
+    result = execute_with_retry(
+        lambda: supabase.table("users")
         .select("auto_match_enabled, notification_channels")
         .eq("id", user_id)
         .single()
