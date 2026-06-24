@@ -3,7 +3,7 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, status
 
-from app.core.admin_auth import require_admin_api_key
+from app.core.admin_auth import require_cron_api_key
 from app.core.config import Settings, get_settings
 from app.core.deps import get_supabase
 from app.schemas.admin import (
@@ -34,7 +34,7 @@ def _require_cron_auth(
     ingest_api_key: str | None,
     x_ingest_api_key: str | None,
 ) -> None:
-    require_admin_api_key(
+    require_cron_api_key(
         settings,
         admin_api_key=admin_api_key,
         x_admin_api_key=x_admin_api_key,

@@ -76,6 +76,8 @@ class TestLencoProductionStartup:
         monkeypatch.setenv("LENCO_WEBHOOK_SECRET", webhook_secret)
         monkeypatch.setenv("LENCO_API_KEY", api_key)
         monkeypatch.setenv("LENCO_PUBLIC_KEY", "pub-prod-key")
+        monkeypatch.setenv("WAHA_WEBHOOK_SECRET", "waha-prod-secret")
+        monkeypatch.setenv("WHATSAPP_SCRAPER_WEBHOOK_TOKEN", "scraper-prod-token")
         _clear_settings_cache()
 
         app = create_app()
