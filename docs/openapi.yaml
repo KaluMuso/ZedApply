@@ -4018,6 +4018,62 @@ components:
         represents the most recent attempt (so a user who was rejected and
 
         re-submitted sees the new pending row, not the old rejection).'
+    TrainingInstitutionRow:
+      type: object
+      required: [id, name, slug, institution_type, is_verified]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        institution_type:
+          type: string
+          enum: [teveta, technical_college, trade_school, youth_resource_centre, government_program, nap_apprenticeship]
+        province: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        programs:
+          type: array
+          items: { type: string }
+        is_verified: { type: boolean }
+    InstitutionDashboardStats:
+      type: object
+      required: [institution_id, institution_name, total_students, placement_rate_pct]
+      properties:
+        institution_id: { type: string, format: uuid }
+        institution_name: { type: string }
+        total_students: { type: integer }
+        placement_rate_pct: { type: number }
+        matched_count: { type: integer }
+        placed_count: { type: integer }
+        employed_count: { type: integer }
+        pending_count: { type: integer }
+        avg_time_to_placement_days: { type: number, nullable: true }
+        top_trades:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              count: { type: integer }
+        sector_demand:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              count: { type: integer }
+    CohortImportResult:
+      type: object
+      required: [import_id, cohort_id, status, row_count, processed_count, error_count]
+      properties:
+        import_id: { type: string }
+        cohort_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, processing, completed, failed] }
+        row_count: { type: integer }
+        processed_count: { type: integer }
+        error_count: { type: integer }
+        errors:
+          type: array
+          items: { type: string }
     TenderIngestPdfRequest:
       properties:
         pdf_url:
@@ -8339,6 +8395,180 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /institutions:
+    get:
+      tags: [Institutions]
+      summary: List training institutions
+      description: TEVETA colleges, trade schools, youth centres, and NAP programs.
+      operationId: list_institutions
+      parameters:
+        - name: institution_type
+          in: query
+          schema:
+            type: string
+            enum: [teveta, technical_college, trade_school, youth_resource_centre, government_program, nap_apprenticeship]
+        - name: province
+          in: query
+          schema: { type: string }
+        - name: verified_only
+          in: query
+          schema: { type: boolean, default: false }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 100 }
+      responses:
+        '200':
+          description: Institution list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TrainingInstitutionRow'
+                  total: { type: integer }
+  /institutions/me/dashboard:
+    get:
+      tags: [Institution Portal]
+      summary: Institution placement dashboard
+      security: [{ bearerAuth: [] }]
+      operationId: get_institution_dashboard
+      responses:
+        '200':
+          description: Placement analytics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutionDashboardStats'
+        '403':
+          description: Not an institution admin
+  /institutions/me/cohorts/{cohort_id}/import:
+    post:
+      tags: [Institution Portal]
+      summary: Bulk CSV student import
+      description: Upload cohort CSV (full_name, phone required; program, trade, skills optional).
+      security: [{ bearerAuth: [] }]
+      operationId: import_cohort_csv
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CohortImportResult'
+  /institutions/me/cohorts/{cohort_id}/onboard:
+    post:
+      tags: [Institution Portal]
+      summary: Trigger cohort onboarding automation
+      description: Create profiles, run matching, send WhatsApp for pending members.
+      security: [{ bearerAuth: [] }]
+      operationId: trigger_cohort_onboarding
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Onboarding batch result
+  /apprenticeships:
+    get:
+      tags: [Apprenticeships]
+      summary: List apprenticeship and placement jobs
+      operationId: list_apprenticeships
+      parameters:
+        - name: location
+          in: query
+          schema: { type: string }
+        - name: employment_type
+          in: query
+          schema:
+            type: string
+            enum: [apprenticeship, internship, industrial_attachment, graduate_placement]
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Apprenticeship feed
+  /employers/cohorts/requests:
+    post:
+      tags: [Employer Cohorts]
+      summary: Request a student cohort
+      security: [{ bearerAuth: [] }]
+      operationId: request_employer_cohort
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [program_trade, headcount, placement_type]
+              properties:
+                institution_id: { type: string, format: uuid, nullable: true }
+                program_trade: { type: string }
+                headcount: { type: integer, minimum: 1 }
+                placement_type:
+                  type: string
+                  enum: [apprenticeship, internship, industrial_attachment, graduate_placement]
+                message: { type: string, nullable: true }
+      responses:
+        '201':
+          description: Request created
+  /admin/institutions:
+    post:
+      tags: [Admin Institutions]
+      summary: Create training institution
+      security: [{ bearerAuth: [] }]
+      operationId: admin_create_institution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, institution_type]
+              properties:
+                name: { type: string }
+                slug: { type: string, pattern: '^[a-z0-9-]+$' }
+                institution_type:
+                  type: string
+                  enum: [teveta, technical_college, trade_school, youth_resource_centre, government_program, nap_apprenticeship]
+                province: { type: string, nullable: true }
+                programs:
+                  type: array
+                  items: { type: string }
+      responses:
+        '201':
+          description: Institution created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingInstitutionRow'
   /procurement-sources:
     get:
       tags:
