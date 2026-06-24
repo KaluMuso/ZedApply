@@ -32,6 +32,11 @@ def wants_email_digest(row: dict[str, Any]) -> bool:
     return bool(email)
 
 
+def alerts_not_muted(row: dict[str, Any]) -> bool:
+    """False when user opted out of scheduled digests."""
+    return (row.get("alert_frequency") or "daily").strip().lower() != "muted"
+
+
 def wants_whatsapp_digest(row: dict[str, Any]) -> bool:
     channel = normalize_preferred_channel(row.get("preferred_notification_channel"))
     if channel not in ("whatsapp", "both"):

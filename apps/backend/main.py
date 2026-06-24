@@ -141,6 +141,7 @@ def create_app() -> FastAPI:
     application.include_router(cover_letter.router, prefix="/api/v1")
     from app.api.v1 import (
         admin_companies_export,
+        admin_automation,
         admin_growth,
         admin_ingest,
         admin_notifications,
@@ -155,6 +156,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_skills.router, prefix="/api/v1")
     application.include_router(admin_companies_export.router, prefix="/api/v1")
     application.include_router(admin_ingest.router, prefix="/api/v1")
+    application.include_router(admin_automation.router, prefix="/api/v1")
     application.include_router(admin_growth.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
     application.include_router(admin_referrals.router, prefix="/api/v1")

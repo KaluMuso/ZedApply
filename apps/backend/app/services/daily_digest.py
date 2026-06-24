@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from supabase import Client
 
@@ -276,8 +277,7 @@ async def _eligible_daily_users(supabase: Client) -> list[dict[str, Any]]:
 
 async def _eligible_weekly_users(supabase: Client) -> list[dict[str, Any]]:
     """Weekly digest runs on Mondays only (CAT)."""
-    now_cat = datetime.now(timezone.utc)
-    # Monday = 0 in weekday()
+    now_cat = datetime.now(ZoneInfo("Africa/Lusaka"))
     if now_cat.weekday() != 0:
         return []
     return await _eligible_users(supabase, alert_frequency="weekly")
