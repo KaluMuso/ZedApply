@@ -1932,6 +1932,7 @@ export const jobs = {
     include_closed?: boolean;
     include_archived?: boolean;
     closed_only?: boolean;
+    seniority_level?: string[];
   }) => {
     const query = new URLSearchParams();
     if (params?.page) query.set("page", String(params.page));
@@ -1949,6 +1950,8 @@ export const jobs = {
     if (params?.include_closed) query.set("include_closed", "true");
     if (params?.include_archived) query.set("include_archived", "true");
     if (params?.closed_only) query.set("closed_only", "true");
+    if (params?.seniority_level?.length)
+      query.set("seniority_level", params.seniority_level.join(","));
     const token = getToken();
     return apiFetch<JobListResponse>(`/jobs?${query}`, { token });
   },

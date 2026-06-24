@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { SeoHubShell } from "@/components/seo/SeoHubShell";
 import { CATEGORY_HUBS, getCategoryHub } from "@/lib/seo-hubs";
+import { buildJobsFilterProps } from "@/lib/seo/filters";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
+
+export const revalidate = 60;
 
 interface Props {
   params: { slug: string };
@@ -21,6 +25,7 @@ export function generateMetadata({ params }: Props): Metadata {
   return pageMetadata({
     title: hub.title,
     description: hub.description,
+    path: `/jobs/category/${hub.slug}`,
   });
 }
 
@@ -28,38 +33,37 @@ export default function CategoryJobsPage({ params }: Props) {
   const hub = getCategoryHub(params.slug);
   if (!hub) notFound();
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: hub.title,
-    description: hub.description,
-    url: `https://www.zedapply.com/jobs/category/${hub.slug}`,
-  };
+  const path = `/jobs/category/${hub.slug}`;
 
-  const initialFilters =
+  const filterOverrides =
     hub.slug === "fastest-closing-jobs"
-      ? { initialSort: "closing" as const }
+      ? buildJobsFilterProps({ sort: "closing" })
       : hub.slug === "top-jobs-today"
-        ? { initialSort: "recent" as const }
+        ? buildJobsFilterProps({ sort: "recent" })
         : hub.filterKey === "q"
-          ? { initialSearchQuery: hub.filterValue }
+          ? buildJobsFilterProps({ searchTerm: hub.filterValue })
           : hub.filterKey === "employment_type"
-            ? { initialEmploymentType: hub.filterValue as "internship" }
-            : { initialWorkArrangement: hub.filterValue as "remote" };
+            ? buildJobsFilterProps({
+                employmentType: hub.filterValue as "internship",
+              })
+            : buildJobsFilterProps({
+                workArrangement: hub.filterValue as "remote",
+              });
 
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <div className="mx-auto max-w-6xl px-4 pt-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{hub.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{hub.description}</p>
-      </div>
+    <SeoHubShell
+      title={hub.title}
+      description={hub.description}
+      path={path}
+      breadcrumbs={[
+        { name: "Home", path: "/" },
+        { name: "Jobs", path: "/jobs" },
+        { name: hub.title, path },
+      ]}
+    >
       <Suspense fallback={null}>
-        <JobsPageClient {...initialFilters} />
+        <JobsPageClient {...filterOverrides} />
       </Suspense>
-    </>
+    </SeoHubShell>
   );
 }

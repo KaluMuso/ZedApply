@@ -144,6 +144,8 @@ interface JobsPageClientProps {
   initialEmploymentType?: EmploymentType;
   initialWorkArrangement?: WorkArrangement;
   initialSort?: "relevance" | "recent" | "closing";
+  initialHasSalary?: boolean;
+  initialSeniorityLevels?: string[];
 }
 
 export default function JobsPageClient({
@@ -152,6 +154,8 @@ export default function JobsPageClient({
   initialEmploymentType,
   initialWorkArrangement,
   initialSort = "recent",
+  initialHasSalary = false,
+  initialSeniorityLevels = [],
 }: JobsPageClientProps = {}) {
   const router = useRouter();
   const pathname = usePathname();
@@ -183,7 +187,12 @@ export default function JobsPageClient({
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [listPreset, setListPreset] = useState<JobsListPreset>("all");
+  const [listPreset, setListPreset] = useState<JobsListPreset>(
+    initialHasSalary ? "with_salary" : "all",
+  );
+  const [seniorityLevels, setSeniorityLevels] = useState<string[]>(
+    initialSeniorityLevels,
+  );
   const urlHydratedRef = useRef(false);
   const lastUrlSyncRef = useRef("");
   const { recent: recentSearches, push: pushRecentSearch, clear: clearRecentSearches } =
@@ -348,6 +357,7 @@ export default function JobsPageClient({
         work_arrangement: effectiveWorkArrangement ? [effectiveWorkArrangement] : undefined,
         has_salary: listPreset === "with_salary" ? true : undefined,
         saved_only: listPreset === "saved" ? true : undefined,
+        seniority_level: seniorityLevels.length > 0 ? seniorityLevels : undefined,
         // PR #313: was `closed_only: showClosed` which semantically means
         // "show me ONLY closed (hide open)" — not what the checkbox label
         // promises. Switch to include_archived which means "show me both
@@ -377,6 +387,7 @@ export default function JobsPageClient({
     listPreset,
     token,
     showClosed,
+    seniorityLevels,
   ]);
 
   useEffect(() => {
