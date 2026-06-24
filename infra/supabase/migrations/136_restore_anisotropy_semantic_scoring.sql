@@ -1,19 +1,49 @@
--- 061: Fix semantic scoring scale to handle embedding anisotropy
+-- 136_restore_anisotropy_semantic_scoring.sql
 --
--- Components (additive, max 100):
---   Semantic:   POWER(1 - cosine_distance, 5) * 50
---   Skills:     required-skill overlap * 20
---   Experience: compute_experience_score(years, min, max) * 15
---   Location:   exact location or remote/hybrid * 10
---   Recency:    linear decay over 30 days * 5
+-- PURPOSE (audit AUDIT_2026_06_24.md, finding C1)
+-- ----------------------------------------------
+-- Restore the embedding-anisotropy penalty on the semantic component of
+-- match_jobs_for_user. The fix shipped as 061_fix_semantic_scoring_scale.sql
+-- (POWER(similarity, 5) * 50) was DEAD ON ARRIVAL because:
 --
--- This mathematically penalizes the high baseline cosine similarity (e.g. ~0.75) 
--- of generic embedding models so that completely unrelated jobs don't get 
--- massive baseline scores.
+--   * 071_match_jobs_hidden_employer.sql redefines the function with LINEAR
+--     scoring ((1 - distance) * 50) and sorts AFTER 061, so on a fresh apply
+--     071 overwrites 061.
+--   * Production's migration ledger is already past 061, so a newly-added 061
+--     file is never re-applied to prod either.
+--
+-- Net effect: generic-embedding anisotropy (~0.75 cosine baseline for unrelated
+-- docs) produced ~37.5 semantic points, clearing the hard floor of 35 and
+-- polluting match feeds / WhatsApp + email digests.
+--
+-- THIS MIGRATION is a NEW, highest-numbered file so it both wins on a fresh
+-- apply (runs after 071) and reaches production (runs after 135).
+--
+-- INVARIANT NOTE (AGENTS.md sec.2): this changes the *semantic* term only.
+-- It PRESERVES verbatim from 071:
+--   * the hidden-employer substring filter on jobs.company
+--   * the full RETURNS TABLE shape incl. legacy aliases
+--     (vector_score, skill_score, bonus_score, final_score)
+--   * weights 20 skills / 15 experience / 10 location / 5 recency
+--   * the hard floor of 35 and the p_min_score filter
+--   * the RPC signature (p_user_id, p_min_score, p_limit)
+--
+-- search_path: 090_function_search_path_immutable.sql pinned search_path on the
+-- 071-defined function via ALTER. DROP + CREATE drops that setting, so we re-pin
+-- it inside the CREATE (SET search_path = public, pg_catalog).
+--
+-- Semantic scoring math (v3):
+--   semantic = POWER(GREATEST(0, 1 - cosine_distance), 5) * 50
+--   sim 0.75 -> ~11.8   sim 0.85 -> ~23.1   sim 0.95 -> ~38.6
+--
+-- ROLLBACK: re-apply the 071 body (linear semantic) in a new higher-numbered
+-- migration. See infra/supabase/migrations/ROLLBACK_NOTES.md.
 
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.match_jobs_for_user(
+DROP FUNCTION IF EXISTS public.match_jobs_for_user(uuid, real, integer);
+
+CREATE FUNCTION public.match_jobs_for_user(
     p_user_id    UUID,
     p_min_score  REAL    DEFAULT 50.0,
     p_limit      INTEGER DEFAULT 50
@@ -29,17 +59,19 @@ RETURNS TABLE (
     matched_skills    TEXT[],
     missing_skills    TEXT[],
     explanation       TEXT,
-    -- Legacy aliases for callers not yet migrated off 046 column names
     vector_score      REAL,
     skill_score       REAL,
     bonus_score       REAL,
     final_score       REAL
-) LANGUAGE plpgsql STABLE AS $$
+) LANGUAGE plpgsql STABLE
+  SET search_path = public, pg_catalog
+AS $$
 DECLARE
     v_user_embedding VECTOR(768);
     v_user_skills    TEXT[];
     v_user_location  TEXT;
     v_user_years     INTEGER;
+    v_hidden_employer TEXT;
 BEGIN
     SELECT c.embedding INTO v_user_embedding
     FROM cvs c
@@ -55,14 +87,21 @@ BEGIN
     JOIN skills s ON s.id = us.skill_id
     WHERE us.user_id = p_user_id;
 
-    SELECT u.location::TEXT, COALESCE(u.years_experience, 0)
-      INTO v_user_location, v_user_years
-      FROM users u WHERE u.id = p_user_id;
+    SELECT
+        u.location::TEXT,
+        COALESCE(u.years_experience, 0),
+        NULLIF(TRIM(u.hidden_employer_name), '')
+    INTO v_user_location, v_user_years, v_hidden_employer
+    FROM users u
+    WHERE u.id = p_user_id;
 
     RETURN QUERY
     WITH job_scores AS (
         SELECT
             j.id AS j_id,
+            -- v3 semantic: POWER(similarity, 5) penalizes the high baseline
+            -- cosine similarity of anisotropic embedding models so unrelated
+            -- jobs do not inherit ~37.5 baseline points.
             (
                 POWER(
                     GREATEST(0::REAL, (1 - (j.embedding <=> v_user_embedding))),
@@ -135,6 +174,11 @@ BEGIN
           AND COALESCE(j.is_review_required, false) = false
           AND j.embedding IS NOT NULL
           AND (j.closing_date IS NULL OR j.closing_date >= CURRENT_DATE)
+          AND (
+            v_hidden_employer IS NULL
+            OR j.company IS NULL
+            OR POSITION(LOWER(v_hidden_employer) IN LOWER(TRIM(j.company))) = 0
+          )
     ),
     ranked AS (
         SELECT
@@ -180,6 +224,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.match_jobs_for_user(UUID, REAL, INTEGER) IS
-    'Hybrid job match v3: POWER(semantic, 5) + 20 skills + 15 exp + 10 loc + 5 recency; hard floor 35.';
+    'Hybrid job match v3: POWER(semantic,5)*50 + 20 skills + 15 exp + 10 loc + 5 recency; '
+    'hard floor 35; excludes hidden_employer_name substring matches on job.company.';
 
 COMMIT;
