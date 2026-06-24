@@ -10,6 +10,7 @@ reaches the browser as a misleading "CORS error".
 |---|---|---|
 | `ci_schema_guard.py`        | Backend `supabase.table().select/insert/upsert/update` references vs. the live Postgres schema | PR #23 (`cv_generations.word_count` referenced before the column shipped) |
 | `ci_openapi_ts_guard.py`    | TS interfaces used as `apiFetch<…>` response types vs. `docs/openapi.yaml` | PR #24 (`skills_extracted` in TS, `parsed_skills` in OpenAPI → upload toast showed "0 skills") |
+| `ci_openapi_route_guard.py` | FastAPI `app.openapi()` path/method inventory vs. `docs/openapi.yaml` | New backend routes shipped without updating the contract (audit H4) |
 | `ci_compose_env_guard.py`   | `${VAR}` references in `infra/*/docker-compose*.yml` vs. sibling `.env.example` | PR #26 (WAHA started with empty `WHATSAPP_API_KEY` because no `.env.example` documented `WAHA_API_KEY`) |
 
 ---
@@ -17,13 +18,15 @@ reaches the browser as a misleading "CORS error".
 ## Running locally
 
 ```bash
-# All three guards
+# All guards
 python scripts/ci_schema_guard.py
 python scripts/ci_openapi_ts_guard.py
+python scripts/ci_openapi_route_guard.py
 python scripts/ci_compose_env_guard.py
 
 # JSON-only (what CI consumes)
 python scripts/ci_schema_guard.py --json
+python scripts/ci_openapi_route_guard.py --json
 ```
 
 `ci_schema_guard.py` picks a schema source automatically:

@@ -21,6 +21,7 @@ EMAIL_DAILY_DIGEST_CHANNEL = "email_digest"
 WHATSAPP_DAILY_DIGEST_CHANNEL = "whatsapp_daily_digest"
 DIGEST_MATCH_LIMIT = 100
 DIGEST_TOP_N = 3
+WEEKLY_DIGEST_TOP_N = 5
 JOB_RECENCY_HOURS = 24
 UPCOMING_INTERVIEW_HOURS = 48
 
@@ -192,6 +193,7 @@ async def _select_digest_matches(
     supabase: Client,
     *,
     min_score: float,
+    top_n: int = DIGEST_TOP_N,
 ) -> list[dict[str, Any]]:
     """Top N RPC matches not yet sent on ANY channel."""
     try:
@@ -220,7 +222,7 @@ async def _select_digest_matches(
         if not job_id or str(job_id) in sent_ids:
             continue
         selected.append(row)
-        if len(selected) >= DIGEST_TOP_N:
+        if len(selected) >= top_n:
             break
     return selected
 
@@ -252,14 +254,64 @@ async def record_digest_notifications(
     ).execute()
 
 
-async def _eligible_daily_users(supabase: Client) -> list[dict[str, Any]]:
+def format_weekly_digest_message(
+    name: str,
+    matches: list[dict[str, Any]],
+    *,
+    upcoming_interviews: list[dict[str, Any]] | None = None,
+    referral_code: str | None = None,
+) -> str:
+    """WhatsApp-friendly weekly roundup."""
+    lines: list[str] = [f"Your weekly job roundup, {name}!"]
+    interviews = upcoming_interviews or []
+
+    if interviews:
+        lines.append("\nUpcoming interviews (next 48h):")
+        for item in interviews:
+            title = item.get("job_title") or "Role"
+            company = item.get("job_company") or "Company"
+            when = item.get("interview_date") or "soon"
+            lines.append(f"• {title} at {company} — {when}")
+
+    if matches:
+        lines.append(f"\nTop {len(matches)} matches this week:\n")
+        for index, match in enumerate(matches, start=1):
+            title = match.get("job_title") or "Role"
+            company = match.get("job_company") or "Company"
+            score = round(float(match.get("final_score") or match.get("score") or 0))
+            lines.append(f"{index}. {title} at {company} ({score}% match)")
+        lines.append(
+            "\nReply 1, 2, or 3 to apply, or open ZedApply for details."
+        )
+    elif interviews:
+        lines.append("\nOpen ZedApply to review your application board.")
+
+    settings = get_settings()
+    app_url = settings.app_url.rstrip("/")
+    lines.append(f"\n{app_url}/matches")
+    if referral_code:
+        lines.append(f"Invite friends: {app_url}/auth?ref={referral_code}")
+    return "\n".join(lines)
+
+
+async def _eligible_users_by_frequency(
+    supabase: Client, frequency: str
+) -> list[dict[str, Any]]:
     users_res = (
         supabase.table("users")
         .select(_USER_SELECT)
-        .eq("alert_frequency", "daily")
+        .eq("alert_frequency", frequency)
         .execute()
     )
     return [row for row in (users_res.data or []) if isinstance(row, dict)]
+
+
+async def _eligible_daily_users(supabase: Client) -> list[dict[str, Any]]:
+    return await _eligible_users_by_frequency(supabase, "daily")
+
+
+async def _eligible_weekly_users(supabase: Client) -> list[dict[str, Any]]:
+    return await _eligible_users_by_frequency(supabase, "weekly")
 
 
 async def run_email_daily_digest(supabase: Client) -> dict[str, int]:
@@ -359,6 +411,111 @@ async def run_whatsapp_daily_digest(supabase: Client) -> dict[str, int]:
                 error_message=str(exc),
                 payload_preview=message[:200],
             )
+            failed += 1
+            continue
+
+        if matches:
+            await record_digest_notifications(
+                str(user_id),
+                [str(m["job_id"]) for m in matches if m.get("job_id")],
+                WHATSAPP_DAILY_DIGEST_CHANNEL,
+                supabase,
+                now=now,
+            )
+        sent += 1
+
+    return {
+        "sent": sent,
+        "skipped": skipped,
+        "failed": failed,
+        "quiet_hours_skipped": quiet_hours_skipped,
+    }
+
+
+async def run_email_weekly_digest(supabase: Client) -> dict[str, int]:
+    """Monday cron: weekly email roundup for users on alert_frequency=weekly."""
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    sent = skipped = failed = 0
+
+    for user in await _eligible_weekly_users(supabase):
+        user_id = user.get("id")
+        if not user_id or not wants_email_digest(user):
+            continue
+
+        matches = await _select_digest_matches(
+            str(user_id),
+            supabase,
+            min_score=settings.min_match_score,
+            top_n=WEEKLY_DIGEST_TOP_N,
+        )
+        upcoming = await fetch_upcoming_interviews(str(user_id), supabase, now=now)
+        if not matches and not upcoming:
+            skipped += 1
+            continue
+
+        ok = await send_daily_digest_email(
+            str(user_id),
+            user.get("email") or "",
+            _display_name(user),
+            matches,
+            supabase,
+            digest_date=now.date().isoformat(),
+            upcoming_interviews=upcoming,
+        )
+        if ok:
+            if matches:
+                await record_digest_notifications(
+                    str(user_id),
+                    [str(m["job_id"]) for m in matches if m.get("job_id")],
+                    EMAIL_DAILY_DIGEST_CHANNEL,
+                    supabase,
+                    now=now,
+                )
+            sent += 1
+        else:
+            failed += 1
+
+    return {"sent": sent, "skipped": skipped, "failed": failed}
+
+
+async def run_whatsapp_weekly_digest(supabase: Client) -> dict[str, int]:
+    """Monday cron: weekly WhatsApp roundup for Starter+ on alert_frequency=weekly."""
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    sent = skipped = failed = quiet_hours_skipped = 0
+
+    for user in await _eligible_weekly_users(supabase):
+        user_id = user.get("id")
+        phone = _delivery_phone(user) if user_id else None
+        if not user_id or not phone or not wants_whatsapp_digest(user):
+            continue
+
+        if user_in_quiet_hours(user, now):
+            quiet_hours_skipped += 1
+            continue
+
+        matches = await _select_digest_matches(
+            str(user_id),
+            supabase,
+            min_score=settings.min_match_score,
+            top_n=WEEKLY_DIGEST_TOP_N,
+        )
+        upcoming = await fetch_upcoming_interviews(str(user_id), supabase, now=now)
+        if not matches and not upcoming:
+            skipped += 1
+            continue
+
+        message = format_weekly_digest_message(
+            _display_name(user),
+            matches,
+            upcoming_interviews=upcoming,
+            referral_code=user.get("referral_code"),
+        )
+        try:
+            await send_whatsapp_message(phone, message)
+        except Exception:
+            logger.warning("WhatsApp weekly digest failed for user=%s", user_id, exc_info=True)
             failed += 1
             continue
 

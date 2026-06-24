@@ -1,15 +1,19 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminReferrals } from "@/lib/api";
+import {
+  adminReferrals,
+  type ReferralConfigRow,
+  type ReferralPayoutRow,
+} from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/toast";
 
 export function ReferralsTab({ token }: { token: string }) {
-  const [configs, setConfigs] = useState<any[]>([]);
-  const [payouts, setPayouts] = useState<any[]>([]);
+  const [configs, setConfigs] = useState<ReferralConfigRow[]>([]);
+  const [payouts, setPayouts] = useState<ReferralPayoutRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
@@ -21,8 +25,9 @@ export function ReferralsTab({ token }: { token: string }) {
       ]);
       setConfigs(confRes.configs);
       setPayouts(payRes.payouts);
-    } catch (e: any) {
-      notify.error(e.message || "Failed to load referrals data");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to load referrals data";
+      notify.error(message);
     } finally {
       setLoading(false);
     }
@@ -32,24 +37,31 @@ export function ReferralsTab({ token }: { token: string }) {
     loadData();
   }, [loadData]);
 
-  const handleUpdateConfig = async (id: number, patch: any) => {
+  const handleUpdateConfig = async (
+    rewardType: string,
+    patch: Partial<ReferralConfigRow>
+  ) => {
     try {
-      const res = await adminReferrals.updateConfig(token, id, patch);
-      setConfigs((prev) => prev.map((c) => (c.id === id ? res.config : c)));
+      const res = await adminReferrals.updateConfig(token, rewardType, patch);
+      setConfigs((prev) =>
+        prev.map((c) => (c.reward_type === rewardType ? res.config : c))
+      );
       notify.success("Updated config");
-    } catch (e: any) {
-      notify.error(e.message || "Failed to update config");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to update config";
+      notify.error(message);
     }
   };
 
-  const handleMarkPaid = async (id: number) => {
+  const handleMarkPaid = async (id: string) => {
     if (!window.confirm("Mark this payout as credited?")) return;
     try {
       await adminReferrals.markPaid(token, id);
       notify.success("Marked as paid");
       loadData();
-    } catch (e: any) {
-      notify.error(e.message || "Failed to mark paid");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to mark paid";
+      notify.error(message);
     }
   };
 
@@ -121,7 +133,7 @@ export function ReferralsTab({ token }: { token: string }) {
               </thead>
               <tbody className="divide-y">
                 {configs.map((c) => (
-                  <tr key={c.id}>
+                  <tr key={c.reward_type}>
                     <td className="py-3 pr-2 font-medium capitalize">{c.reward_type.replace("_", " ")}</td>
                     <td className="py-3 pr-2">
                       <Input
@@ -132,12 +144,20 @@ export function ReferralsTab({ token }: { token: string }) {
                         onBlur={(e) => {
                           const val = parseInt(e.target.value, 10);
                           if (val && val !== c.required_count) {
-                            handleUpdateConfig(c.id, { required_count: val });
+                            handleUpdateConfig(c.reward_type, { required_count: val });
                           }
                         }}
                         onChange={(e) => {
                           const val = parseInt(e.target.value, 10);
-                          if (!isNaN(val)) setConfigs(configs.map(x => x.id === c.id ? { ...x, required_count: val } : x));
+                          if (!isNaN(val)) {
+                            setConfigs((prev) =>
+                              prev.map((x) =>
+                                x.reward_type === c.reward_type
+                                  ? { ...x, required_count: val }
+                                  : x
+                              )
+                            );
+                          }
                         }}
                       />
                     </td>
@@ -150,12 +170,20 @@ export function ReferralsTab({ token }: { token: string }) {
                         onBlur={(e) => {
                           const val = parseInt(e.target.value, 10);
                           if (val && val !== c.reward_value) {
-                            handleUpdateConfig(c.id, { reward_value: val });
+                            handleUpdateConfig(c.reward_type, { reward_value: val });
                           }
                         }}
                         onChange={(e) => {
                           const val = parseInt(e.target.value, 10);
-                          if (!isNaN(val)) setConfigs(configs.map(x => x.id === c.id ? { ...x, reward_value: val } : x));
+                          if (!isNaN(val)) {
+                            setConfigs((prev) =>
+                              prev.map((x) =>
+                                x.reward_type === c.reward_type
+                                  ? { ...x, reward_value: val }
+                                  : x
+                              )
+                            );
+                          }
                         }}
                       />
                     </td>
@@ -163,7 +191,9 @@ export function ReferralsTab({ token }: { token: string }) {
                       <input
                         type="checkbox"
                         checked={c.is_active}
-                        onChange={(e) => handleUpdateConfig(c.id, { is_active: e.target.checked })}
+                        onChange={(e) =>
+                          handleUpdateConfig(c.reward_type, { is_active: e.target.checked })
+                        }
                         className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                       />
                     </td>

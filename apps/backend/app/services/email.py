@@ -303,10 +303,7 @@ async def send_match_digest_email(user_id: str, matches: list[dict], supabase) -
     return _send(email, f"{len(matches)} new job matches", html)
 
 
-    return _send(email, f"Zed CV — {label} plan activated", html)
-
-
-async def send_renewal_reminder_email(
+async def send_subscription_period_end_reminder_email(
     *,
     user_id: str,
     tier: str,
