@@ -55,8 +55,8 @@ def test_147_notification_failures_table():
     assert "ENABLE ROW LEVEL SECURITY" in sql
 
 
-def test_150_notification_queue_tables():
-    sql = _read("150_notification_queue.sql")
+def test_153_notification_queue_tables():
+    sql = _read("153_notification_queue.sql")
     for name in (
         "notification_queue",
         "notification_attempts",
