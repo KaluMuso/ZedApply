@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+<<<<<<< cursor/seo-canonical-fix-f0bc
 import type { Job, JobListResponse } from "@/lib/api";
 import { SeoJobsFeedClient } from "@/components/jobs/SeoJobsFeedClient";
 import {
@@ -18,6 +19,17 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 interface PageParams {
+=======
+import { Suspense } from "react";
+import { SeoHubShell } from "@/components/seo/SeoHubShell";
+import { getLocationHub, LOCATION_HUBS } from "@/lib/seo-hubs";
+import { pageMetadata } from "@/lib/site-metadata";
+import JobsPageClient from "../../JobsPageClient";
+
+export const revalidate = 60;
+
+interface Props {
+>>>>>>> master
   params: { slug: string };
 }
 
@@ -46,6 +58,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   if (!landing) {
     return { title: "Location not found", robots: { index: false, follow: false } };
   }
+<<<<<<< cursor/seo-canonical-fix-f0bc
 
   const title = locationPageTitle(landing.label);
   const description = locationPageDescription(landing);
@@ -94,5 +107,36 @@ export default async function LocationJobsPage({ params }: PageParams) {
       initialPages={data?.pages ?? 1}
       browseHref={`/jobs?location=${encodeURIComponent(landing.query)}`}
     />
+=======
+  return pageMetadata({
+    title: hub.title,
+    description: hub.description,
+    path: `/jobs/location/${hub.slug}`,
+  });
+}
+
+export default function LocationJobsPage({ params }: Props) {
+  const hub = getLocationHub(params.slug);
+  if (!hub) notFound();
+
+  const path = `/jobs/location/${hub.slug}`;
+
+  return (
+    <SeoHubShell
+      title={hub.title}
+      description={hub.description}
+      path={path}
+      locationSlug={hub.slug}
+      breadcrumbs={[
+        { name: "Home", path: "/" },
+        { name: "Jobs", path: "/jobs" },
+        { name: hub.title, path },
+      ]}
+    >
+      <Suspense fallback={null}>
+        <JobsPageClient initialLocation={hub.filterValue} />
+      </Suspense>
+    </SeoHubShell>
+>>>>>>> master
   );
 }

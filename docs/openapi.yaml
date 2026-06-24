@@ -6514,6 +6514,12 @@ paths:
           in: query
           schema: { type: boolean, default: false }
           description: When true, only recently closed and archived jobs (jobs page “Show closed” filter).
+        - name: seniority_level
+          in: query
+          schema: { type: string }
+          description: |
+            Comma-separated seniority levels (ANY semantics).
+            Accepted values: intern, entry, mid, senior, lead, executive.
       responses:
         '200':
           content:

@@ -11,9 +11,23 @@ const columns = [
     title: "Product",
     links: [
       { label: "Job Matching", href: "/jobs" },
+      { label: "Internships", href: "/internships" },
+      { label: "Companies", href: "/companies" },
+      { label: "Tenders", href: "/tenders" },
       { label: "CV Analysis", href: "/profile" },
       { label: "Pricing", href: "/pricing" },
       { label: "WhatsApp Alerts", href: "/auth" },
+    ],
+  },
+  {
+    title: "Explore",
+    links: [
+      { label: "Jobs in Lusaka", href: "/jobs/location/lusaka" },
+      { label: "NGO Jobs Zambia", href: "/jobs/zambia/ngo-jobs-zambia" },
+      { label: "Mining Jobs Zambia", href: "/jobs/zambia/mining-jobs-zambia" },
+      { label: "Graduate Jobs", href: "/jobs/zambia/graduate-jobs-zambia" },
+      { label: "Jobs Closing Soon", href: "/jobs/category/fastest-closing-jobs" },
+      { label: "Scholarships", href: "/scholarships" },
     ],
   },
   {
