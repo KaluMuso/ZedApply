@@ -7,7 +7,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from supabase import Client, create_client
 
-from app.core.admin_auth import _admin_key_matches
+from app.core.admin_auth import _admin_key_matches, constant_time_key_match
 from app.core.config import Settings, get_settings
 from app.core.tier_gating import verify_tier_access
 
@@ -86,7 +86,8 @@ def _ingest_key_matches(
     x_ingest_api_key: str | None,
 ) -> bool:
     supplied = ingest_api_key or x_ingest_api_key
-    return bool(settings.ingest_api_key and supplied == settings.ingest_api_key)
+    expected = (settings.ingest_api_key or "").strip()
+    return constant_time_key_match(supplied, expected)
 
 
 async def require_admin_api_key_or_superadmin(
