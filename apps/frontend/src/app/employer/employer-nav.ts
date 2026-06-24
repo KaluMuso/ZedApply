@@ -24,6 +24,12 @@ export const EMPLOYER_NAV = [
     href: "/employer/team",
   },
   {
+    slug: "jobs",
+    label: "Jobs",
+    description: "Post a role and reach matched candidates",
+    href: "/employer/jobs",
+  },
+  {
     slug: "billing",
     label: "Billing",
     description: "Employer Lite or Pro subscription",
