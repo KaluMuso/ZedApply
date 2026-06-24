@@ -345,6 +345,27 @@ async def _match_after_cv_upload(user_id: str, cv_id: str, supabase) -> None:
         await run_on_demand_match_for_user(user_id, cv_id, supabase)
     except Exception:
         log.exception("post-upload match failed user=%s cv=%s", user_id, cv_id)
+        return
+
+    # F6: fire the one-time WhatsApp "your matches are in" congratulations
+    # once matches exist. Best-effort and idempotent — never blocks or fails
+    # the upload flow (this already runs in a background task).
+    try:
+        from app.services.matching import fetch_delivered_match_rows
+        from app.services.match_congrats import (
+            congrats_matches_from_rows,
+            send_first_match_congrats,
+        )
+
+        rows = await fetch_delivered_match_rows(
+            user_id, supabase, min_score=50.0, limit=2
+        )
+        if rows:
+            await send_first_match_congrats(
+                user_id, congrats_matches_from_rows(rows), supabase
+            )
+    except Exception:
+        log.warning("post-upload congrats failed user=%s", user_id, exc_info=True)
 
 
 def _build_top_match_previews(rows: list[dict]) -> list[dict]:

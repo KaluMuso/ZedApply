@@ -23,6 +23,32 @@ Sanitized JSON snapshots of production workflows on `https://automation.vergeo.c
 
 **Deep-enrich dedup (human checklist):** Primary path is **backend post-ingest** (`POST_INGEST_DEEP_ENRICH_ENABLED=true`, default `POST_INGEST_DEEP_ENRICH_MAX_LIMIT=15`, `include_review_queue=true`). Deactivate redundant n8n enrich paths — see [Post-ingest deep-enrich + review queue](#post-ingest-deep-enrich--review-queue) below.
 
+## CV email intake (F6 — WhatsApp/email-first flow)
+
+Lets job-seekers send their CV to a dedicated inbox (e.g. `apply@vergeo.company`)
+instead of filling the web form. n8n watches the inbox and forwards the first
+attachment to the backend, which parses + matches it and replies on WhatsApp
+with the "your matches are in" congratulations.
+
+**Workflow:** `cv_email_intake.json` → `POST {{FASTAPI_URL}}/api/v1/intake/cv`
+(multipart: `file` binary + `email` form field), header `INGEST_API_KEY`.
+
+**Import / activate**
+
+1. n8n → **Workflows** → **Import from File** → `cv_email_intake.json`
+2. Set the **IMAP** credential on the trigger node (apply@ inbox).
+3. Env: `FASTAPI_URL`, `INGEST_API_KEY` (same values as OCI `apps/backend/.env`).
+4. **Activate**, then email a test CV to the inbox and confirm the response
+   `status: "matched"` and a WhatsApp congratulations to the sender's number.
+
+**Backend behaviour** (`app/api/v1/intake.py` → `app/services/cv_ingest.py`):
+- Resolves an **existing** user by phone/email. Unknown senders return
+  `status: "not_registered"` (no auto-registration in v1 — see PR notes).
+- On success: parses/embeds/stores the CV, runs on-demand matching, and sends
+  the one-time WhatsApp congratulations (`app/services/match_congrats.py`).
+- WhatsApp document intake (sending a CV straight to the WAHA number) is the
+  planned fast-follow; it reuses the same `/intake/cv` endpoint.
+
 ## Sentry → WhatsApp alerts (Wave A.1)
 
 Forwards Sentry issue-alert webhooks to the operator via WAHA. Full setup and **test fire** steps: `docs/SENTRY_ALERTS.md`.

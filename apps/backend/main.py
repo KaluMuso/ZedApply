@@ -48,6 +48,7 @@ from app.api.v1 import (
     notifications,
     boosters,
     match_cards,
+    intake,
 )
 
 TRUSTED_HOSTS = [
@@ -171,6 +172,7 @@ def create_app() -> FastAPI:
     application.include_router(notifications.router, prefix="/api/v1")
     application.include_router(employers.router, prefix="/api/v1")
     application.include_router(webhooks.router, prefix="/api/v1")
+    application.include_router(intake.router, prefix="/api/v1")
     application.include_router(
         whatsapp_scraper_webhook.router, prefix="/api/v1"
     )
