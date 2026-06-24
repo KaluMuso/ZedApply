@@ -43,6 +43,36 @@ TIER_FEATURE_GATES: dict[str, frozenset[str]] = {
 }
 
 
+def _parse_expires_at(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    return None
+
+
+def subscription_period_active(row: dict[str, Any], *, now: datetime | None = None) -> bool:
+    """True when denormalized subscription_expires_at is unset or in the future."""
+    expires = _parse_expires_at(row.get("subscription_expires_at"))
+    if expires is None:
+        return True
+    current = now or datetime.now(timezone.utc)
+    return expires > current
+
+
+def effective_subscription_tier(row: dict[str, Any], *, now: datetime | None = None) -> str:
+    """Canonical tier with expiry downgrade — closes H9 revenue-leak window."""
+    if not subscription_period_active(row, now=now):
+        return "free"
+    return normalize_tier(row.get("subscription_tier"))
+
+
 def normalize_tier(raw: str | None) -> str:
     """Return canonical tier key; unknown values fall back to free."""
     key = (raw or "free").strip().lower()
@@ -166,8 +196,8 @@ async def load_user_gating_row(user_id: str, supabase: Client) -> dict[str, Any]
     result = (
         supabase.table("users")
         .select(
-            "id, subscription_tier, matches_viewed_this_month, billing_cycle_reset, role, "
-            "welcome_match_bonus, welcome_match_bonus_until"
+            "id, subscription_tier, subscription_expires_at, matches_viewed_this_month, "
+            "billing_cycle_reset, role, welcome_match_bonus, welcome_match_bonus_until"
         )
         .eq("id", user_id)
         .limit(1)
@@ -238,7 +268,7 @@ async def verify_tier_access(
 
     row = await load_user_gating_row(user_id, supabase)
     row = await ensure_billing_cycle_current(user_id, row, supabase)
-    canonical = normalize_tier(row.get("subscription_tier"))
+    canonical = effective_subscription_tier(row)
     viewed = int(row.get("matches_viewed_this_month") or 0)
 
     if required_feature == FEATURE_COVER_LETTER:
