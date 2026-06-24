@@ -1,4 +1,4 @@
--- 145_downgrade_subs_pgcron.sql
+-- 148_downgrade_subs_pgcron.sql
 --
 -- PURPOSE (audit R3/H9 / Stage 5): pg_cron fallback for downgrade_expired_subscriptions
 -- when n8n subscription_expiry_daily is disabled or delayed.

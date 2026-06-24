@@ -42,21 +42,21 @@ def _read(name: str) -> str:
     return (MIGRATIONS / name).read_text(encoding="utf-8")
 
 
-def test_143_credit_matches_rpc_defined():
-    sql = _read("143_credit_matches_atomic.sql")
+def test_146_credit_matches_rpc_defined():
+    sql = _read("146_credit_matches_atomic.sql")
     assert "credit_matches_for_cycle" in sql
     assert "FOR UPDATE OF m2 SKIP LOCKED" in sql
     assert "GRANT EXECUTE" in sql
 
 
-def test_144_notification_failures_table():
-    sql = _read("144_notification_failures.sql")
+def test_147_notification_failures_table():
+    sql = _read("147_notification_failures.sql")
     assert "notification_failures" in sql
     assert "ENABLE ROW LEVEL SECURITY" in sql
 
 
-def test_145_downgrade_subs_pgcron_guarded():
-    sql = _read("145_downgrade_subs_pgcron.sql")
+def test_148_downgrade_subs_pgcron_guarded():
+    sql = _read("148_downgrade_subs_pgcron.sql")
     assert "pg_extension WHERE extname = 'pg_cron'" in sql
     assert "downgrade_expired_subscriptions" in sql
     assert "0 3 * * *" in sql

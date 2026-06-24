@@ -48,17 +48,17 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 
 ## Stage 5 — Reliability (branch `cursor/stage5-reliability-8648`)
 
-### 143_credit_matches_atomic.sql (M3)
+### 146_credit_matches_atomic.sql (M3)
 
 - **Effect:** RPC `credit_matches_for_cycle` — atomic monthly match crediting.
 - **Rollback:** `DROP FUNCTION IF EXISTS public.credit_matches_for_cycle(uuid, uuid[], integer, timestamptz, timestamptz);`
 
-### 144_notification_failures.sql (R2)
+### 147_notification_failures.sql (R2)
 
 - **Effect:** dead-letter table `notification_failures`.
 - **Rollback:** `DROP TABLE IF EXISTS public.notification_failures;`
 
-### 145_downgrade_subs_pgcron.sql (R3/H9)
+### 148_downgrade_subs_pgcron.sql (R3/H9)
 
 - **Effect:** pg_cron fallback `zedcv-downgrade-expired-subscriptions` at 03:00 UTC.
 - **Rollback:** `SELECT cron.unschedule('zedcv-downgrade-expired-subscriptions');`
