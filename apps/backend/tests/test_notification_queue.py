@@ -24,8 +24,8 @@ from tests.conftest import FakeSupabaseQuery
 MIGRATIONS = Path(__file__).resolve().parents[3] / "infra" / "supabase" / "migrations"
 
 
-def test_150_notification_queue_migration():
-    sql = (MIGRATIONS / "150_notification_queue.sql").read_text(encoding="utf-8")
+def test_153_notification_queue_migration():
+    sql = (MIGRATIONS / "153_notification_queue.sql").read_text(encoding="utf-8")
     for table in (
         "notification_queue",
         "notification_attempts",

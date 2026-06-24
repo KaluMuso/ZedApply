@@ -1,4 +1,4 @@
--- 150_notification_queue.sql
+-- 153_notification_queue.sql
 --
 -- Central WhatsApp notification queue with retry, receipts, and dead letters.
 
