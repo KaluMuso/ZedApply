@@ -26,6 +26,7 @@ from app.schemas.tenders import (
     TenderIngestResponse,
     TenderListItem,
     TenderListResponse,
+    TenderPublicPreview,
     TenderResponse,
 )
 
@@ -340,6 +341,76 @@ async def ingest_tenders(
         duplicates=duplicates,
         errors=errors
     )
+
+
+# ── Sitemap + public preview (literal paths — before /{tender_id}) ────────────
+
+_TENDER_PUBLIC_COLUMNS = (
+    "id, title, procuring_entity, procuring_entity_verified, reference_number, "
+    "category, sector, province, closing_date, description, scope_of_work, "
+    "authenticity_status, source_url, is_active"
+)
+
+
+@router.get("/sitemap")
+async def list_tenders_for_sitemap(supabase: Client = Depends(get_supabase)):
+    """ID-only export of active tenders for sitemap generation."""
+    rows = (
+        supabase.table("tenders")
+        .select("id, updated_at, created_at")
+        .eq("is_active", True)
+        .not_.in_("authenticity_status", ["suspicious", "fraudulent"])
+        .order("closing_date", desc=False)
+        .limit(50000)
+        .execute()
+    )
+    return {
+        "ids": [
+            {
+                "id": r["id"],
+                "lastmod": r.get("updated_at") or r.get("created_at"),
+            }
+            for r in (rows.data or [])
+        ]
+    }
+
+
+@router.get("/{tender_id}/public", response_model=TenderPublicPreview)
+async def get_tender_public_preview(
+    tender_id: str,
+    supabase: Client = Depends(get_supabase),
+) -> TenderPublicPreview:
+    """Public tender preview for SEO and share previews. No auth required."""
+    try:
+        res = (
+            supabase.table("tenders")
+            .select(_TENDER_PUBLIC_COLUMNS)
+            .eq("id", tender_id)
+            .eq("is_active", True)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception("tender public preview query failed for id=%s", tender_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Tender preview is temporarily unavailable.",
+        ) from exc
+
+    if not res.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tender not found.",
+        )
+
+    row = res.data[0]
+    if row.get("authenticity_status") in ("suspicious", "fraudulent"):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tender not found.",
+        )
+
+    return TenderPublicPreview(**row)
 
 
 # ── Detail (parametric — MUST be registered LAST among GET /tenders/*) ──────

@@ -90,6 +90,32 @@ class TenderListResponse(BaseModel):
     total: int | None = None
 
 
+class TenderPublicPreview(BaseModel):
+    """SEO-safe tender preview for anonymous crawlers and share previews.
+
+    Deliberately omits contact_*, document_urls, eligibility_criteria, and
+    evaluation_criteria — those remain behind auth + tier gating on
+    GET /tenders/{id}.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    procuring_entity: str
+    procuring_entity_verified: bool = False
+    reference_number: str | None = None
+    category: str | None = None
+    sector: str | None = None
+    province: str = "National"
+    closing_date: datetime
+    description: str | None = None
+    scope_of_work: str | None = None
+    authenticity_status: TenderAuthenticityStatus = "unverified"
+    source_url: str | None = None
+    is_active: bool = True
+
+
 class TenderResponse(BaseModel):
     """Full tender row, returned by GET /tenders/{id}.
 

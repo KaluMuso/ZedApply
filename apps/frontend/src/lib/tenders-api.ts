@@ -48,6 +48,24 @@ export interface TenderListResponse {
   total: number | null;
 }
 
+/** SEO-safe preview from GET /tenders/{id}/public — no contacts or documents. */
+export interface TenderPublicPreview {
+  id: string;
+  title: string;
+  procuring_entity: string;
+  procuring_entity_verified: boolean;
+  reference_number: string | null;
+  category: string | null;
+  sector: string | null;
+  province: string;
+  closing_date: string;
+  description: string | null;
+  scope_of_work: string | null;
+  authenticity_status: TenderAuthenticityStatus;
+  source_url: string | null;
+  is_active: boolean;
+}
+
 // Tender document attachment shape. Backend stores as JSONB; we only
 // read `name` and `url`.
 export interface TenderDocument {
@@ -150,6 +168,9 @@ export const tenders = {
       token ? { token } : {},
     );
   },
+
+  getPublic: (tenderId: string) =>
+    apiFetch<TenderPublicPreview>(`/tenders/${tenderId}/public`),
 
   get: (tenderId: string, token: string) =>
     apiFetch<TenderResponse>(`/tenders/${tenderId}`, { token }),
