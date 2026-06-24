@@ -7,8 +7,6 @@ import type { MetadataRoute } from "next";
 
 import { LOCATION_HUBS, CATEGORY_HUBS } from "@/lib/seo-hubs";
 
-import { LOCATION_HUBS, CATEGORY_HUBS } from "@/lib/seo-hubs";
-
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://www.zedapply.com";
