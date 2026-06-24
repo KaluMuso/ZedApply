@@ -13,6 +13,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = legalPageMetadata({
   title: "Privacy Policy",
+  path: "/legal/privacy",
   description:
     "How Zed Apply collects, uses and protects your personal data, in compliance with the Zambia Data Protection Act, 2021.",
   modifiedTime: LAST_UPDATED,

@@ -4,6 +4,7 @@ import { DangerSection } from "../_sections/DangerSection";
 
 export const metadata: Metadata = pageMetadata({
   title: "Danger Zone",
+  path: "/settings/danger",
   description: "Pause matching or permanently delete your Zed Apply account.",
 });
 

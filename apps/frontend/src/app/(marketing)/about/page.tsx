@@ -5,6 +5,7 @@ import { pageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "About",
+  path: "/about",
   description:
     "Zed Apply is built in Lusaka to help Zambian professionals find work faster — AI matching, tailored CVs, WhatsApp delivery.",
 });

@@ -9,6 +9,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = legalPageMetadata({
   title: "Cookie Policy",
+  path: "/legal/cookies",
   description:
     "Which cookies Zed Apply uses, what they do, and how to control them.",
   modifiedTime: LAST_UPDATED,

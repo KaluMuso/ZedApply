@@ -5,6 +5,7 @@ import TendersPageClient from "./TendersPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Tenders",
+  path: "/tenders",
   description:
     "Procurement opportunities across Zambia — government, NGO, and private-sector tenders with verification badges and posting metadata.",
 });

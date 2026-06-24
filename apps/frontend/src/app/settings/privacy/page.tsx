@@ -4,6 +4,7 @@ import { PrivacySection } from "../_sections/PrivacySection";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy & Data",
+  path: "/settings/privacy",
   description: "Export your data and read Zed Apply privacy policies.",
 });
 

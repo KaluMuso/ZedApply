@@ -5,6 +5,7 @@ import { pageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Security & Data Protection",
+  path: "/security",
   description:
     "How Zed Apply protects your CV, personal data, and payments — built for Zambian professionals.",
 });

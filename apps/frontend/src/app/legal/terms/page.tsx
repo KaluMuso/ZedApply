@@ -9,6 +9,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = legalPageMetadata({
   title: "Terms of Service",
+  path: "/legal/terms",
   description:
     "The terms governing your use of Zed Apply — eligibility, paid tiers, acceptable use, and dispute resolution under Zambian law.",
   modifiedTime: LAST_UPDATED,

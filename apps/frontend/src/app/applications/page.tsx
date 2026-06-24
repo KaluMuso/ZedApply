@@ -4,6 +4,7 @@ import { ApplicationsPageClient } from "./ApplicationsPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Applications",
+  path: "/applications",
   description:
     "Track saved jobs on a Kanban board — Saved, Applied, Interviewing, Offered, and Closed.",
 });
