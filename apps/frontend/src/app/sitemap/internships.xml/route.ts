@@ -15,7 +15,10 @@ interface SitemapInternshipId {
 
 async function fetchInternshipIds(): Promise<SitemapInternshipId[]> {
   try {
-    const res = await fetch(`${API_BASE}/internships/sitemap`, { next: { revalidate } });
+    const res = await fetch(`${API_BASE}/internships/sitemap`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(4000),
+    });
     if (!res.ok) return [];
     const body = (await res.json()) as { ids?: SitemapInternshipId[] };
     return body.ids ?? [];
