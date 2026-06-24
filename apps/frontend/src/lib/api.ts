@@ -1000,6 +1000,54 @@ export interface AdminEmailHealth {
   domains_listed?: number | null;
 }
 
+export interface GscHealthResponse {
+  configured: boolean;
+  site_url: string;
+  status: "ok" | "degraded" | "error" | "not_configured";
+  message: string;
+  verified_sites?: string[];
+  sitemaps?: Array<{
+    path: string;
+    submitted?: number | null;
+    indexed?: number | null;
+    warnings?: number | null;
+    errors?: number | null;
+  }>;
+}
+
+export interface IndexationOrphan {
+  path: string;
+  reason: string;
+  impressions_28d?: number | null;
+  http_status?: number | null;
+}
+
+export interface IndexationAuditResponse {
+  site_url: string;
+  audited_at: string;
+  gsc_configured: boolean;
+  sitemap_hub_count: number;
+  footer_linked_count: number;
+  unlinked_hub_count: number;
+  impressions_total_28d?: number | null;
+  clicks_total_28d?: number | null;
+  pages_with_impressions?: number | null;
+  orphans: IndexationOrphan[];
+  sitemap_unreachable?: string[];
+  errors?: string[];
+}
+
+export interface GscSnapshotResponse {
+  id: string;
+  captured_at: string;
+  site_url: string;
+  configured: boolean;
+  impressions?: number | null;
+  clicks?: number | null;
+  orphan_count: number;
+  coverage: Record<string, unknown>;
+}
+
 export const admin = {
   scrapeTargets: {
     list: (token: string) =>
@@ -1036,6 +1084,22 @@ export const admin = {
   },
   emailHealth: (token: string) =>
     apiFetch<AdminEmailHealth>("/admin/email/health", { token }),
+  seo: {
+    gscHealth: (token: string) =>
+      apiFetch<GscHealthResponse>("/admin/seo/gsc-health", { token }),
+    indexationAudit: (token: string) =>
+      apiFetch<IndexationAuditResponse>("/admin/seo/indexation-audit", { token }),
+    snapshots: (token: string, limit = 12) =>
+      apiFetch<{ snapshots: GscSnapshotResponse[] }>(
+        `/admin/seo/snapshots?limit=${limit}`,
+        { token },
+      ),
+    captureSnapshot: (token: string) =>
+      apiFetch<GscSnapshotResponse>("/admin/seo/snapshots", {
+        method: "POST",
+        token,
+      }),
+  },
   stats: (token: string) => apiFetch<AdminStats>("/admin/stats", { token }),
   funnel: (token: string, days = 14) =>
     apiFetch<AdminFunnel>(

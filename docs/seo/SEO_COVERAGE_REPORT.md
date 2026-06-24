@@ -106,5 +106,5 @@ ZedApply had a solid SEO foundation (metadata utilities, job/company JSON-LD, se
 
 - Tender detail `JobPosting`-style structured data
 - `hreflang` if Chinyanja/Chewa localisation ships
-- GSC API indexation monitoring (ops runbook)
+- GSC API indexation monitoring — see `docs/seo/GSC_MONITORING.md`
 - Scholarships/grants as first-class DB entities (currently keyword search over jobs)

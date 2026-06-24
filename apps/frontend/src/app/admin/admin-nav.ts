@@ -11,7 +11,8 @@ export type AdminSection =
   | "legal"
   | "scrape-targets"
   | "data-ingest"
-  | "referrals";
+  | "referrals"
+  | "seo";
 
 export const ADMIN_NAV: {
   slug: AdminSection;
@@ -96,6 +97,12 @@ export const ADMIN_NAV: {
     label: "Referrals",
     description: "Manage referral rewards, payouts, and milestones",
     href: "/admin/referrals",
+  },
+  {
+    slug: "seo",
+    label: "SEO / GSC",
+    description: "Search Console indexation monitoring and hub audits",
+    href: "/admin/seo",
   },
 ];
 
