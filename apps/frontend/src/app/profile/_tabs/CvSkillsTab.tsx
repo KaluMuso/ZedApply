@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { cv as cvApi, ApiError, type CVSections, type UserProfile } from "@/lib/api";
+import Link from "next/link";
+import {
+  cv as cvApi,
+  ApiError,
+  type CVSections,
+  type TopMatchPreview,
+  type UserProfile,
+} from "@/lib/api";
 import { SkillBadge } from "@/components/SkillBadge";
 import { Icon } from "@/components/ui/Icon";
 
@@ -27,6 +34,7 @@ export function CvSkillsTab({
   const [uploadErrorCode, setUploadErrorCode] = useState<string | null>(null);
   const [showScanFix, setShowScanFix] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [topMatches, setTopMatches] = useState<TopMatchPreview[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = useCallback(
@@ -43,6 +51,7 @@ export function CvSkillsTab({
       setUploadMsg("");
       setUploadErrorCode(null);
       setShowScanFix(false);
+      setTopMatches([]);
       try {
         const result = await cvApi.upload(token, file);
         // parsed_skills is the canonical field per docs/openapi.yaml.
@@ -54,6 +63,10 @@ export function CvSkillsTab({
           );
         } else {
           setUploadMsg(`CV uploaded! ${skillsCount} skills extracted.`);
+          // F1: surface the immediate match reveal when the backend computed
+          // matches synchronously. Empty when quota is exhausted or matching
+          // was deferred to a background task.
+          setTopMatches(result?.top_matches ?? []);
         }
         onUploaded();
       } catch (err) {
@@ -231,6 +244,69 @@ export function CvSkillsTab({
           </div>
         )}
       </div>
+
+      {topMatches.length > 0 && (
+        <div className="card p-6" style={{ borderColor: "var(--green-500)" }}>
+          <div className="flex items-center gap-2 mb-1">
+            <span aria-hidden>🎉</span>
+            <div className="eyebrow" style={{ color: "var(--green-700)" }}>
+              You&apos;ve got matches!
+            </div>
+          </div>
+          <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+            We scored your CV against live jobs. Here{" "}
+            {topMatches.length === 1 ? "is your top match" : `are your top ${topMatches.length}`}.
+          </p>
+          <div className="space-y-2">
+            {topMatches.map((m, i) => {
+              const inner = (
+                <div
+                  className="flex items-center gap-3 p-3 rounded-lg transition"
+                  style={{ background: "var(--bg-2)", border: "1px solid var(--line)" }}
+                >
+                  <div
+                    className="flex items-center justify-center rounded-lg px-2 py-1"
+                    style={{
+                      background: "var(--green-50)",
+                      color: "var(--green-700)",
+                      minWidth: 52,
+                    }}
+                  >
+                    <span className="text-base font-semibold tabular-nums">{m.score}%</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium truncate">
+                      {m.job_title ?? "Job match"}
+                    </div>
+                    <div className="text-xs truncate" style={{ color: "var(--muted)" }}>
+                      {[m.company, m.location].filter(Boolean).join(" · ")}
+                    </div>
+                    {m.matched_skills.length > 0 && (
+                      <div
+                        className="text-xs mt-0.5 truncate"
+                        style={{ color: "var(--green-700)" }}
+                      >
+                        Matched: {m.matched_skills.join(", ")}
+                      </div>
+                    )}
+                  </div>
+                  <Icon name="chevronRight" size={16} />
+                </div>
+              );
+              return m.match_id ? (
+                <Link key={m.match_id} href={`/matches/${m.match_id}`} className="block">
+                  {inner}
+                </Link>
+              ) : (
+                <div key={m.job_id ?? i}>{inner}</div>
+              );
+            })}
+          </div>
+          <Link href="/matches" className="btn btn-primary btn-sm mt-4 inline-flex">
+            See all your matches
+          </Link>
+        </div>
+      )}
 
       <div className="card p-6">
         <div className="eyebrow mb-4">Extracted skills</div>
