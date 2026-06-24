@@ -70,6 +70,14 @@ class TestTendersMatches:
             assert data[0]["tender_id"] == "tender-1"
             assert data[0]["procuring_entity"] == "Ministry of Infrastructure"
             assert data[0]["final_score"] == 78.5
+            # Card-render fields must be forwarded verbatim from the RPC.
+            # These are produced by match_tenders (migration 136); the frontend
+            # match card renders them and would otherwise show "Invalid Date".
+            assert data[0]["category"] == "Works"
+            assert data[0]["province"] == "Lusaka"
+            assert data[0]["closing_date"] == "2026-07-01T12:00:00Z"
+            assert data[0]["requirements"] == "Grade 1 NCC certificate required."
+            assert data[0]["source_url"] == "https://gppa.org.zm/tender/1"
 
 
 class TestTendersIngest:
