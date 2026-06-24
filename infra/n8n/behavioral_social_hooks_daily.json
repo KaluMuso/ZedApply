@@ -33,7 +33,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth-insights",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/insights",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -50,7 +50,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst hooks = data.social_hooks || [];\nconst lines = ['ZedApply daily social hooks:', '', ...hooks.map((h, i) => `${i + 1}. ${h}`)];\nif (hooks.length === 0) {\n  lines.push('No hooks today — check growth-insights API.');\n}\nlines.push('', 'Post to WhatsApp Channel + Facebook Groups, link: https://www.zedapply.com/jobs');\nreturn [{ json: { message: lines.join('\\n'), adminPhone: $('Load cron env').item.json.adminPhone, wahaUrl: $('Load cron env').item.json.wahaUrl, wahaKey: $('Load cron env').item.json.wahaKey } }];"
+        "jsCode": "const data = $input.first().json;\nconst hooks = data.content_hooks || [];\nconst lines = ['ZedApply daily social hooks:', ''];\nfor (let i = 0; i < hooks.length; i++) {\n  const h = hooks[i];\n  const headline = typeof h === 'string' ? h : (h.headline || '');\n  const cta = typeof h === 'object' && h ? (h.cta || '') : '';\n  lines.push(`${i + 1}. ${headline}${cta ? ' — ' + cta : ''}`);\n}\nif (hooks.length === 0) {\n  lines.push('No hooks today — check /admin/growth/insights API.');\n}\nlines.push('', 'Post to WhatsApp Channel + Facebook Groups, link: https://www.zedapply.com/jobs');\nreturn [{ json: { message: lines.join('\\n'), adminPhone: $('Load cron env').item.json.adminPhone, wahaUrl: $('Load cron env').item.json.wahaUrl, wahaKey: $('Load cron env').item.json.wahaKey } }];"
       },
       "name": "Format Hooks",
       "type": "n8n-nodes-base.code",
