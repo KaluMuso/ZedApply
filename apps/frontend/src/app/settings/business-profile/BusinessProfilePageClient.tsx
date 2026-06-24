@@ -11,6 +11,7 @@ import {
   ZAMBIAN_PROVINCES,
   COMMON_INDUSTRY_TAGS,
 } from "@/lib/business-profile-api";
+import { authPath } from "@/lib/auth-paths";
 
 /**
  * Business profile setup / edit form.
@@ -44,7 +45,7 @@ export default function BusinessProfilePageClient() {
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated || !token) {
-      router.push("/auth/login?redirect=/settings/business-profile");
+      router.push(authPath("/settings/business-profile"));
       return;
     }
 

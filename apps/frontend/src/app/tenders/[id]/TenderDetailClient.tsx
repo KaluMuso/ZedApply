@@ -25,6 +25,7 @@ import {
   formatRange,
   tenders as tendersApi,
 } from "@/lib/tenders-api";
+import { authPath } from "@/lib/auth-paths";
 
 interface Props {
   tenderId: string;
@@ -93,7 +94,7 @@ export default function TenderDetailClient({ tenderId }: Props) {
       if (err instanceof ApiError && err.status === 404) {
         setError("This tender could not be found. It may have been removed.");
       } else if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        router.push(`/auth/login?redirect=/tenders/${tenderId}`);
+        router.push(authPath(`/tenders/${tenderId}`));
         return;
       } else {
         setError((err as Error).message ?? "Failed to load tender.");
@@ -106,7 +107,7 @@ export default function TenderDetailClient({ tenderId }: Props) {
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated) {
-      router.push(`/auth/login?redirect=/tenders/${tenderId}`);
+      router.push(authPath(`/tenders/${tenderId}`));
       return;
     }
     fetchDetail();

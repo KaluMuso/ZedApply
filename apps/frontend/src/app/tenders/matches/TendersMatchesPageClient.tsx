@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { apiFetch, ApiError } from "@/lib/api";
 import { businessProfileApi } from "@/lib/business-profile-api";
+import { authPath } from "@/lib/auth-paths";
 
 export interface TenderMatch {
   tender_id: string;
@@ -50,7 +51,7 @@ export default function TendersMatchesPageClient() {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      router.push("/auth/login?redirect=/tenders/matches");
+      router.push(authPath("/tenders/matches"));
       return;
     }
 
