@@ -21,7 +21,6 @@ from app.schemas.companies import (
 from app.schemas.jobs import Job
 from app.services.job_publication import PUBLIC_JOBS_OR_FILTER
 from app.services.job_visibility import CLOSED_FEED_STATUSES
-from app.services.company_logo import resolve_company_logo_url
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +152,7 @@ async def get_company_by_slug(
 
     if not res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found.")
-    return _company_public(res.data[0], supabase)
+    return CompanyPublic(**res.data[0])
 
 
 def _hydrate_company_jobs(supabase: Client, rows: list[dict]) -> list[Job]:
@@ -252,7 +251,7 @@ async def get_company_jobs(
     closed_jobs = _hydrate_company_jobs(supabase, closed_rows)
 
     return CompanyJobsResponse(
-        company=_company_public(company, supabase),
+        company=CompanyPublic(**company),
         open_jobs=open_jobs,
         closed_jobs=closed_jobs,
         open_count=len(open_jobs),

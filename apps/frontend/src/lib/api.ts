@@ -1446,6 +1446,44 @@ export interface ReferralPayoutRow {
   created_at: string;
 }
 
+export type ReferralRewardType = "matches" | "cash" | "tier_promo";
+export type ReferralRewardStatus = "pending_payout" | "credited" | "rejected";
+
+export interface ReferralRewardRow {
+  id: string;
+  reward_type: ReferralRewardType;
+  reward_value: number;
+  milestone_count: number;
+  status: ReferralRewardStatus;
+  earned_at: string;
+}
+
+export interface ReferralMilestoneProgress {
+  reward_type: ReferralRewardType;
+  required_count: number;
+  reward_value: number;
+  current_count: number;
+  progress_pct: number;
+  is_active: boolean;
+}
+
+export interface ReferralDashboard {
+  referral_code: string;
+  trackable_invite_path: string;
+  clicks_count: number;
+  signups_count: number;
+  qualified_count: number;
+  paid_referrals_count: number;
+  referral_match_bonus: number;
+  rewards: ReferralRewardRow[];
+  milestones: ReferralMilestoneProgress[];
+}
+
+export const referralsApi = {
+  getDashboard: (token: string) =>
+    apiFetch<ReferralDashboard>("/referrals/dashboard", { token }),
+};
+
 export interface FaqRow {
   id: string;
   question: string;
