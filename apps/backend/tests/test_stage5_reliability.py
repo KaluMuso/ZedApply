@@ -55,6 +55,18 @@ def test_147_notification_failures_table():
     assert "ENABLE ROW LEVEL SECURITY" in sql
 
 
+def test_153_notification_queue_tables():
+    sql = _read("153_notification_queue.sql")
+    for name in (
+        "notification_queue",
+        "notification_attempts",
+        "notification_receipts",
+        "notification_dead_letters",
+        "waha_health_snapshots",
+    ):
+        assert name in sql
+
+
 def test_148_downgrade_subs_pgcron_guarded():
     sql = _read("148_downgrade_subs_pgcron.sql")
     assert "pg_extension WHERE extname = 'pg_cron'" in sql
