@@ -1,4 +1,8 @@
 import type { MetadataRoute } from "next";
+import {
+  SEO_CATEGORY_LANDINGS,
+  SEO_LOCATION_LANDINGS,
+} from "@/lib/seo-landing-pages";
 
 // Primary sitemap lists brand/static pages only. Per-entity child sitemaps
 // live at /sitemap/jobs.xml, /sitemap/companies.xml, etc. and are linked
@@ -93,5 +97,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.3,
     },
+    ...SEO_LOCATION_LANDINGS.map((entry) => ({
+      url: `${BASE_URL}/jobs/location/${entry.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.75,
+    })),
+    ...SEO_CATEGORY_LANDINGS.map((entry) => ({
+      url: `${BASE_URL}/jobs/category/${entry.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
   ];
 }
