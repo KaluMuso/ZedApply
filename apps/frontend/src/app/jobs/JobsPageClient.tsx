@@ -138,7 +138,19 @@ function isWorkArrangement(value: string): value is WorkArrangement {
   return value === "remote" || value === "hybrid" || value === "on_site";
 }
 
-export default function JobsPageClient() {
+interface JobsPageClientProps {
+  initialLocation?: string;
+  initialSearchQuery?: string;
+  initialEmploymentType?: EmploymentType;
+  initialWorkArrangement?: WorkArrangement;
+}
+
+export default function JobsPageClient({
+  initialLocation = "",
+  initialSearchQuery = "",
+  initialEmploymentType = "",
+  initialWorkArrangement = "",
+}: JobsPageClientProps = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -150,16 +162,20 @@ export default function JobsPageClient() {
   const [loading, setLoading] = useState(true);
   // searchInput = what the user types; searchQuery = debounced version that
   // actually hits the API. This avoids spamming the backend on every keystroke.
-  const [searchInput, setSearchInput] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [location, setLocation] = useState("");
+  const [searchInput, setSearchInput] = useState(initialSearchQuery);
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
+  const [location, setLocation] = useState(initialLocation);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [sort, setSort] = useState<"relevance" | "recent" | "closing">("recent");
   // task #60: structural filters. Both default to "" (no filter); the
   // API client drops empty values from the query string entirely so the
   // /jobs response is unchanged for users who don't engage with them.
-  const [employmentType, setEmploymentType] = useState<"" | EmploymentType>("");
-  const [workArrangement, setWorkArrangement] = useState<"" | WorkArrangement>("");
+  const [employmentType, setEmploymentType] = useState<"" | EmploymentType>(
+    initialEmploymentType || ""
+  );
+  const [workArrangement, setWorkArrangement] = useState<"" | WorkArrangement>(
+    initialWorkArrangement || ""
+  );
   const [showClosed, setShowClosed] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -176,8 +192,8 @@ export default function JobsPageClient() {
   // Hydrate filter state from URL (preserves shareable /jobs?q=… links).
   useEffect(() => {
     if (!syncFiltersToUrl || urlHydratedRef.current || !searchParams) return;
-    const q = searchParams.get("q") ?? "";
-    const loc = searchParams.get("location") ?? "";
+    const q = searchParams.get("q") ?? initialSearchQuery;
+    const loc = searchParams.get("location") ?? initialLocation;
     const sortParam = searchParams.get("sort");
     const pageParam = searchParams.get("page");
     const skillsParam = searchParams.get("skills");
@@ -193,9 +209,13 @@ export default function JobsPageClient() {
 
     if (employmentParam && isEmploymentType(employmentParam)) {
       setEmploymentType(employmentParam);
+    } else if (!employmentParam && initialEmploymentType) {
+      setEmploymentType(initialEmploymentType);
     }
     if (arrangementParam && isWorkArrangement(arrangementParam)) {
       setWorkArrangement(arrangementParam);
+    } else if (!arrangementParam && initialWorkArrangement) {
+      setWorkArrangement(initialWorkArrangement);
     }
 
     if (
@@ -224,7 +244,7 @@ export default function JobsPageClient() {
     }
 
     urlHydratedRef.current = true;
-  }, [searchParams, syncFiltersToUrl]);
+  }, [searchParams, syncFiltersToUrl, initialLocation, initialSearchQuery, initialEmploymentType, initialWorkArrangement]);
 
   // Sync filters → URL.
   useEffect(() => {
