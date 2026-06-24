@@ -149,8 +149,8 @@ interface JobsPageClientProps {
 export default function JobsPageClient({
   initialLocation = "",
   initialSearchQuery = "",
-  initialEmploymentType = "",
-  initialWorkArrangement = "",
+  initialEmploymentType,
+  initialWorkArrangement,
   initialSort = "recent",
 }: JobsPageClientProps = {}) {
   const router = useRouter();

@@ -52,7 +52,7 @@ async def fetch_growth_insights(supabase: Client) -> dict[str, Any]:
     try:
         grad_jobs = (
             supabase.table("jobs")
-            .select("id, title, company, location, salary_min_ngwee, closing_date")
+            .select("id, title, company, location, salary_min, closing_date")
             .eq("is_active", True)
             .eq("employment_type", "internship")
             .gte("created_at", day_ago)
@@ -98,11 +98,11 @@ async def fetch_growth_insights(supabase: Client) -> dict[str, Any]:
     try:
         ngo_jobs = (
             supabase.table("jobs")
-            .select("id, title, company, location, salary_max_ngwee")
+            .select("id, title, company, location, salary_max")
             .eq("is_active", True)
             .ilike("company", "%NGO%")
             .gte("created_at", month_ago)
-            .order("salary_max_ngwee", desc=True)
+            .order("salary_max", desc=True)
             .limit(5)
             .execute()
         )

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getLocationHub, LOCATION_HUBS } from "@/lib/seo-hubs";
 import { pageMetadata } from "@/lib/site-metadata";
-import JobsPageClient from "../JobsPageClient";
+import JobsPageClient from "../../JobsPageClient";
 
 interface Props {
   params: { slug: string };

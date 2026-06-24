@@ -38,10 +38,10 @@ def format_new_job_channel_post(job: dict[str, Any]) -> str:
     emp = job.get("employment_type") or ""
     category = emp.replace("_", " ").title() if emp else "Job"
     salary_bits: list[str] = []
-    if job.get("salary_min_ngwee"):
-        salary_bits.append(_format_kwacha(int(job["salary_min_ngwee"])))
-    if job.get("salary_max_ngwee"):
-        salary_bits.append(_format_kwacha(int(job["salary_max_ngwee"])))
+    if job.get("salary_min"):
+        salary_bits.append(_format_kwacha(int(job["salary_min"])))
+    if job.get("salary_max"):
+        salary_bits.append(_format_kwacha(int(job["salary_max"])))
     salary = " – ".join(salary_bits) if salary_bits else ""
 
     lines = [
@@ -176,7 +176,7 @@ async def publish_job_to_channels(
         supabase.table("jobs")
         .select(
             "id, title, company, location, closing_date, employment_type, "
-            "salary_min_ngwee, salary_max_ngwee, is_active, is_review_required"
+            "salary_min, salary_max, is_active, is_review_required"
         )
         .eq("id", job_id)
         .limit(1)

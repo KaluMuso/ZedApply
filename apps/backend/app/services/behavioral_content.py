@@ -154,10 +154,10 @@ async def build_behavioral_payload(supabase: Client) -> dict[str, Any]:
 
     high_pay = (
         supabase.table("jobs")
-        .select("id, title, company, salary_max_ngwee")
+        .select("id, title, company, salary_max")
         .eq("is_active", True)
-        .not_.is_("salary_max_ngwee", "null")
-        .order("salary_max_ngwee", desc=True)
+        .not_.is_("salary_max", "null")
+        .order("salary_max", desc=True)
         .limit(5)
         .execute()
     )
