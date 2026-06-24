@@ -2719,6 +2719,58 @@ export interface EmployerJobCheckout {
   label: string;
 }
 
+// @openapi EmployerShortlistCreditsResponse
+export interface EmployerShortlistCredits {
+  credits_balance: number;
+  credits_purchased_total: number;
+  pack_price_ngwee: number;
+  pack_credits: number;
+}
+
+// @openapi EmployerShortlistCheckoutResponse
+export interface EmployerShortlistCheckout {
+  reference: string;
+  amount_ngwee: number;
+  credits: number;
+  public_key: string;
+  label: string;
+}
+
+// @openapi JobShortlistCandidate
+export interface JobShortlistCandidate {
+  candidate_id: string;
+  match_id?: string | null;
+  match_score: number;
+  unlocked: boolean;
+  headline?: string | null;
+  location?: string | null;
+  years_experience?: number | null;
+  skills: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  match_hint?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+// @openapi JobShortlistResponse
+export interface JobShortlist {
+  job_id: string;
+  job_title: string;
+  candidates: JobShortlistCandidate[];
+  total: number;
+  unlocked_count: number;
+  credits_balance: number;
+}
+
+// @openapi UnlockShortlistCandidateResponse
+export interface UnlockShortlistResult {
+  candidate: JobShortlistCandidate;
+  credits_balance: number;
+  message: string;
+}
+
 export const employer = {
   register: (
     token: string,
@@ -2826,6 +2878,37 @@ export const employer = {
     apiFetch<{ status: string; job_id: string; reference: string; message: string }>(
       `/employers/jobs/${jobId}/verify-payment`,
       { method: "POST", token, body },
+    ),
+
+  shortlistCredits: (token: string) =>
+    apiFetch<EmployerShortlistCredits>("/employers/me/shortlist-credits", { token }),
+
+  shortlistCheckout: (token: string) =>
+    apiFetch<EmployerShortlistCheckout>("/employers/me/shortlist-credits/checkout", {
+      method: "POST",
+      token,
+    }),
+
+  verifyShortlistPayment: (token: string, body: { reference: string }) =>
+    apiFetch<{
+      status: string;
+      reference: string;
+      credits_added: number;
+      credits_balance: number;
+      message: string;
+    }>("/employers/me/shortlist-credits/verify-payment", {
+      method: "POST",
+      token,
+      body,
+    }),
+
+  jobShortlist: (token: string, jobId: string) =>
+    apiFetch<JobShortlist>("/employers/jobs/" + jobId + "/shortlist", { token }),
+
+  unlockShortlistCandidate: (token: string, jobId: string, candidateId: string) =>
+    apiFetch<UnlockShortlistResult>(
+      `/employers/jobs/${jobId}/shortlist/${candidateId}/unlock`,
+      { method: "POST", token },
     ),
 };
 
