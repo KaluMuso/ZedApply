@@ -148,6 +148,24 @@ The body is `CREATE OR REPLACE FUNCTION match_jobs_for_user(...)` only, so its
 position in the sequence does not matter as long as it runs after `060`. Apply
 `137_fix_semantic_scoring_scale.sql` on prod (it was never applied under `061`).
 
+## 137 hidden-employer/search_path regression + 138 fix 2026-06
+
+`137`'s body is the `060`-era `match_jobs_for_user`, which **lacks** the
+hidden-employer filter from `071` and the `search_path` pinned by `090`. Because
+`137` runs last, applying it alone reverts both (a privacy regression: users
+with `hidden_employer_name` set start matching on their own employer's jobs).
+`138_match_jobs_power_semantic_with_hidden_employer.sql` is the union of `071` +
+`137` (POWER(5) semantic **and** hidden-employer filter, with `search_path`
+re-pinned). **Never apply `137` without `138`.**
+
+### Prod ledger backfill (2026-06-24)
+
+Prod's live functions were already in their final state (`match_jobs_for_user` =
+POWER(5)+hidden_employer+search_path; `match_tenders` returns the card fields),
+but `schema_migrations` had no rows for `136`/`137`/`138`. Backfilled via
+`scripts/backfill_136_138_in_registry.sql` so the registry matches on-disk
+filenames and a future `supabase db push` won't re-run `137` alone.
+
 ## Notifications train (099–106)
 
 See [NOTIFICATIONS_MIGRATIONS.md](NOTIFICATIONS_MIGRATIONS.md) and [MIGRATION_RENUMBER_2026_06.md](MIGRATION_RENUMBER_2026_06.md) for apply order, prod ledger drift, and retention policy.

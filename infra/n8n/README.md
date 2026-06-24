@@ -16,10 +16,40 @@ Sanitized JSON snapshots of production workflows on `https://automation.vergeo.c
 | Deep Enrich Cron Every 6h | `9szi5Hx0EGCrDo8P` | **Yes (dup)** | **No** | `deep_enrich_cron_6h.json` |
 | Admin notifications dispatch (hourly) | _(import from repo)_ | No | Yes | `admin_notifications_dispatch.json` |
 | Sentry → WhatsApp Alert | _(import from repo)_ | No | Yes | `sentry_whatsapp_alert.json` |
+| Trigger Scrape Targets (Hourly) | `scrapeTargetsTriggerHourly001` | Varies | Yes | `scrape_targets_cron_hourly.json` |
+| Central Error Handler | `zedcvCentralErrorHandler001` | No | Yes (assign to crons) | `error_handler.json` |
+
+**Stage 3 fixes (2026-06-24):** `scrape_targets_cron_hourly.json` now calls `POST /api/v1/admin/scrape-targets/trigger` with `X-INGEST-API-KEY` (was broken `/admin/...` + `x-admin-api-key`). `daily_digest_dual_channel.json` sets `timezone: Africa/Lusaka`. Deprecated duplicates marked `active: false`. Cron HTTP nodes have 3× retry. See `error_handler.json` for global failure alerts.
 
 **Digest dedup (human checklist):** [docs/RUNBOOK_N8N_DIGEST_DEDUP.md](../../docs/RUNBOOK_N8N_DIGEST_DEDUP.md) — deactivate `MW5KETbBdrAOk04y` + `XAmpEqMqahFa6uOI`; keep `j6U2CDRZi0FI5G32` + `bqBV6XNPu3z3Ikx5`. Agents: **do not** n8n-publish without maintainer approval.
 
 **Deep-enrich dedup (human checklist):** Primary path is **backend post-ingest** (`POST_INGEST_DEEP_ENRICH_ENABLED=true`, default `POST_INGEST_DEEP_ENRICH_MAX_LIMIT=15`, `include_review_queue=true`). Deactivate redundant n8n enrich paths — see [Post-ingest deep-enrich + review queue](#post-ingest-deep-enrich--review-queue) below.
+
+## CV email intake (F6 — WhatsApp/email-first flow)
+
+Lets job-seekers send their CV to a dedicated inbox (e.g. `apply@vergeo.company`)
+instead of filling the web form. n8n watches the inbox and forwards the first
+attachment to the backend, which parses + matches it and replies on WhatsApp
+with the "your matches are in" congratulations.
+
+**Workflow:** `cv_email_intake.json` → `POST {{FASTAPI_URL}}/api/v1/intake/cv`
+(multipart: `file` binary + `email` form field), header `INGEST_API_KEY`.
+
+**Import / activate**
+
+1. n8n → **Workflows** → **Import from File** → `cv_email_intake.json`
+2. Set the **IMAP** credential on the trigger node (apply@ inbox).
+3. Env: `FASTAPI_URL`, `INGEST_API_KEY` (same values as OCI `apps/backend/.env`).
+4. **Activate**, then email a test CV to the inbox and confirm the response
+   `status: "matched"` and a WhatsApp congratulations to the sender's number.
+
+**Backend behaviour** (`app/api/v1/intake.py` → `app/services/cv_ingest.py`):
+- Resolves an **existing** user by phone/email. Unknown senders return
+  `status: "not_registered"` (no auto-registration in v1 — see PR notes).
+- On success: parses/embeds/stores the CV, runs on-demand matching, and sends
+  the one-time WhatsApp congratulations (`app/services/match_congrats.py`).
+- WhatsApp document intake (sending a CV straight to the WAHA number) is the
+  planned fast-follow; it reuses the same `/intake/cv` endpoint.
 
 ## Sentry → WhatsApp alerts (Wave A.1)
 
@@ -423,9 +453,37 @@ Two heartbeats were active on 2026-05-30. Keep **`qA4Zi46MAWx3gTTL`** (repo: `he
 
 No API access from this repo — ops performs the toggle in the n8n UI.
 
+## Central error handler (Stage 3)
+
+Import `error_handler.json`, activate it, then assign it as the **Error Workflow** on each production cron (Settings → Error Workflow). On failure, the operator receives a WhatsApp summary via WAHA (`ADMIN_ALERT_PHONE`).
+
+1. n8n → **Import from File** → `error_handler.json`
+2. Env: `WAHA_API_URL`, `WAHA_API_KEY`, `ADMIN_ALERT_PHONE`
+3. **Activate** the error-handler workflow
+4. On each cron workflow (digest, match, heartbeat, scrape targets, etc.) → **Settings** → **Error Workflow** → select **Zed CV - Central Error Handler**
+5. Smoke: temporarily break a test cron URL and confirm one alert (then revert)
+
+## Scrape targets hourly cron
+
+Repo: `scrape_targets_cron_hourly.json` (ID `scrapeTargetsTriggerHourly001`).
+
+- Schedule: every 1 hour
+- Endpoint: `POST /api/v1/admin/scrape-targets/trigger`
+- Auth: **Load cron env** → `X-INGEST-API-KEY` + `X-ADMIN-API-KEY` (requires Stage 2 backend `require_admin_or_ingest_key` on `/trigger`)
+- Env: `FASTAPI_URL`, `INGEST_API_KEY`, optional `ADMIN_API_KEY`
+
+**Common mistake (fixed 2026-06-24):** live workflow called `/admin/scrape-targets/trigger` (404) with `x-admin-api-key` only.
+
+## Validate exports (CI / local)
+
+```bash
+python scripts/n8n_sync.py --validate
+cd apps/backend && python3 -m pytest tests/test_n8n_workflow_exports.py -v
+```
+
 ## Subscription renewal reminder (cron vs label)
 
-Repo: `subscription_renewal_reminder_daily.json` (alias `subscription_renewal_reminder.json`).
+Repo: `subscription_renewal_reminder.json` (canonical). **`subscription_renewal_reminder_daily.json` is deprecated** — same workflow, do not import both.
 
 | Item | Value |
 | --- | --- |

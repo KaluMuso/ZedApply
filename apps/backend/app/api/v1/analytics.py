@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.core.deps import get_current_user_id, get_supabase
+from app.services.analytics_events import record_event
 
 logger = logging.getLogger(__name__)
 
@@ -28,11 +29,9 @@ async def track_event(
     supabase=Depends(get_supabase),
 ):
     """Best-effort product analytics (e.g. apply_click on /matches)."""
-    try:
-        supabase.table("analytics_events").insert({
-            "event": body.event,
-            "properties": body.properties,
-            "user_id": user_id,
-        }).execute()
-    except Exception as exc:
-        logger.debug("analytics_events insert failed: %s", exc)
+    record_event(
+        supabase,
+        event=body.event,
+        properties=body.properties,
+        user_id=user_id,
+    )

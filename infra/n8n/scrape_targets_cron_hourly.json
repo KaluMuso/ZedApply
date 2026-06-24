@@ -3,11 +3,10 @@
   "meta": {
     "description": "Hits the FastAPI backend every hour to trigger dynamic scraping for targets that are due based on their cron_interval_hours.",
     "n8nWorkflowId": "scrapeTargetsTriggerHourly001",
-    "requiredEnv": [
-      "FASTAPI_URL",
-      "ADMIN_API_KEY"
-    ]
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
+    "optionalEnv": ["ADMIN_API_KEY"]
   },
+  "settings": { "executionOrder": "v1" },
   "nodes": [
     {
       "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 1 }] } },
@@ -18,37 +17,43 @@
     },
     {
       "parameters": {
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"]\n  }\n}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 300]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "={{ $env.FASTAPI_URL }}/admin/scrape-targets/trigger",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/scrape-targets/trigger",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            {
-              "name": "x-admin-api-key",
-              "value": "={{ $env.ADMIN_API_KEY }}"
-            },
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" },
             { "name": "Content-Type", "value": "application/json" }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "Trigger FastAPI Scrape",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
-      "position": [450, 300]
+      "typeVersion": 4.4,
+      "position": [520, 300]
     }
   ],
   "connections": {
     "Every 1 Hour": {
-      "main": [
-        [
-          {
-            "node": "Trigger FastAPI Scrape",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [[{ "node": "Trigger FastAPI Scrape", "type": "main", "index": 0 }]]
     }
   },
   "active": true

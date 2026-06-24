@@ -1,0 +1,47 @@
+# Migration Rollback Notes
+
+Per the immutability rule (AGENTS.md §2, IMPORTANT RULE #8), rollbacks are
+performed as **new, higher-numbered forward migrations**, never by editing or
+deleting applied files. This file records the inverse operation for each
+remediation migration so a rollback can be authored quickly if needed.
+
+> Stage 0 safety: before applying any of these in production, capture the current
+> function definition for audit/rollback:
+> `SELECT pg_get_functiondef('public.match_jobs_for_user(uuid,real,integer)'::regprocedure);`
+
+## Stage 1 — Database (branch `cursor/stage1-database-fixes-8648`)
+
+### C1 — satisfied by `138_match_jobs_power_semantic_with_hidden_employer.sql` (master)
+
+Stage 1 originally proposed `136_restore_anisotropy_semantic_scoring.sql`, but
+prefix `136` is taken by `136_match_tenders_return_card_fields.sql` on master.
+C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
++ search_path re-pin). See `test_migration_138_match_jobs_power_hidden_employer.py`.
+
+- **Rollback:** create `NNN_revert_semantic_to_linear.sql` that re-applies the 071
+  body verbatim (linear `(1 - distance) * 50`), keeping `SET search_path`.
+
+### 139_define_is_admin_and_review_policies.sql (C3)
+
+- **Effect:** defines `public.is_admin()` (SECURITY DEFINER, fail-closed) and
+  idempotently recreates the `admin_review_actions` RLS policy.
+- **Rollback:** generally leave in place (additive). If required: drop/recreate
+  policy per 132 body; only `DROP FUNCTION public.is_admin()` if unused.
+
+### 140_add_jobs_dedupe_key.sql (C2)
+
+- **Effect:** adds `jobs.dedupe_key` + `idx_jobs_dedupe_key_active`; backfills NULL keys.
+- **Rollback:** `DROP INDEX IF EXISTS idx_jobs_dedupe_key_active; ALTER TABLE public.jobs DROP COLUMN IF EXISTS dedupe_key;` — re-breaks 107 trigger; prefer leaving in place.
+
+### 141_guard_expired_jobs_cron.sql (H8)
+
+- **Effect:** idempotent guarded (re)schedule of `zedcv-deactivate-expired-jobs`.
+- **Rollback:** `SELECT cron.unschedule('zedcv-deactivate-expired-jobs');`
+
+### Deleted: `061_fix_semantic_scoring_scale.sql`
+
+- **Why safe:** never applied to prod ledger; effect delivered by 137+138 on master.
+
+### Deleted: `136_restore_anisotropy_semantic_scoring.sql`
+
+- **Why safe:** prefix collision with `136_match_tenders`; redundant with 138.

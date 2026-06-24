@@ -7,6 +7,7 @@
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"]
   },
   "settings": { "executionOrder": "v1" },
+  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -38,7 +39,10 @@
             { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" }
           ]
         },
-        "options": { "timeout": 120000 }
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "POST send-notifications",
       "type": "n8n-nodes-base.httpRequest",

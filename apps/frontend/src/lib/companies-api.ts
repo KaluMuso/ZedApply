@@ -7,6 +7,7 @@
  */
 
 import { apiFetch } from "./api";
+import type { Job } from "./api";
 
 export type CompanySizeBand =
   | "micro"
@@ -43,6 +44,14 @@ export interface CompanyListResponse {
   total: number | null;
 }
 
+export interface CompanyJobsResponse {
+  company: CompanyPublic;
+  open_jobs: Job[];
+  closed_jobs: Job[];
+  open_count: number;
+  closed_count: number;
+}
+
 export interface CompanyListParams {
   industry?: string;
   province?: string;
@@ -70,7 +79,22 @@ export const companies = {
     return apiFetch<CompanyListResponse>(`/companies${qs ? `?${qs}` : ""}`);
   },
   get: (slug: string) => apiFetch<CompanyPublic>(`/companies/${slug}`),
+  jobs: (slug: string) =>
+    apiFetch<CompanyJobsResponse>(`/companies/${slug}/jobs`),
 };
+
+/**
+ * Resolve a company logo for an <img src>. `logo_storage_path` is only
+ * usable directly when it's already an absolute URL (the upload pipeline
+ * that would store a bare bucket path doesn't exist yet). Returns null
+ * when there's nothing safe to render, so callers fall back to initials.
+ */
+export function companyLogoUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const trimmed = path.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return null;
+}
 
 // ── Display helpers ─────────────────────────────────────────────────────
 

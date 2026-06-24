@@ -32,6 +32,10 @@
             { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
             { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
           ]
+        },
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
         }
       },
       "name": "Check Review Queue",

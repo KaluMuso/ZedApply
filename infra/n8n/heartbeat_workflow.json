@@ -39,7 +39,11 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{}"
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 60000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
       },
       "name": "Supabase Heartbeat",
       "type": "n8n-nodes-base.httpRequest",
@@ -47,7 +51,14 @@
       "position": [480, 300]
     },
     {
-      "parameters": { "method": "GET", "url": "={{ $env.FASTAPI_URL }}/api/v1/health" },
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_URL }}/api/v1/health",
+        "options": {
+          "timeout": 60000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+        }
+      },
       "name": "API Health Check",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
