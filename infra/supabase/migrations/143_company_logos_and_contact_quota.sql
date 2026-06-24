@@ -1,4 +1,4 @@
--- Migration: 139_company_logos_and_contact_quota.sql
+-- Migration: 143_company_logos_and_contact_quota.sql
 -- 1. Public company-logos storage bucket (admin upload via backend service role).
 -- 2. Atomic employer contact-quota reserve/release RPCs (fixes TOCTOU race
 --    between assert_contact_quota + increment_contact_usage in employers.py).
