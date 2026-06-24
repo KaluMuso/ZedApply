@@ -2,6 +2,7 @@
   "name": "ZedApply - Growth Insights Content (Daily)",
   "meta": {
     "description": "Daily 09:00 CAT: fetch behavior-based market insights from /admin/growth/insights for social content automation. Wire platform posting nodes after Format step.",
+    "n8nWorkflowId": "vsKlRaVXksh5opku",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "OPENROUTER_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },

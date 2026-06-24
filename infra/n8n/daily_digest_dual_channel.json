@@ -2,7 +2,7 @@
   "name": "ZedApply - Daily Digest (Email + WhatsApp)",
   "meta": {
     "description": "Canonical scheduled digest at 07:00 CAT. Calls admin trigger-daily-digest-email and trigger-daily-digest-whatsapp.",
-    "n8nWorkflowId": "j6U2CDRZi0FI5G32",
+    "n8nWorkflowId": "FPqbH9bEsvRtg9Ay",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },

@@ -2,6 +2,7 @@
   "name": "ZedApply - Weekly Digest (Email + WhatsApp)",
   "meta": {
     "description": "Monday 08:00 CAT weekly digest for users with alert_frequency=weekly.",
+    "n8nWorkflowId": "u9Clzuvkj0EwftD6",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },
