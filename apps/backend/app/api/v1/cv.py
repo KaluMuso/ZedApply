@@ -328,6 +328,13 @@ async def _queue_for_later(
     )
 
 
+# F1 (activation): how many matches to reveal inline in the upload response,
+# and the minimum score they must clear. Kept small so the "wow" card stays
+# skimmable on a phone; the full set is still available on /matches.
+_REVEAL_TOP_N = 3
+_REVEAL_MIN_SCORE = 50.0
+
+
 async def _match_after_cv_upload(user_id: str, cv_id: str, supabase) -> None:
     import logging
 
@@ -338,6 +345,32 @@ async def _match_after_cv_upload(user_id: str, cv_id: str, supabase) -> None:
         await run_on_demand_match_for_user(user_id, cv_id, supabase)
     except Exception:
         log.exception("post-upload match failed user=%s cv=%s", user_id, cv_id)
+
+
+def _build_top_match_previews(rows: list[dict]) -> list[dict]:
+    """Compact match previews for the immediate post-upload reveal (F1).
+
+    Reads the same row shape that fetch_delivered_match_rows returns
+    (matches row + nested jobs(*, companies(slug))). Returns a lightweight
+    payload — enough to render a celebratory card and deep-link into
+    /matches/{match_id} — without the full MatchResult serialisation.
+    """
+    previews: list[dict] = []
+    for row in rows:
+        job = row.get("jobs") if isinstance(row, dict) else None
+        job = job if isinstance(job, dict) else {}
+        previews.append(
+            {
+                "match_id": str(row.get("id")) if row.get("id") else None,
+                "job_id": str(row.get("job_id")) if row.get("job_id") else None,
+                "job_title": job.get("title"),
+                "company": job.get("company"),
+                "location": job.get("location"),
+                "score": round(float(row.get("score") or 0)),
+                "matched_skills": list(row.get("matched_skills") or [])[:4],
+            }
+        )
+    return previews
 
 
 @router.post("/upload")
@@ -604,9 +637,68 @@ async def upload_cv(
                 "referral qualify failed for user=%s", user_id, exc_info=True,
             )
 
-    background_tasks.add_task(_match_after_cv_upload, user_id, cv_id, supabase)
+    # F1 (activation): run matching synchronously so the upload response can
+    # carry the user's top matches — the "magic moment" now happens in the
+    # first few seconds on this screen instead of a navigation hop + ~30s wait
+    # on /matches. The LLM parse + embedding (the slow parts) are already done
+    # by this point; this only adds one match RPC + store. If it fails for any
+    # reason we fall back to the original background task so the upload itself
+    # never breaks because matching hiccupped.
+    import logging as _logging
 
-    return {"cv_id": cv_id, "parsed_skills": parsed.get("skills", []), "experience_summary": parsed.get("experience_summary", ""), "parsing_confidence": parsed.get("confidence", 0)}
+    from app.services.analytics_events import record_event
+    from app.services.batch_matching import run_on_demand_match_for_user
+    from app.services.matching import fetch_delivered_match_rows
+
+    top_matches: list[dict] = []
+    try:
+        await run_on_demand_match_for_user(user_id, cv_id, supabase)
+        top_rows = await fetch_delivered_match_rows(
+            user_id, supabase, min_score=_REVEAL_MIN_SCORE, limit=_REVEAL_TOP_N
+        )
+        top_matches = _build_top_match_previews(top_rows)
+    except Exception:
+        _logging.getLogger(__name__).exception(
+            "inline post-upload match failed; falling back to background user=%s cv=%s",
+            user_id,
+            cv_id,
+        )
+        background_tasks.add_task(_match_after_cv_upload, user_id, cv_id, supabase)
+
+    # F3 (funnel instrumentation): record the activation steps server-side so
+    # drop-off is measurable and tamper-proof. `registered` is countable from
+    # users.created_at; apply_click is already tracked client-side.
+    record_event(
+        supabase,
+        event="cv_uploaded",
+        user_id=user_id,
+        properties={
+            "cv_id": cv_id,
+            "skills_count": len(parsed.get("skills", []) or []),
+            "is_first_upload": is_first_upload,
+            "top_matches_count": len(top_matches),
+        },
+    )
+    if top_matches:
+        record_event(
+            supabase,
+            event="first_match_shown",
+            user_id=user_id,
+            properties={
+                "cv_id": cv_id,
+                "count": len(top_matches),
+                "top_score": top_matches[0].get("score"),
+                "surface": "cv_upload_reveal",
+            },
+        )
+
+    return {
+        "cv_id": cv_id,
+        "parsed_skills": parsed.get("skills", []),
+        "experience_summary": parsed.get("experience_summary", ""),
+        "parsing_confidence": parsed.get("confidence", 0),
+        "top_matches": top_matches,
+    }
 
 
 def _get_primary_cv(supabase, user_id: str) -> dict | None:

@@ -658,6 +658,30 @@ components:
         jobs_need_review: { type: integer }
         jobs_active_public: { type: integer }
 
+    AdminFunnelStep:
+      type: object
+      required: [step, label, users, events]
+      properties:
+        step: { type: string, example: cv_uploaded }
+        label: { type: string, example: "Uploaded CV" }
+        users: { type: integer, description: Distinct users who reached this step in the window. }
+        events: { type: integer, description: Raw event count (>= users). }
+        conversion_from_prev:
+          type: number
+          format: float
+          nullable: true
+          description: users / previous step's users (0–1). Null for the first step.
+
+    AdminFunnel:
+      type: object
+      required: [days, since, steps]
+      properties:
+        days: { type: integer }
+        since: { type: string, format: date-time }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/AdminFunnelStep' }
+
     AdminReviewQueueOverview:
       type: object
       properties:
@@ -928,6 +952,21 @@ components:
         pages: { type: integer }
         total_completed_ngwee: { type: integer }
 
+    TopMatchPreview:
+      type: object
+      description: |
+        Compact match preview returned inline by POST /cv/upload (F1 activation
+        reveal). Enough to render a celebratory card and deep-link into
+        /matches/{match_id}; full detail lives on GET /matches.
+      properties:
+        match_id: { type: string, format: uuid, nullable: true }
+        job_id: { type: string, format: uuid, nullable: true }
+        job_title: { type: string, nullable: true }
+        company: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        matched_skills: { type: array, items: { type: string } }
+
     CVUploadResponse:
       type: object
       required: [cv_id]
@@ -936,6 +975,13 @@ components:
         parsed_skills: { type: array, items: { type: string } }
         experience_summary: { type: string }
         parsing_confidence: { type: number, minimum: 0, maximum: 1 }
+        top_matches:
+          type: array
+          description: |
+            Top matches computed synchronously at upload time (F1). Empty when
+            the user has no remaining match quota or matching was deferred to a
+            background task after an inline failure.
+          items: { $ref: '#/components/schemas/TopMatchPreview' }
 
     CVUploadQueuedResponse:
       type: object
@@ -3273,6 +3319,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminStats' }
+        '403': { description: Superadmin only }
+
+  /admin/funnel:
+    get:
+      operationId: adminFunnel
+      tags: [Admin]
+      summary: Activation funnel (registered → cv_uploaded → first_match_shown → apply_click)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, default: 14, minimum: 1, maximum: 90 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminFunnel' }
         '403': { description: Superadmin only }
 
   /admin/llm-cost-stats:
