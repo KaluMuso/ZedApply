@@ -1,4 +1,4 @@
--- 137_define_is_admin_and_review_policies.sql
+-- 139_define_is_admin_and_review_policies.sql
 --
 -- PURPOSE (audit AUDIT_2026_06_24.md, finding C3)
 -- ----------------------------------------------

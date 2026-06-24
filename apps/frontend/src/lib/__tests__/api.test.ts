@@ -333,6 +333,25 @@ describe("additional API modules", () => {
     expect(init.method).toBe("POST");
   });
 
+  it("matches.refresh forwards min_score=0 (not dropped as falsy)", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ matches: [], remaining_quota: 5 }),
+    );
+    await matches.refresh("tok", 0);
+    const [url] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/matches/refresh?min_score=0");
+  });
+
+  it("matches.refresh omits min_score when not provided", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ matches: [], remaining_quota: 5 }),
+    );
+    await matches.refresh("tok");
+    const [url] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/matches/refresh");
+    expect(url).not.toContain("min_score");
+  });
+
   it("matches.dismiss POSTs to /matches/{id}/dismiss with optional reason", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ match_id: "match-1", status: "dismissed", reason: "not_relevant" }),

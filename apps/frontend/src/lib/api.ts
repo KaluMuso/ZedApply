@@ -663,6 +663,22 @@ export interface AdminStats {
   jobs_active_public: number;
 }
 
+// @openapi AdminFunnelStep
+export interface AdminFunnelStep {
+  step: string;
+  label: string;
+  users: number;
+  events: number;
+  conversion_from_prev: number | null;
+}
+
+// @openapi AdminFunnel
+export interface AdminFunnel {
+  days: number;
+  since: string;
+  steps: AdminFunnelStep[];
+}
+
 export interface AdminReviewQueueOverview {
   need_review: number;
   deactivated: number;
@@ -1021,6 +1037,11 @@ export const admin = {
   emailHealth: (token: string) =>
     apiFetch<AdminEmailHealth>("/admin/email/health", { token }),
   stats: (token: string) => apiFetch<AdminStats>("/admin/stats", { token }),
+  funnel: (token: string, days = 14) =>
+    apiFetch<AdminFunnel>(
+      `/admin/funnel?days=${encodeURIComponent(String(days))}`,
+      { token }
+    ),
   llmCostStats: (token: string, params?: { days?: number }) => {
     const q = new URLSearchParams();
     if (params?.days) q.set("days", String(params.days));
@@ -1463,6 +1484,17 @@ export const publicFaqs = {
 };
 
 // ── CV ──
+// @openapi TopMatchPreview
+export interface TopMatchPreview {
+  match_id?: string | null;
+  job_id?: string | null;
+  job_title?: string | null;
+  company?: string | null;
+  location?: string | null;
+  score: number;
+  matched_skills: string[];
+}
+
 // @openapi CVUploadResult
 export interface CVUploadResult {
   // Sync path (200 OK) — present when LLM parse succeeds inline:
@@ -1470,6 +1502,9 @@ export interface CVUploadResult {
   parsed_skills?: string[];
   experience_summary?: string;
   parsing_confidence?: number;
+  /** F1: top matches computed at upload time for the immediate on-screen
+   *  reveal. Empty when quota is exhausted or matching was deferred. */
+  top_matches?: TopMatchPreview[];
 
   // Queue path (202 Accepted) — present when parse is deferred:
   queued?: boolean;
@@ -1917,7 +1952,11 @@ export const matches = {
   },
   refresh: (token: string, minScore?: number) =>
     apiFetch<MatchRefreshResponse>(
-      `/matches/refresh${minScore ? `?min_score=${minScore}` : ""}`,
+      // Use a null check, not truthiness: callers pass minScore=0 to fetch
+      // every stored match and filter client-side. A truthy check dropped
+      // the param for 0, letting the backend fall back to min_score=50 and
+      // silently hiding matches scored 35–49 after a refresh.
+      `/matches/refresh${minScore != null ? `?min_score=${minScore}` : ""}`,
       { method: "POST", token }
     ),
   /**

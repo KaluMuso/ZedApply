@@ -10,15 +10,23 @@ from supabase import Client, create_client
 from app.core.admin_auth import _admin_key_matches
 from app.core.config import Settings, get_settings
 from app.core.tier_gating import verify_tier_access
+from app.lib.supabase_resilience import disable_http2, execute_with_retry
 
 security = HTTPBearer()
 security_optional = HTTPBearer(auto_error=False)
 
 
 def get_supabase() -> Client:
-    """Supabase client — created fresh to avoid Oracle NAT idle connection drops."""
+    """Supabase client — created fresh to avoid Oracle NAT idle connection drops.
+
+    Forces HTTP/1.1 on the PostgREST session: postgrest hardcodes
+    http2=True, and HTTP/2's single multiplexed connection is what the
+    Oracle NAT silently drops (RemoteProtocolError: Server disconnected).
+    HTTP/1.1 uses a fresh connection per request and survives the drop.
+    """
     settings = get_settings()
-    return create_client(settings.supabase_url, settings.supabase_key)
+    client = create_client(settings.supabase_url, settings.supabase_key)
+    return disable_http2(client)
 
 
 async def get_current_user_id(
@@ -49,7 +57,9 @@ async def get_current_user(
     except JWTError as e:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}")
 
-    result = supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+    result = execute_with_retry(
+        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+    )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
@@ -130,8 +140,8 @@ async def require_admin_api_key_or_superadmin(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}"
         )
 
-    result = (
-        supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+    result = execute_with_retry(
+        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
@@ -175,8 +185,8 @@ async def require_admin_or_ingest_key(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}"
         )
 
-    result = (
-        supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+    result = execute_with_retry(
+        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")

@@ -11,23 +11,37 @@ remediation migration so a rollback can be authored quickly if needed.
 
 ## Stage 1 — Database (branch `cursor/stage1-database-fixes-8648`)
 
-### 136_restore_anisotropy_semantic_scoring.sql
-- **Effect:** redefines `match_jobs_for_user` with `POWER(similarity,5)*50` semantic term (v3); preserves 071's employer filter, alias columns, weights, floor 35, signature; re-pins `search_path`.
-- **Rollback:** create `NNN_revert_semantic_to_linear.sql` that re-applies the 071 body verbatim (linear `(1 - distance) * 50`), keeping the `SET search_path = public, pg_catalog` clause. Do **not** drop and leave the function absent.
+### C1 — satisfied by `138_match_jobs_power_semantic_with_hidden_employer.sql` (master)
 
-### 137_define_is_admin_and_review_policies.sql
-- **Effect:** defines `public.is_admin()` (SECURITY DEFINER, fail-closed) and idempotently recreates the `admin_review_actions` RLS policy.
-- **Rollback:** generally leave in place (additive; resolves prod drift). If required: `DROP POLICY IF EXISTS "Admins can manage admin_review_actions" ON public.admin_review_actions;` then recreate matching the original 132 body. Only `DROP FUNCTION IF EXISTS public.is_admin();` if no policy references it.
-- **Residual:** truly-from-zero applies still abort at 132 (immutable). See file header.
+Stage 1 originally proposed `136_restore_anisotropy_semantic_scoring.sql`, but
+prefix `136` is taken by `136_match_tenders_return_card_fields.sql` on master.
+C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
++ search_path re-pin). See `test_migration_138_match_jobs_power_hidden_employer.py`.
 
-### 138_add_jobs_dedupe_key.sql
+- **Rollback:** create `NNN_revert_semantic_to_linear.sql` that re-applies the 071
+  body verbatim (linear `(1 - distance) * 50`), keeping `SET search_path`.
+
+### 139_define_is_admin_and_review_policies.sql (C3)
+
+- **Effect:** defines `public.is_admin()` (SECURITY DEFINER, fail-closed) and
+  idempotently recreates the `admin_review_actions` RLS policy.
+- **Rollback:** generally leave in place (additive). If required: drop/recreate
+  policy per 132 body; only `DROP FUNCTION public.is_admin()` if unused.
+
+### 140_add_jobs_dedupe_key.sql (C2)
+
 - **Effect:** adds `jobs.dedupe_key` + `idx_jobs_dedupe_key_active`; backfills NULL keys.
-- **Rollback:** `DROP INDEX IF EXISTS idx_jobs_dedupe_key_active; ALTER TABLE public.jobs DROP COLUMN IF EXISTS dedupe_key;` — but this re-breaks the 107 trigger reference; prefer leaving in place.
+- **Rollback:** `DROP INDEX IF EXISTS idx_jobs_dedupe_key_active; ALTER TABLE public.jobs DROP COLUMN IF EXISTS dedupe_key;` — re-breaks 107 trigger; prefer leaving in place.
 
-### 139_guard_expired_jobs_cron.sql
+### 141_guard_expired_jobs_cron.sql (H8)
+
 - **Effect:** idempotent guarded (re)schedule of `zedcv-deactivate-expired-jobs`.
-- **Rollback:** `SELECT cron.unschedule('zedcv-deactivate-expired-jobs');` (only if intentionally disabling job expiration).
+- **Rollback:** `SELECT cron.unschedule('zedcv-deactivate-expired-jobs');`
 
-### Deleted: 061_fix_semantic_scoring_scale.sql
-- **Why safe:** the file was added only at HEAD (`d098730`) and was never applied to the production migration ledger, so deletion cannot desync prod. Its intended effect is delivered correctly by 136.
-- **Restore (not recommended):** `git revert`/re-add the file — but it is dead code (overwritten by 071 on fresh apply, unreachable on prod). Use 136 instead.
+### Deleted: `061_fix_semantic_scoring_scale.sql`
+
+- **Why safe:** never applied to prod ledger; effect delivered by 137+138 on master.
+
+### Deleted: `136_restore_anisotropy_semantic_scoring.sql`
+
+- **Why safe:** prefix collision with `136_match_tenders`; redundant with 138.

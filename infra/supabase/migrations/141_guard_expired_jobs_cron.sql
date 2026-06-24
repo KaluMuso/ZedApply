@@ -1,4 +1,4 @@
--- 139_guard_expired_jobs_cron.sql
+-- 141_guard_expired_jobs_cron.sql
 --
 -- PURPOSE (audit AUDIT_2026_06_24.md, finding H8)
 -- ----------------------------------------------

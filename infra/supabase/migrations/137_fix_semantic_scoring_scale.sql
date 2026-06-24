@@ -1,4 +1,16 @@
+<<<<<<<< HEAD:infra/supabase/migrations/136_restore_anisotropy_semantic_scoring.sql
 -- 136_restore_anisotropy_semantic_scoring.sql
+========
+-- 137: Fix semantic scoring scale to handle embedding anisotropy
+--
+-- NOTE: Originally committed as 061_fix_semantic_scoring_scale.sql, which
+-- collided with the already-applied 061_match_batches.sql. A duplicate version
+-- prefix is silently skipped by `supabase db push` (the 061 version is already
+-- recorded in schema_migrations), so the fix never reached prod. Renumbered to
+-- a free sequential slot (137; 136 is taken by the tenders card-fields RPC fix).
+-- The body is order-safe: it only does CREATE OR REPLACE FUNCTION on
+-- match_jobs_for_user, which migration 060 created.
+>>>>>>>> origin/master:infra/supabase/migrations/137_fix_semantic_scoring_scale.sql
 --
 -- PURPOSE (audit AUDIT_2026_06_24.md, finding C1)
 -- ----------------------------------------------

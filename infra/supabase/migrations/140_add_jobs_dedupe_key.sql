@@ -1,4 +1,4 @@
--- 138_add_jobs_dedupe_key.sql
+-- 140_add_jobs_dedupe_key.sql
 --
 -- PURPOSE (audit AUDIT_2026_06_24.md, finding C2 — reproducibility drift)
 -- ----------------------------------------------------------------------

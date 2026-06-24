@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { apiFetch, ApiError } from "@/lib/api";
 import { businessProfileApi } from "@/lib/business-profile-api";
+import { authPath } from "@/lib/auth-paths";
 
 export interface TenderMatch {
   tender_id: string;
@@ -15,11 +16,21 @@ export interface TenderMatch {
   title: string;
   similarity: number;
   final_score: number;
-  category: string;
-  province: string;
-  closing_date: string;
-  source_url?: string;
-  requirements?: string;
+  // Card-render fields returned by the match_tenders RPC. Kept nullable so a
+  // stale/partial RPC (e.g. before migration 136 is applied) degrades to a
+  // dash instead of rendering "Closes Invalid Date" / empty badges.
+  category?: string | null;
+  province?: string | null;
+  closing_date?: string | null;
+  source_url?: string | null;
+  requirements?: string | null;
+}
+
+function formatClosingDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return "—";
+  return new Date(ts).toLocaleDateString();
 }
 
 export default function TendersMatchesPageClient() {
@@ -40,7 +51,7 @@ export default function TendersMatchesPageClient() {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      router.push("/auth/login?redirect=/tenders/matches");
+      router.push(authPath("/tenders/matches"));
       return;
     }
 
@@ -175,25 +186,29 @@ export default function TendersMatchesPageClient() {
             >
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
-                  <span
-                    className="text-xs px-2 py-0.5 rounded-full font-medium"
-                    style={{
-                      background: "var(--muted-bg)",
-                      color: "var(--muted)",
-                    }}
-                  >
-                    {tender.category}
-                  </span>
-                  <span
-                    className="text-xs px-2 py-0.5 rounded-full font-medium flex items-center gap-1"
-                    style={{
-                      background: "var(--muted-bg)",
-                      color: "var(--muted)",
-                    }}
-                  >
-                    <Icon name="map" size={12} />
-                    {tender.province}
-                  </span>
+                  {tender.category ? (
+                    <span
+                      className="text-xs px-2 py-0.5 rounded-full font-medium"
+                      style={{
+                        background: "var(--muted-bg)",
+                        color: "var(--muted)",
+                      }}
+                    >
+                      {tender.category}
+                    </span>
+                  ) : null}
+                  {tender.province ? (
+                    <span
+                      className="text-xs px-2 py-0.5 rounded-full font-medium flex items-center gap-1"
+                      style={{
+                        background: "var(--muted-bg)",
+                        color: "var(--muted)",
+                      }}
+                    >
+                      <Icon name="map" size={12} />
+                      {tender.province}
+                    </span>
+                  ) : null}
                 </div>
                 <h3 className="text-lg font-bold mb-1">{tender.title}</h3>
                 <p
@@ -243,9 +258,7 @@ export default function TendersMatchesPageClient() {
                   style={{ color: "var(--muted)" }}
                 >
                   <Icon name="calendar" size={13} />
-                  <span>
-                    Closes {new Date(tender.closing_date).toLocaleDateString()}
-                  </span>
+                  <span>Closes {formatClosingDate(tender.closing_date)}</span>
                 </div>
               </div>
             </Link>
