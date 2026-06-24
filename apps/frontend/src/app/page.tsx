@@ -8,6 +8,7 @@ import {
   SITE_URL,
 } from "@/lib/site-metadata";
 import HomePageClient from "./HomePageClient";
+import { fetchBuildSafeJson } from "@/lib/fetch-build-safe";
 
 export const metadata: Metadata = {
   title: { absolute: SITE_DEFAULT_TITLE },
@@ -32,28 +33,14 @@ import { Suspense } from "react";
 
 async function DynamicHomeContent() {
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-  
-  let faqsData = [];
-  let tiersData = [];
-  
-  try {
-    const [faqsRes, tiersRes] = await Promise.all([
-      fetch(`${API_URL}/faqs`, { next: { revalidate: 300 } }),
-      fetch(`${API_URL}/tiers`, { next: { revalidate: 300 } }),
-    ]);
-    
-    if (faqsRes.ok) {
-      const data = await faqsRes.json();
-      faqsData = data.faqs || [];
-    }
-    
-    if (tiersRes.ok) {
-      const data = await tiersRes.json();
-      tiersData = data.tiers || [];
-    }
-  } catch (error) {
-    console.error("Failed to fetch dynamic content for home page:", error);
-  }
+
+  const [faqsBody, tiersBody] = await Promise.all([
+    fetchBuildSafeJson<{ faqs?: unknown[] }>(`${API_URL}/faqs`),
+    fetchBuildSafeJson<{ tiers?: unknown[] }>(`${API_URL}/tiers`),
+  ]);
+
+  const faqsData = faqsBody?.faqs ?? [];
+  const tiersData = tiersBody?.tiers ?? [];
 
   return <HomePageClient initialFaqs={faqsData} initialTiers={tiersData} />;
 }
