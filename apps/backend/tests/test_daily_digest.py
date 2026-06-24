@@ -45,6 +45,15 @@ class TestFormatDailyDigestMessage:
         assert "Reply 1, 2, or 3" in text
         assert "ZedApply" in text
 
+    def test_includes_referral_link(self):
+        text = format_daily_digest_message(
+            "Chanda",
+            [],
+            referral_code="ABC12345",
+        )
+        assert "https://zedapply.com/auth?ref=ABC12345" in text
+        assert "/m/invite" not in text
+
     def test_formats_upcoming_interviews_section(self):
         upcoming = [
             {

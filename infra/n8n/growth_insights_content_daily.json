@@ -1,0 +1,71 @@
+{
+  "name": "ZedApply - Growth Insights Content (Daily)",
+  "meta": {
+    "description": "Daily 09:00 CAT: fetch behavior-based market insights from /admin/growth/insights for social content automation. Wire platform posting nodes after Format step.",
+    "n8nWorkflowId": "vsKlRaVXksh5opku",
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "OPENROUTER_API_KEY"],
+    "optionalEnv": ["ADMIN_API_KEY"]
+  },
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 9 * * *" }]
+        },
+        "timezone": "Africa/Lusaka"
+      },
+      "name": "Every Day 9AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-800, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"]\n  }\n}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-560, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/insights",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Fetch Growth Insights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-320, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const insights = $input.first().json;\nconst hooks = insights.content_hooks || [];\nconst outputs = [];\n\nfor (const hook of hooks) {\n  outputs.push({\n    json: {\n      platform: hook.platform,\n      headline: hook.headline,\n      cta: hook.cta,\n      site_url: insights.site_url,\n      active_jobs: insights.active_jobs,\n      new_jobs_today: insights.new_jobs_today,\n      facebook_text: `${hook.headline}\\n\\n${hook.cta}`,\n      whatsapp_text: `${hook.headline}\\n\\n${hook.cta}`,\n      linkedin_text: `${hook.headline}\\n\\n${hook.cta}\\n\\n#ZambiaJobs #Hiring #ZedApply`\n    }\n  });\n}\n\nif (outputs.length === 0) {\n  outputs.push({\n    json: {\n      platform: 'all',\n      headline: `${insights.active_jobs || 0} jobs on ZedApply today`,\n      cta: insights.apply_cta,\n      facebook_text: `${insights.active_jobs || 0} open roles in Zambia. Apply free on ZedApply.`,\n      whatsapp_text: `${insights.active_jobs || 0} open roles in Zambia. Browse: ${insights.site_url}/jobs`\n    }\n  });\n}\n\nreturn outputs;"
+      },
+      "name": "Format Social Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-80, 0]
+    }
+  ],
+  "connections": {
+    "Every Day 9AM": {
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [[{ "node": "Fetch Growth Insights", "type": "main", "index": 0 }]]
+    },
+    "Fetch Growth Insights": {
+      "main": [[{ "node": "Format Social Posts", "type": "main", "index": 0 }]]
+    }
+  }
+}
