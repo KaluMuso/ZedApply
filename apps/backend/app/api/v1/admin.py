@@ -159,6 +159,103 @@ async def get_stats(supabase=Depends(get_supabase)):
     return AdminStats(**data)
 
 
+class AdminFunnelStep(BaseModel):
+    step: str
+    label: str
+    users: int = Field(0, description="Distinct users who reached this step in the window.")
+    events: int = Field(0, description="Raw event count (>= users; users may repeat).")
+    conversion_from_prev: float | None = Field(
+        None,
+        description="users / previous step's users, as a 0–1 fraction. Null for the first step.",
+    )
+
+
+class AdminFunnel(BaseModel):
+    days: int
+    since: str
+    steps: list[AdminFunnelStep]
+
+
+# Activation funnel order (F3). `registered` is derived from users.created_at;
+# the rest come from analytics_events written by /cv/upload and the client
+# apply_click tracker. Keep these event names in sync with the writers.
+_FUNNEL_EVENT_STEPS: list[tuple[str, str]] = [
+    ("cv_uploaded", "Uploaded CV"),
+    ("first_match_shown", "Saw first match"),
+    ("apply_click", "Clicked apply"),
+]
+
+
+@router.get("/funnel", response_model=AdminFunnel)
+async def get_funnel(
+    days: int = Query(14, ge=1, le=90),
+    supabase=Depends(get_supabase),
+):
+    """Activation funnel: registered → cv_uploaded → first_match_shown → apply_click.
+
+    Built from users.created_at + analytics_events. Distinct-user counts are
+    deduped in Python (event volume is small); this surfaces exactly the
+    drop-off the activation work targets.
+    """
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since_iso = since.isoformat()
+
+    def _event_counts(event: str) -> tuple[int, int]:
+        try:
+            res = (
+                supabase.table("analytics_events")
+                .select("user_id")
+                .eq("event", event)
+                .gte("created_at", since_iso)
+                .limit(50000)
+                .execute()
+            )
+        except Exception:
+            logger.warning("funnel: analytics read failed for %s", event, exc_info=True)
+            return 0, 0
+        rows = res.data or []
+        users = {r["user_id"] for r in rows if r.get("user_id")}
+        return len(users), len(rows)
+
+    try:
+        reg = (
+            supabase.table("users")
+            .select("id", count="exact")
+            .gte("created_at", since_iso)
+            .execute()
+        )
+        registered = int(reg.count or 0)
+    except Exception:
+        logger.warning("funnel: users count failed", exc_info=True)
+        registered = 0
+
+    steps: list[AdminFunnelStep] = [
+        AdminFunnelStep(
+            step="registered",
+            label="Registered",
+            users=registered,
+            events=registered,
+            conversion_from_prev=None,
+        )
+    ]
+    prev_users = registered
+    for event, label in _FUNNEL_EVENT_STEPS:
+        users, events = _event_counts(event)
+        conversion = (users / prev_users) if prev_users > 0 else None
+        steps.append(
+            AdminFunnelStep(
+                step=event,
+                label=label,
+                users=users,
+                events=events,
+                conversion_from_prev=round(conversion, 4) if conversion is not None else None,
+            )
+        )
+        prev_users = users
+
+    return AdminFunnel(days=days, since=since_iso, steps=steps)
+
+
 def _aggregate_llm_cost_rows(rows: list[dict], *, days: int) -> AdminLlmCostStats:
     """Roll up llm_usage_log rows for the admin cost panel."""
     by_model: dict[str, dict[str, float | int]] = {}

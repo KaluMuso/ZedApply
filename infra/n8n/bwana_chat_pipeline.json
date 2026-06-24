@@ -123,7 +123,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ chatId: ($env.ADMIN_ALERT_PHONE || '+260761359005').replace('+', '') + '@c.us', text: 'Bwana escalation from user ' + ($json.user_name || $json.user_id) + ': ' + $json.message, session: 'default' }) }}"
+        "jsonBody": "={{ JSON.stringify({ chatId: String($env.ADMIN_ALERT_PHONE || '').replace('+', '') + '@c.us', text: 'Bwana escalation from user ' + ($json.user_name || $json.user_id) + ': ' + $json.message, session: 'default' }) }}"
       },
       "name": "WhatsApp Kaluba",
       "type": "n8n-nodes-base.httpRequest",

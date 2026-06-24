@@ -71,11 +71,11 @@ async def fetch_growth_insights(supabase: Client) -> dict[str, Any]:
     try:
         closing = (
             supabase.table("jobs")
-            .select("id, title, company, location, deadline, salary_min, salary_max")
+            .select("id, title, company, location, closing_date, salary_min, salary_max")
             .eq("is_active", True)
-            .gte("deadline", today.isoformat())
-            .lte("deadline", week_ahead.isoformat())
-            .order("deadline")
+            .gte("closing_date", today.isoformat())
+            .lte("closing_date", week_ahead.isoformat())
+            .order("closing_date")
             .limit(20)
             .execute()
         )
@@ -86,7 +86,7 @@ async def fetch_growth_insights(supabase: Client) -> dict[str, Any]:
                 "title": r.get("title"),
                 "company": r.get("company"),
                 "location": r.get("location"),
-                "deadline": r.get("deadline"),
+                "deadline": r.get("closing_date"),
                 "url": f"{SITE_URL}/jobs/{r.get('id')}",
             }
             for r in closing_rows[:10]

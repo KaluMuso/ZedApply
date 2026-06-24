@@ -81,7 +81,7 @@ export async function SeoJobsLanding({
         <p className="text-sm font-medium">
           {data.total.toLocaleString()} open roles
         </p>
-        <Link href={jobsUrl} className={btnClass({ variant: "primary", size: "sm" })}>
+        <Link href={jobsUrl} className={btnClass("primary", "sm")}>
           View all matching jobs
         </Link>
       </header>
