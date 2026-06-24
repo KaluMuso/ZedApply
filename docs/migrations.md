@@ -132,6 +132,22 @@ SELECT name FROM supabase_migrations.schema_migrations
 --         066_hnsw_and_pruning, 067_job_expiration_cron
 ```
 
+## Migration 061 collision fix 2026-06 (semantic scoring)
+
+`061_fix_semantic_scoring_scale.sql` was committed with the **`061_` prefix**,
+which already belonged to the prod-applied `061_match_batches.sql`. A duplicate
+version prefix makes `supabase db push` skip the newcomer (version `061` is
+already in `schema_migrations`), so the semantic-scoring fix would never reach
+prod. It was renumbered to the next free slot:
+
+| Old filename | New filename |
+|--------------|--------------|
+| `061_fix_semantic_scoring_scale.sql` | `136_fix_semantic_scoring_scale.sql` |
+
+The body is `CREATE OR REPLACE FUNCTION match_jobs_for_user(...)` only, so its
+position in the sequence does not matter as long as it runs after `060`. Apply
+`136_fix_semantic_scoring_scale.sql` on prod (it was never applied under `061`).
+
 ## Notifications train (099–106)
 
 See [NOTIFICATIONS_MIGRATIONS.md](NOTIFICATIONS_MIGRATIONS.md) and [MIGRATION_RENUMBER_2026_06.md](MIGRATION_RENUMBER_2026_06.md) for apply order, prod ledger drift, and retention policy.
