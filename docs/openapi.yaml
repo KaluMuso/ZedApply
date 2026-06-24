@@ -4991,6 +4991,97 @@ paths:
               schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
         '401': { description: Invalid admin or ingest API key }
 
+  /admin/growth/insights:
+    get:
+      operationId: getGrowthInsights
+      summary: Cron — behavior-based market insights for content automation
+      description: |
+        Returns anonymized job-market signals for n8n social content workflows.
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/trigger-weekly-digest-email:
+    post:
+      operationId: triggerWeeklyDigestEmail
+      summary: Cron — weekly email digests (Mondays)
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/trigger-weekly-digest-whatsapp:
+    post:
+      operationId: triggerWeeklyDigestWhatsapp
+      summary: Cron — weekly WhatsApp digests (Mondays)
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/trigger-retention:
+    post:
+      operationId: triggerRetentionCampaign
+      summary: Cron — re-engage inactive users
+      tags: [Admin Growth]
+      parameters:
+        - name: tier
+          in: query
+          required: true
+          schema: { type: string, enum: [3d, 7d, 14d, 30d] }
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/trigger-referral-weekly:
+    post:
+      operationId: triggerReferralWeekly
+      summary: Cron — weekly referral nudge
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { description: Invalid admin or ingest API key }
+
   /admin/trigger-renewal-reminders:
     post:
       operationId: triggerRenewalReminders

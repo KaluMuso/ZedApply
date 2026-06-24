@@ -12,7 +12,8 @@
       "parameters": {
         "rule": {
           "interval": [{ "field": "cronExpression", "expression": "0 7 * * *" }]
-        }
+        },
+        "timezone": "Africa/Lusaka"
       },
       "name": "Every Day at 7AM",
       "type": "n8n-nodes-base.scheduleTrigger",

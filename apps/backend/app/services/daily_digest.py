@@ -79,7 +79,10 @@ def format_daily_digest_message(
         lines.append("\nOpen ZedApply to review your application board.")
 
     if referral_code:
-        lines.append(f"\nForward this job to a friend to get more matches! Your link: https://zedapply.com/m/invite?ref={referral_code}")
+        lines.append(
+            f"\nForward this job to a friend to get more matches! "
+            f"Your link: https://zedapply.com/auth?ref={referral_code}"
+        )
 
     return "\n".join(lines)
 
@@ -251,23 +254,43 @@ async def record_digest_notifications(
     ).execute()
 
 
-async def _eligible_daily_users(supabase: Client) -> list[dict[str, Any]]:
+async def _eligible_users(
+    supabase: Client,
+    *,
+    alert_frequency: str,
+) -> list[dict[str, Any]]:
     users_res = (
         supabase.table("users")
         .select(_USER_SELECT)
-        .eq("alert_frequency", "daily")
+        .eq("alert_frequency", alert_frequency)
         .execute()
     )
     return [row for row in (users_res.data or []) if isinstance(row, dict)]
 
 
-async def run_email_daily_digest(supabase: Client) -> dict[str, int]:
-    """Send daily digests via Resend for users on the email channel."""
+async def _eligible_daily_users(supabase: Client) -> list[dict[str, Any]]:
+    return await _eligible_users(supabase, alert_frequency="daily")
+
+
+async def _eligible_weekly_users(supabase: Client) -> list[dict[str, Any]]:
+    """Weekly digest runs on Mondays only (CAT)."""
+    now_cat = datetime.now(timezone.utc)
+    # Monday = 0 in weekday()
+    if now_cat.weekday() != 0:
+        return []
+    return await _eligible_users(supabase, alert_frequency="weekly")
+
+
+async def _run_email_digest_for_users(
+    users: list[dict[str, Any]],
+    supabase: Client,
+) -> dict[str, int]:
+    """Send email digests for a pre-filtered user list."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     sent = skipped = failed = 0
 
-    for user in await _eligible_daily_users(supabase):
+    for user in users:
         user_id = user.get("id")
         if not user_id or not wants_email_digest(user):
             continue
@@ -307,13 +330,32 @@ async def run_email_daily_digest(supabase: Client) -> dict[str, int]:
     return {"sent": sent, "skipped": skipped, "failed": failed}
 
 
-async def run_whatsapp_daily_digest(supabase: Client) -> dict[str, int]:
-    """Send daily digests via WAHA for Starter+ users on the WhatsApp channel."""
+async def run_email_daily_digest(supabase: Client) -> dict[str, int]:
+    """Send daily digests via Resend for users on the email channel."""
+    return await _run_email_digest_for_users(
+        await _eligible_daily_users(supabase),
+        supabase,
+    )
+
+
+async def run_email_weekly_digest(supabase: Client) -> dict[str, int]:
+    """Send weekly digests via Resend for users with alert_frequency=weekly (Mondays)."""
+    return await _run_email_digest_for_users(
+        await _eligible_weekly_users(supabase),
+        supabase,
+    )
+
+
+async def _run_whatsapp_digest_for_users(
+    users: list[dict[str, Any]],
+    supabase: Client,
+) -> dict[str, int]:
+    """Send WhatsApp digests for a pre-filtered user list."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     sent = skipped = failed = quiet_hours_skipped = 0
 
-    for user in await _eligible_daily_users(supabase):
+    for user in users:
         user_id = user.get("id")
         phone = _delivery_phone(user) if user_id else None
         if not user_id or not phone or not wants_whatsapp_digest(user):
@@ -362,6 +404,22 @@ async def run_whatsapp_daily_digest(supabase: Client) -> dict[str, int]:
         "failed": failed,
         "quiet_hours_skipped": quiet_hours_skipped,
     }
+
+
+async def run_whatsapp_daily_digest(supabase: Client) -> dict[str, int]:
+    """Send daily digests via WAHA for Starter+ users on the WhatsApp channel."""
+    return await _run_whatsapp_digest_for_users(
+        await _eligible_daily_users(supabase),
+        supabase,
+    )
+
+
+async def run_whatsapp_weekly_digest(supabase: Client) -> dict[str, int]:
+    """Send weekly WhatsApp digests for Starter+ users (Mondays only)."""
+    return await _run_whatsapp_digest_for_users(
+        await _eligible_weekly_users(supabase),
+        supabase,
+    )
 
 
 async def build_daily_digest_batch(supabase: Client) -> list[dict[str, str]]:

@@ -60,6 +60,38 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 0.9,
     },
+    // Programmatic SEO — location and category landing pages
+    ...[
+      "lusaka",
+      "kitwe",
+      "ndola",
+      "livingstone",
+      "kabwe",
+      "chipata",
+      "solwezi",
+      "mansa",
+      "kasama",
+      "remote",
+    ].map((slug) => ({
+      url: `${BASE_URL}/jobs/locations/${slug}`,
+      lastModified: now,
+      changeFrequency: "daily" as const,
+      priority: 0.75,
+    })),
+    ...[
+      "ngo-jobs-zambia",
+      "graduate-jobs-zambia",
+      "accounting-jobs-zambia",
+      "engineering-jobs-zambia",
+      "government-jobs-zambia",
+      "remote-jobs-zambia",
+      "internship-opportunities-zambia",
+    ].map((slug) => ({
+      url: `${BASE_URL}/jobs/categories/${slug}`,
+      lastModified: now,
+      changeFrequency: "daily" as const,
+      priority: 0.75,
+    })),
     {
       url: `${BASE_URL}/pricing`,
       lastModified: now,

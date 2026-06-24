@@ -16,6 +16,12 @@ Sanitized JSON snapshots of production workflows on `https://automation.vergeo.c
 | Deep Enrich Cron Every 6h | `9szi5Hx0EGCrDo8P` | **Yes (dup)** | **No** | `deep_enrich_cron_6h.json` |
 | Admin notifications dispatch (hourly) | _(import from repo)_ | No | Yes | `admin_notifications_dispatch.json` |
 | Sentry → WhatsApp Alert | _(import from repo)_ | No | Yes | `sentry_whatsapp_alert.json` |
+| Weekly Digest (Email + WhatsApp) | _(import from repo)_ | No | Yes | `weekly_digest_dual_channel.json` |
+| Growth Insights Content (Daily) | _(import from repo)_ | No | Yes | `growth_insights_content_daily.json` |
+| User Retention Campaigns (Daily) | _(import from repo)_ | No | Yes | `user_retention_daily.json` |
+| Referral Weekly Digest (Monday) | _(import from repo)_ | No | Yes | `referral_weekly_digest.json` |
+
+**Growth automation audit:** [docs/GROWTH_AUDIT_2026_06_24.md](../../docs/GROWTH_AUDIT_2026_06_24.md)
 
 **Digest dedup (human checklist):** [docs/RUNBOOK_N8N_DIGEST_DEDUP.md](../../docs/RUNBOOK_N8N_DIGEST_DEDUP.md) — deactivate `MW5KETbBdrAOk04y` + `XAmpEqMqahFa6uOI`; keep `j6U2CDRZi0FI5G32` + `bqBV6XNPu3z3Ikx5`. Agents: **do not** n8n-publish without maintainer approval.
 

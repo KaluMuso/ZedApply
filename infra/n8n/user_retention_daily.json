@@ -1,0 +1,70 @@
+{
+  "name": "ZedApply - User Retention Campaigns (Daily)",
+  "meta": {
+    "description": "Daily 10:00 CAT: re-engage inactive users at 3d/7d/14d/30d tiers via email + WhatsApp.",
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
+    "optionalEnv": ["ADMIN_API_KEY"]
+  },
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 10 * * *" }]
+        },
+        "timezone": "Africa/Lusaka"
+      },
+      "name": "Every Day 10AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-800, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"],\n    tiers: ['3d', '7d', '14d', '30d']\n  }\n}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-560, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const env = $input.first().json;\nreturn env.tiers.map(tier => ({ json: { ...env, tier } }));"
+      },
+      "name": "Split Retention Tiers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-320, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/trigger-retention?tier={{ $json.tier }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Run Retention Campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-80, 0]
+    }
+  ],
+  "connections": {
+    "Every Day 10AM": {
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [[{ "node": "Split Retention Tiers", "type": "main", "index": 0 }]]
+    },
+    "Split Retention Tiers": {
+      "main": [[{ "node": "Run Retention Campaign", "type": "main", "index": 0 }]]
+    }
+  }
+}
