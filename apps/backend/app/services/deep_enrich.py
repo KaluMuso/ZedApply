@@ -17,7 +17,11 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.lib.llm_json import repair_llm_json
 from app.services.deep_link_parsers.base import sanitize_listing_source_url
-from app.services.job_activation import apply_review_state_to_row, compute_review_state
+from app.services.job_activation import (
+    apply_review_state_to_row,
+    compute_review_state,
+    instructions_text_has_contact,
+)
 from app.services.job_page_text_extractor import extract_page_text_for_description
 from app.services.skill_resolver import resolve_skill_ids
 from app.core.config import get_settings
@@ -435,6 +439,10 @@ def _role_to_job_patch(
         apply_email=patch.get("apply_email"),
         contact_phone=patch.get("contact_phone"),
         closing_date=patch.get("closing_date"),
+        application_instructions=patch.get("application_instructions"),
+        instructions_have_contact=instructions_text_has_contact(
+            patch.get("application_instructions")
+        ),
     )
     apply_review_state_to_row(patch, review)
     apply_contact_activation(patch)

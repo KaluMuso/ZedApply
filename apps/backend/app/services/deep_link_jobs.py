@@ -9,7 +9,11 @@ from typing import Any
 from app.services.deep_link_parsers import EnrichmentResult
 from app.services.deep_link_router import detect_parser_name
 from app.services.deep_link_telemetry import record_parser_telemetry
-from app.services.job_activation import apply_review_state_to_row, compute_review_state
+from app.services.job_activation import (
+    apply_review_state_to_row,
+    compute_review_state,
+    instructions_text_has_contact,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +31,8 @@ def job_needs_enrichment(row: dict) -> bool:
 
 def _merge_review_state(row: dict, patch: dict[str, Any]) -> None:
     """Recompute Track 4e review flags after apply-path enrichment."""
+    from app.services.job_publication import apply_contact_activation
+
     merged = {**row, **patch}
     state = compute_review_state(
         apply_url=merged.get("apply_url"),
@@ -34,8 +40,12 @@ def _merge_review_state(row: dict, patch: dict[str, Any]) -> None:
         contact_phone=merged.get("contact_phone"),
         closing_date=merged.get("closing_date"),
         application_instructions=merged.get("application_instructions"),
+        instructions_have_contact=instructions_text_has_contact(
+            merged.get("application_instructions")
+        ),
     )
     apply_review_state_to_row(patch, state)
+    apply_contact_activation(patch)
 
 
 def _apply_enrichment_patch(

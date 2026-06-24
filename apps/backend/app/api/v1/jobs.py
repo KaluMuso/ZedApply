@@ -51,7 +51,11 @@ from app.services.job_quality import (
     split_multi_role_listing,
     strip_scraper_metadata,
 )
-from app.services.job_activation import apply_review_state_to_row, compute_review_state
+from app.services.job_activation import (
+    apply_review_state_to_row,
+    compute_review_state,
+    instructions_text_has_contact,
+)
 from app.services.job_publication import (
     PUBLIC_JOBS_OR_FILTER,
     apply_contact_activation,
@@ -194,9 +198,7 @@ def _has_text(value: str | None) -> bool:
 
 
 def _instructions_have_contact(value: str | None) -> bool:
-    if not value:
-        return False
-    return bool(_EMAIL_RE.search(value) or _URL_RE.search(value) or _PHONE_RE.search(value))
+    return instructions_text_has_contact(value)
 
 
 def _job_eligibility_reasons(job: JobCreate) -> list[str]:
