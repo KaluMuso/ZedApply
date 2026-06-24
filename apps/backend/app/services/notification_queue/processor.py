@@ -1,0 +1,283 @@
+"""Process notification_queue rows and dispatch via WAHA."""
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from supabase import Client
+
+from app.lib.delivery_retry import is_retryable_delivery_error
+from app.services.notification_delivery import record_notification_failure
+from app.services.notification_queue.constants import (
+    RETRY_DELAYS_SECONDS,
+    RECEIPT_SENT,
+    STATUS_DEAD_LETTER,
+    STATUS_FAILED,
+    STATUS_PENDING,
+    STATUS_PROCESSING,
+    STATUS_SENT,
+)
+from app.services.notification_queue.waha_client import waha_send_text
+
+logger = logging.getLogger(__name__)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat()
+
+
+def _next_retry_at(attempt_count: int) -> datetime:
+    """attempt_count is 1-based after a failed attempt."""
+    idx = min(max(attempt_count - 1, 0), len(RETRY_DELAYS_SECONDS) - 1)
+    delay = RETRY_DELAYS_SECONDS[idx]
+    return _utcnow() + timedelta(seconds=delay)
+
+
+def _extract_waha_message_id(response: dict[str, Any]) -> str | None:
+    for key in ("id", "messageId", "_data", "key"):
+        val = response.get(key)
+        if isinstance(val, str) and val:
+            return val
+        if isinstance(val, dict):
+            inner = val.get("id") or val.get("id", {}).get("id")
+            if isinstance(inner, str) and inner:
+                return inner
+    return None
+
+
+async def _record_attempt(
+    supabase: Client,
+    *,
+    queue_id: str,
+    attempt_number: int,
+    status: str,
+    error_message: str | None = None,
+    waha_response: dict | None = None,
+) -> None:
+    supabase.table("notification_attempts").insert(
+        {
+            "queue_id": queue_id,
+            "attempt_number": attempt_number,
+            "status": status,
+            "error_message": (error_message or "")[:2000] or None,
+            "waha_response": waha_response,
+        }
+    ).execute()
+
+
+async def _record_receipt(
+    supabase: Client,
+    *,
+    queue_id: str,
+    user_id: str | None,
+    waha_message_id: str,
+    status: str,
+    raw_payload: dict | None = None,
+) -> None:
+    supabase.table("notification_receipts").insert(
+        {
+            "queue_id": queue_id,
+            "user_id": user_id,
+            "waha_message_id": waha_message_id,
+            "status": status,
+            "raw_payload": raw_payload,
+        }
+    ).execute()
+
+
+async def _move_to_dead_letter(supabase: Client, row: dict[str, Any], error: str) -> None:
+    queue_id = row["id"]
+    supabase.table("notification_dead_letters").insert(
+        {
+            "queue_id": queue_id,
+            "user_id": row.get("user_id"),
+            "channel": row["channel"],
+            "destination": row["destination"],
+            "message_type": row["message_type"],
+            "body": row["body"],
+            "metadata": row.get("metadata") or {},
+            "last_error": error[:2000],
+            "attempts": row.get("attempt_count", 0),
+        }
+    ).execute()
+    supabase.table("notification_queue").update(
+        {
+            "status": STATUS_DEAD_LETTER,
+            "last_error": error[:2000],
+            "updated_at": _iso(_utcnow()),
+        }
+    ).eq("id", queue_id).execute()
+    record_notification_failure(
+        supabase,
+        channel=row["channel"],
+        error_message=error,
+        attempts=row.get("attempt_count", 0),
+        user_id=row.get("user_id"),
+        destination=row.get("destination"),
+        payload_preview=(row.get("body") or "")[:500],
+    )
+
+
+async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]:
+    """Dispatch a single queue item. Idempotent for already-sent rows."""
+    fetch = (
+        supabase.table("notification_queue")
+        .select("*")
+        .eq("id", queue_id)
+        .limit(1)
+        .execute()
+    )
+    if not fetch.data:
+        return {"status": "not_found", "queue_id": queue_id}
+    row = fetch.data[0]
+    if row["status"] == STATUS_SENT:
+        return {"status": "already_sent", "queue_id": queue_id}
+    if row["status"] == STATUS_DEAD_LETTER:
+        return {"status": "dead_letter", "queue_id": queue_id}
+
+    now = _utcnow()
+    supabase.table("notification_queue").update(
+        {"status": STATUS_PROCESSING, "updated_at": _iso(now)}
+    ).eq("id", queue_id).execute()
+
+    attempt_number = int(row.get("attempt_count") or 0) + 1
+    try:
+        from app.services.whatsapp import ensure_session_started
+
+        await ensure_session_started(timeout_seconds=20)
+        response = await waha_send_text(
+            chat_id=row["destination"],
+            text=row["body"],
+        )
+        waha_id = _extract_waha_message_id(response) or f"queue:{queue_id}"
+        sent_at = _iso(_utcnow())
+        supabase.table("notification_queue").update(
+            {
+                "status": STATUS_SENT,
+                "attempt_count": attempt_number,
+                "waha_message_id": waha_id,
+                "sent_at": sent_at,
+                "last_error": None,
+                "updated_at": sent_at,
+            }
+        ).eq("id", queue_id).execute()
+        await _record_attempt(
+            supabase,
+            queue_id=queue_id,
+            attempt_number=attempt_number,
+            status="success",
+            waha_response=response,
+        )
+        await _record_receipt(
+            supabase,
+            queue_id=queue_id,
+            user_id=row.get("user_id"),
+            waha_message_id=waha_id,
+            status=RECEIPT_SENT,
+            raw_payload=response,
+        )
+        return {"status": "sent", "queue_id": queue_id, "waha_message_id": waha_id}
+    except Exception as exc:
+        error = str(exc)
+        retryable = is_retryable_delivery_error(exc)
+        await _record_attempt(
+            supabase,
+            queue_id=queue_id,
+            attempt_number=attempt_number,
+            status="failure",
+            error_message=error,
+        )
+        max_attempts = int(row.get("max_attempts") or 7)
+        if attempt_number >= max_attempts or not retryable:
+            await _move_to_dead_letter(supabase, {**row, "attempt_count": attempt_number}, error)
+            return {"status": "dead_letter", "queue_id": queue_id, "error": error}
+
+        next_at = _next_retry_at(attempt_number)
+        supabase.table("notification_queue").update(
+            {
+                "status": STATUS_FAILED,
+                "attempt_count": attempt_number,
+                "next_attempt_at": _iso(next_at),
+                "last_error": error[:2000],
+                "updated_at": _iso(_utcnow()),
+            }
+        ).eq("id", queue_id).execute()
+        return {
+            "status": "retry_scheduled",
+            "queue_id": queue_id,
+            "attempt": attempt_number,
+            "next_attempt_at": _iso(next_at),
+            "error": error,
+        }
+
+
+async def process_pending_notifications(
+    supabase: Client,
+    *,
+    limit: int = 50,
+) -> dict[str, int]:
+    """Drain due queue items. Returns counts by outcome."""
+    now = _iso(_utcnow())
+    pending = (
+        supabase.table("notification_queue")
+        .select("id")
+        .in_("status", [STATUS_PENDING, STATUS_FAILED])
+        .lte("next_attempt_at", now)
+        .order("priority", desc=True)
+        .order("next_attempt_at")
+        .limit(limit)
+        .execute()
+    )
+    counts = {"sent": 0, "retry_scheduled": 0, "dead_letter": 0, "errors": 0}
+    for item in pending.data or []:
+        try:
+            result = await dispatch_queue_item(supabase, item["id"])
+            status = result.get("status", "errors")
+            if status in counts:
+                counts[status] += 1
+            else:
+                counts["errors"] += 1
+        except Exception:
+            logger.exception("dispatch_queue_item failed id=%s", item.get("id"))
+            counts["errors"] += 1
+    return counts
+
+
+async def wait_for_queue_delivery(
+    supabase: Client,
+    queue_id: str,
+    *,
+    timeout_seconds: float = 45.0,
+    poll_interval: float = 0.5,
+) -> dict[str, Any]:
+    """Block until queue item is sent or dead-lettered (for OTP / sync paths)."""
+    deadline = _utcnow() + timedelta(seconds=timeout_seconds)
+    while _utcnow() < deadline:
+        row = (
+            supabase.table("notification_queue")
+            .select("status, waha_message_id, last_error")
+            .eq("id", queue_id)
+            .limit(1)
+            .execute()
+        )
+        if not row.data:
+            raise RuntimeError(f"queue item {queue_id} not found")
+        status = row.data[0]["status"]
+        if status == STATUS_SENT:
+            return {
+                "id": row.data[0].get("waha_message_id"),
+                "queue_id": queue_id,
+                "status": "sent",
+            }
+        if status == STATUS_DEAD_LETTER:
+            raise RuntimeError(row.data[0].get("last_error") or "delivery failed")
+        if status in (STATUS_PENDING, STATUS_FAILED):
+            await dispatch_queue_item(supabase, queue_id)
+        await asyncio.sleep(poll_interval)
+    raise TimeoutError(f"queue delivery timed out after {timeout_seconds}s")

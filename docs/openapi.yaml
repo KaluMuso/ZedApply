@@ -55,6 +55,65 @@ components:
         domain_verified: { type: boolean, nullable: true }
         domains_listed: { type: integer, nullable: true }
 
+    AdminWhatsAppReceiptsToday:
+      type: object
+      properties:
+        sent: { type: integer }
+        delivered: { type: integer }
+        failed: { type: integer }
+        total: { type: integer }
+
+    AdminWahaHealthSnapshot:
+      type: object
+      properties:
+        session_name: { type: string, nullable: true }
+        is_healthy: { type: boolean }
+        session_status: { type: string, nullable: true }
+        checked_at: { type: string, format: date-time, nullable: true }
+        dashboard_flag: { type: boolean }
+        alert_sent_at: { type: string, format: date-time, nullable: true }
+
+    AdminWhatsAppDashboard:
+      type: object
+      properties:
+        sent_today: { type: integer }
+        pending_count: { type: integer }
+        retry_queue_count: { type: integer }
+        dead_letter_count: { type: integer }
+        delivery_rate_pct: { type: number, nullable: true }
+        failure_rate_pct: { type: number, nullable: true }
+        receipts_today: { $ref: '#/components/schemas/AdminWhatsAppReceiptsToday' }
+        waha_health: { $ref: '#/components/schemas/AdminWahaHealthSnapshot', nullable: true }
+        recent_dead_letters:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              message_type: { type: string }
+              destination: { type: string }
+              last_error: { type: string }
+              moved_at: { type: string, format: date-time }
+        recent_retry_queue:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              message_type: { type: string }
+              destination: { type: string }
+              attempt_count: { type: integer }
+              next_attempt_at: { type: string, format: date-time }
+              last_error: { type: string, nullable: true }
+
+    AdminWhatsAppQueueDrainResult:
+      type: object
+      properties:
+        sent: { type: integer }
+        retry_scheduled: { type: integer }
+        dead_letter: { type: integer }
+        errors: { type: integer }
+
     PushSubscriptionKeys:
       type: object
       required: [p256dh, auth]
@@ -4969,6 +5028,57 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdminEmailHealth' }
         '403': { description: Admin only }
+
+  /admin/whatsapp/dashboard:
+    get:
+      operationId: adminWhatsAppDashboard
+      summary: WhatsApp delivery metrics, retry queue, dead letters, WAHA health
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWhatsAppDashboard' }
+        '401': { description: Unauthorized }
+        '403': { description: Admin only }
+
+  /admin/whatsapp/queue/drain:
+    post:
+      operationId: adminWhatsAppQueueDrain
+      summary: Process due notification_queue items
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWhatsAppQueueDrainResult' }
+        '401': { description: Unauthorized }
+
+  /admin/whatsapp/health/check:
+    post:
+      operationId: adminWhatsAppHealthCheck
+      summary: Run WAHA health check immediately
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      responses:
+        '200':
+          description: Health check result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_healthy: { type: boolean }
+                  session_status: { type: string, nullable: true }
+                  reachable: { type: boolean }
+                  alert_sent: { type: boolean }
+                  checked_at: { type: string, format: date-time }
 
   /admin/stats:
     get:

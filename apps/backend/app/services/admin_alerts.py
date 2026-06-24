@@ -6,10 +6,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-import httpx
-
 from app.core.config import Settings, get_settings
+from app.core.deps import get_supabase
 from app.schemas.db_enums import CacheType, validate_cache_type
+from app.services.notification_queue.enqueue import admin_chat_id_from_settings, enqueue_notification
+from app.services.notification_queue.processor import wait_for_queue_delivery
 
 logger = logging.getLogger(__name__)
 
@@ -69,24 +70,20 @@ def build_review_queue_alert_message(
 
 
 async def send_admin_whatsapp(text: str, settings: Settings | None = None) -> dict:
-    """POST a plain-text message to the admin WhatsApp via WAHA."""
+    """Queue a plain-text admin alert via the central notification queue."""
     cfg = settings or get_settings()
     if not cfg.waha_api_url:
         raise RuntimeError("WAHA_API_URL is not configured")
 
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f"{cfg.waha_api_url.rstrip('/')}/api/sendText",
-            json={
-                "chatId": _admin_chat_id(cfg),
-                "text": text,
-                "session": cfg.waha_session_name,
-            },
-            headers={"X-Api-Key": cfg.waha_api_key},
-            timeout=10.0,
-        )
-        response.raise_for_status()
-        return response.json()
+    supabase = get_supabase()
+    queue_id = await enqueue_notification(
+        supabase,
+        body=text,
+        message_type="admin_alert",
+        admin_chat_id=admin_chat_id_from_settings(cfg),
+        priority=90,
+    )
+    return await wait_for_queue_delivery(supabase, queue_id, timeout_seconds=45.0)
 
 
 def _load_review_queue_state(supabase) -> dict[str, Any]:
