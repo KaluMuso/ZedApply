@@ -340,6 +340,21 @@ class TestJobList:
         assert resp.status_code == 200
         assert ("work_arrangement", ["remote", "hybrid"]) in captured_in
 
+    def test_list_jobs_seniority_level_filter_accepted(
+        self, client, fake_supabase
+    ):
+        captured_in: list[tuple[str, list[str]]] = []
+
+        class _CapturingQuery(FakeSupabaseQuery):
+            def in_(self, column, values):  # type: ignore[override]
+                captured_in.append((column, list(values)))
+                return self
+
+        fake_supabase.set_table("jobs", _CapturingQuery(data=[], count=0))
+        resp = client.get("/api/v1/jobs?seniority_level=intern,entry")
+        assert resp.status_code == 200
+        assert ("seniority_level", ["intern", "entry"]) in captured_in
+
     def test_list_jobs_has_salary_filter_uses_or_clause(
         self, client, fake_supabase
     ):
