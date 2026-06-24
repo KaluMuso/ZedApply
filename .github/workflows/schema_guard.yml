@@ -29,6 +29,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pyyaml supabase
+          pip install -r apps/backend/requirements.txt
 
       # All three guards write JSON reports the comment step can read.
       # Each guard sets its own exit code; we always run all three (using
