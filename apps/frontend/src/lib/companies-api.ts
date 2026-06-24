@@ -86,15 +86,15 @@ export const companies = {
 };
 
 /**
- * Pick the best logo URL from a company record.
- * Prefer the API-computed logo_url; fall back to legacy absolute paths.
+ * Resolve a company logo for an <img src>. `logo_storage_path` is only
+ * usable directly when it's already an absolute URL (the upload pipeline
+ * that would store a bare bucket path doesn't exist yet). Returns null
+ * when there's nothing safe to render, so callers fall back to initials.
  */
-export function companyLogoUrl(
-  company: Pick<CompanyPublic, "logo_url" | "logo_storage_path">,
-): string | null {
-  if (company.logo_url) return company.logo_url;
-  const path = company.logo_storage_path?.trim();
-  if (path && /^https?:\/\//i.test(path)) return path;
+export function companyLogoUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const trimmed = path.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return null;
 }
 

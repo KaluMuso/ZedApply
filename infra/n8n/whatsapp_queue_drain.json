@@ -1,0 +1,62 @@
+{
+  "name": "ZedApply - WhatsApp Queue Drain",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZEDCV_API_URL }}/api/v1/admin/whatsapp/queue/drain?limit=50",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "INGEST_API_KEY",
+              "value": "={{ $env.INGEST_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "drain-queue",
+      "name": "Drain Notification Queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0]
+    }
+  ],
+  "connections": {
+    "Every Minute": {
+      "main": [
+        [
+          {
+            "node": "Drain Notification Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Backup drain for notification_queue when backend in-process loop is unavailable."
+  }
+}

@@ -5,6 +5,7 @@ export type AdminSection =
   | "subscriptions"
   | "matches"
   | "notifications"
+  | "whatsapp"
   | "tier-config"
   | "bwana"
   | "faqs"
@@ -55,6 +56,12 @@ export const ADMIN_NAV: {
     label: "Notifications",
     description: "Compose and send broadcast Web Push alerts",
     href: "/admin/notifications",
+  },
+  {
+    slug: "whatsapp",
+    label: "WhatsApp",
+    description: "Delivery queue, WAHA health, and dead letters",
+    href: "/admin/whatsapp",
   },
   {
     slug: "tier-config",

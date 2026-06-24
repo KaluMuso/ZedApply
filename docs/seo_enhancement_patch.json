@@ -1,0 +1,26 @@
+{
+  "version": "2026-06-24",
+  "actions": [
+    {
+      "type": "sitemap",
+      "status": "done",
+      "note": "Location + category hubs in apps/frontend/src/app/sitemap.ts"
+    },
+    {
+      "type": "isr",
+      "revalidate_seconds": 3600,
+      "paths": ["/jobs/location/*", "/jobs/category/*"]
+    },
+    {
+      "type": "json_ld",
+      "schema": "CollectionPage",
+      "paths": ["/jobs/location/*", "/jobs/category/*"]
+    },
+    {
+      "type": "internal_links",
+      "from": ["/jobs", "/"],
+      "to_hubs": true,
+      "status": "recommended_footer_next"
+    }
+  ]
+}

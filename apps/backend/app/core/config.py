@@ -205,6 +205,15 @@ class Settings(BaseSettings):
     sentry_dsn: str = ""
     sentry_environment: str = "production"
 
+    # Growth automation (Wave 2+)
+    whatsapp_publish_channel_id: str = ""
+    whatsapp_channel_publish_enabled: bool = False
+    facebook_group_webhook_url: str = ""
+    retention_engine_enabled: bool = True
+    weekly_growth_loop_enabled: bool = True
+    behavioral_content_auto_publish: bool = True
+    content_factory_daily_limit: int = 10
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
     @field_validator("admin_alert_phone", mode="before")

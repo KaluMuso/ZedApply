@@ -308,6 +308,47 @@ components:
           items: { type: object, additionalProperties: true }
           description: Professional certifications from users.certifications (JSONB).
 
+    ReferralRewardRow:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reward_type: { type: string, enum: [matches, cash, tier_promo] }
+        reward_value:
+          type: integer
+          description: Ngwee for cash; match count or promo months otherwise.
+        milestone_count: { type: integer, minimum: 1 }
+        status: { type: string, enum: [pending_payout, credited, rejected] }
+        earned_at: { type: string, format: date-time }
+
+    ReferralMilestoneProgress:
+      type: object
+      properties:
+        reward_type: { type: string, enum: [matches, cash, tier_promo] }
+        required_count: { type: integer, minimum: 1 }
+        reward_value: { type: integer }
+        current_count: { type: integer, minimum: 0 }
+        progress_pct: { type: integer, minimum: 0, maximum: 100 }
+        is_active: { type: boolean, default: true }
+
+    ReferralDashboard:
+      type: object
+      properties:
+        referral_code: { type: string }
+        trackable_invite_path:
+          type: string
+          description: API path for click tracking; prepend NEXT_PUBLIC_API_URL on the client.
+        clicks_count: { type: integer, minimum: 0 }
+        signups_count: { type: integer, minimum: 0 }
+        qualified_count: { type: integer, minimum: 0 }
+        paid_referrals_count: { type: integer, minimum: 0 }
+        referral_match_bonus: { type: integer, minimum: 0 }
+        rewards:
+          type: array
+          items: { $ref: '#/components/schemas/ReferralRewardRow' }
+        milestones:
+          type: array
+          items: { $ref: '#/components/schemas/ReferralMilestoneProgress' }
+
     CVSections:
       type: object
       description: |
@@ -1947,10 +1988,6 @@ components:
         vacancy_frequency: { type: string, nullable: true }
         summary: { type: string, nullable: true }
         logo_storage_path: { type: string, nullable: true }
-        logo_url:
-          type: string
-          nullable: true
-          description: Browser-ready logo URL (uploaded asset or website favicon fallback).
         is_active: { type: boolean, default: true }
         created_at: { type: string, format: date-time, nullable: true }
         updated_at: { type: string, format: date-time, nullable: true }
@@ -2582,6 +2619,73 @@ components:
         status: { type: string }
         job_id: { type: string, format: uuid }
         reference: { type: string }
+        message: { type: string }
+
+    EmployerShortlistCreditsResponse:
+      type: object
+      properties:
+        credits_balance: { type: integer }
+        credits_purchased_total: { type: integer }
+        pack_price_ngwee: { type: integer, description: 'K2,500 pack = 250000 ngwee' }
+        pack_credits: { type: integer, description: '20 unlocks per pack' }
+
+    EmployerShortlistCheckoutResponse:
+      type: object
+      properties:
+        reference: { type: string }
+        amount_ngwee: { type: integer }
+        credits: { type: integer }
+        public_key: { type: string }
+        label: { type: string }
+
+    EmployerShortlistVerifyPaymentBody:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: string, minLength: 8, maxLength: 128 }
+
+    EmployerShortlistVerifyPaymentResponse:
+      type: object
+      properties:
+        status: { type: string }
+        reference: { type: string }
+        credits_added: { type: integer }
+        credits_balance: { type: integer }
+        message: { type: string }
+
+    JobShortlistCandidate:
+      type: object
+      properties:
+        candidate_id: { type: string, format: uuid }
+        match_id: { type: string, format: uuid, nullable: true }
+        match_score: { type: number }
+        unlocked: { type: boolean }
+        headline: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        years_experience: { type: integer, nullable: true }
+        skills: { type: array, items: { type: string } }
+        matched_skills: { type: array, items: { type: string } }
+        missing_skills: { type: array, items: { type: string } }
+        match_hint: { type: string, nullable: true }
+        full_name: { type: string, nullable: true, description: Only when unlocked }
+        phone: { type: string, nullable: true, description: Only when unlocked }
+        email: { type: string, nullable: true, description: Only when unlocked }
+
+    JobShortlistResponse:
+      type: object
+      properties:
+        job_id: { type: string, format: uuid }
+        job_title: { type: string }
+        candidates: { type: array, items: { $ref: '#/components/schemas/JobShortlistCandidate' } }
+        total: { type: integer }
+        unlocked_count: { type: integer }
+        credits_balance: { type: integer }
+
+    UnlockShortlistCandidateResponse:
+      type: object
+      properties:
+        candidate: { $ref: '#/components/schemas/JobShortlistCandidate' }
+        credits_balance: { type: integer }
         message: { type: string }
 
     Subscription:
@@ -4932,12 +5036,12 @@ paths:
               schema: { $ref: '#/components/schemas/AdminEmailHealth' }
         '403': { description: Admin only }
 
-  /admin/seo/gsc-health:
+  /admin/whatsapp/dashboard:
     get:
-      operationId: adminSeoGscHealth
-      summary: Google Search Console connectivity and sitemap stats
-      tags: [Admin SEO]
-      security: [{ bearerAuth: [] }]
+      operationId: adminWhatsAppDashboard
+      summary: WhatsApp delivery metrics, retry queue, dead letters, WAHA health
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
       responses:
         '200':
           content:
@@ -6107,26 +6211,32 @@ paths:
               schema: { $ref: '#/components/schemas/BuildFromScratchResponse' }
         '422': { description: Validation error }
 
-  /companies:
+  /referrals/click/{referral_ref}:
     get:
-      operationId: listCompanies
-      tags: [Companies]
-      security: []
-      description: Public, paginated directory of active employer profiles.
+      operationId: trackReferralClick
+      summary: Log referral click and redirect to sign-up
+      tags: [Referrals]
       parameters:
-        - { name: industry, in: query, schema: { type: string }, description: Exact industry match. }
-        - { name: province, in: query, schema: { type: string }, description: One of the 10 Zambian provinces; matches the company's provinces array. }
-        - name: employee_count_band
-          in: query
-          schema: { type: string, enum: [micro, small, medium, large, very_large, unknown] }
-        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free-text name + summary search. }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+        - name: referral_ref
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to /auth with ref preserved
+
+  /referrals/dashboard:
+    get:
+      operationId: getReferralDashboard
+      summary: Referral stats, rewards, and milestone progress
+      tags: [Referrals]
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CompanyListResponse' }
+              schema: { $ref: '#/components/schemas/ReferralDashboard' }
+        '401': { description: Unauthorized }
 
   /companies/{slug}:
     get:
@@ -6638,11 +6748,28 @@ paths:
         '503':
           description: Matching RPC unavailable
 
-  /matches/refresh:
-    post:
-      operationId: refreshMatches
-      summary: Return cached nightly batch matches (live RPC fallback if none)
-      tags: [Matching]
+  /admin/funnel:
+    get:
+      operationId: adminFunnel
+      tags: [Admin]
+      summary: Activation funnel (registered → cv_uploaded → first_match_shown → apply_click)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, default: 14, minimum: 1, maximum: 90 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminFunnel' }
+        '403': { description: Superadmin only }
+
+  /admin/llm-cost-stats:
+    get:
+      operationId: adminLlmCostStats
+      tags: [Admin]
+      summary: Rolling LLM inference cost by model and feature
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: min_score, in: query, schema: { type: number, default: 50 } }
@@ -7770,14 +7897,70 @@ paths:
           description: Successful Response
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/JobIngestResponse'
-        '422':
-          description: Validation Error
+              schema: { $ref: '#/components/schemas/BuildFromScratchResponse' }
+        '422': { description: Validation error }
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [Companies]
+      security: []
+      description: Public, paginated directory of active employer profiles.
+      parameters:
+        - { name: industry, in: query, schema: { type: string }, description: Exact industry match. }
+        - { name: province, in: query, schema: { type: string }, description: One of the 10 Zambian provinces; matches the company's provinces array. }
+        - name: employee_count_band
+          in: query
+          schema: { type: string, enum: [micro, small, medium, large, very_large, unknown] }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Free-text name + summary search. }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+      responses:
+        '200':
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+              schema: { $ref: '#/components/schemas/CompanyListResponse' }
+
+  /companies/{slug}:
+    get:
+      operationId: getCompanyBySlug
+      tags: [Companies]
+      security: []
+      description: Public employer profile detail (omits admin-only fields).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyPublic' }
+        '404':
+          description: No active company with that slug.
+
+  /companies/{slug}/jobs:
+    get:
+      operationId: getCompanyJobs
+      tags: [Companies]
+      security: []
+      description: |
+        Publicly-listable jobs for a company, split into currently-open roles
+        and recently-closed/archived ones. Applies the same publish gate as
+        the main /jobs feed (apply contact present OR admin_published, and
+        not review-required).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+          description: Max rows returned per bucket (open / closed).
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyJobsResponse' }
+        '404':
+          description: No active company with that slug.
+
   /internships:
     get:
       tags:
@@ -8864,16 +9047,8 @@ paths:
           description: Successful Response
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/PhotoUploadResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
+              schema: { $ref: '#/components/schemas/RenewalReminderSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
     delete:
       tags:
       - CV Templates
@@ -8885,7 +9060,114 @@ paths:
           description: Successful Response
       security:
       - HTTPBearer: []
-  /cv/generations/{generation_id}/preview-html:
+
+  /admin/trigger-weekly-digest-email:
+    post:
+      operationId: triggerWeeklyDigestEmail
+      summary: Cron — weekly email roundup (alert_frequency=weekly)
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-weekly-digest-whatsapp:
+    post:
+      operationId: triggerWeeklyDigestWhatsapp
+      summary: Cron — weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/content-factory:
+    post:
+      operationId: runContentFactory
+      summary: Generate daily AI content and auto-repost to WhatsApp Channel when enabled
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: integer }
+                  failed: { type: integer }
+                  skipped: { type: integer }
+                  channel_repost:
+                    type: object
+                    properties:
+                      published: { type: integer }
+                      skipped: { type: integer }
+                      failed: { type: integer }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth/content-repost-channel:
+    post:
+      operationId: repostContentToChannel
+      summary: Publish unpublished content_posts to WhatsApp Channel
+      tags: [Admin Growth]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  published: { type: integer }
+                  skipped: { type: integer }
+                  failed: { type: integer }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth-insights:
+    get:
+      operationId: getGrowthInsights
+      summary: Behavioral stats for n8n social content automation
+      description: |
+        Returns shareable labor-market hooks (applications this week, new jobs today,
+        closing soon, latest jobs) for WhatsApp Channel / Facebook Group posts.
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-daily-digest:
     get:
       tags:
       - CV Templates
@@ -9773,18 +10055,191 @@ paths:
         required: true
       responses:
         '200':
-          description: Successful Response
+          description: Subscription activated
+        '202':
+          description: Payment processing
+
+  /employers/jobs:
+    post:
+      operationId: employerCreateJob
+      summary: Create a draft job listing (publish after K500 payment)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobCreateBody' }
+      responses:
+        '201':
+          description: Draft job created
           content:
             application/json:
-              schema:
-                type: object
-                title: Response Toggle Target Api V1 Admin Scrape Targets Toggle Patch
-        '422':
-          description: Validation Error
+              schema: { $ref: '#/components/schemas/EmployerJobRow' }
+        '409':
+          description: Duplicate listing
+    get:
+      operationId: employerListJobs
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Employer's job listings
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+              schema: { $ref: '#/components/schemas/EmployerJobListResponse' }
+
+  /employers/jobs/{job_id}/checkout:
+    post:
+      operationId: employerJobCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lenco widget checkout parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerJobCheckoutResponse' }
+        '409':
+          description: Listing already published
+
+  /employers/jobs/{job_id}/verify-payment:
+    post:
+      operationId: employerJobVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Listing published
+        '202':
+          description: Payment processing
+
+  /employers/me/shortlist-credits:
+    get:
+      operationId: employerShortlistCredits
+      summary: Shortlist credit balance (K2,500 = 20 unlocks)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerShortlistCreditsResponse' }
+
+  /employers/me/shortlist-credits/checkout:
+    post:
+      operationId: employerShortlistCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerShortlistCheckoutResponse' }
+
+  /employers/me/shortlist-credits/verify-payment:
+    post:
+      operationId: employerShortlistVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerShortlistVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Credits added
+        '202':
+          description: Payment processing
+
+  /employers/jobs/{job_id}/shortlist:
+    get:
+      operationId: employerJobShortlist
+      summary: Matched candidates for a published job (anonymized until unlocked)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobShortlistResponse' }
+        '402':
+          description: Job not published yet
+
+  /employers/jobs/{job_id}/shortlist/{candidate_id}/unlock:
+    post:
+      operationId: employerUnlockShortlistCandidate
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: candidate_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnlockShortlistCandidateResponse' }
+        '402':
+          description: No shortlist credits remaining
+
+  /webhooks/dpo:
+    post:
+      operationId: dpoWebhook
+      tags: [Webhooks]
+      responses:
+        '200': { description: Webhook processed }
+
+  /webhooks/whatsapp:
+    post:
+      operationId: whatsappWebhook
+      tags: [Webhooks]
+      responses:
+        '200': { description: Webhook processed }
+
+  /intake/cv:
+    post:
+      operationId: intakeCv
+      summary: Inbound CV intake (WhatsApp/email-first flow, n8n-forwarded)
+      description: |
+        F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
+        inbound WhatsApp document, resolves the matching existing user by
+        phone/email, runs the parse → embed → store → match pipeline, and
+        fires the immediate "your matches are in" WhatsApp congratulations.
+
+        Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
+        (same service credential as the scraper ingest path).
+
+        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        response `status` is `not_registered` so the caller can reply with a
+        sign-up link.
+      tags: [Intake]
       security:
       - HTTPBearer: []
   /admin/scrape-targets/delete:
@@ -9801,21 +10256,88 @@ paths:
         required: true
       responses:
         '200':
-          description: Successful Response
+          description: Subscription activated
+        '202':
+          description: Payment processing
+
+  /employers/jobs:
+    post:
+      operationId: employerCreateJob
+      summary: Create a draft job listing (publish after K500 payment)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobCreateBody' }
+      responses:
+        '201':
+          description: Draft job created
           content:
             application/json:
-              schema:
-                type: object
-                title: Response Delete Target Api V1 Admin Scrape Targets Delete Delete
-        '422':
-          description: Validation Error
+              schema: { $ref: '#/components/schemas/EmployerJobRow' }
+        '409':
+          description: Duplicate listing
+    get:
+      operationId: employerListJobs
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Employer's job listings
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
-  /admin/scrape-targets/trigger:
+              schema: { $ref: '#/components/schemas/EmployerJobListResponse' }
+
+  /employers/jobs/{job_id}/checkout:
+    post:
+      operationId: employerJobCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lenco widget checkout parameters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerJobCheckoutResponse' }
+        '409':
+          description: Listing already published
+
+  /employers/jobs/{job_id}/verify-payment:
+    post:
+      operationId: employerJobVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerJobVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Listing published
+        '202':
+          description: Payment processing
+
+  /webhooks/dpo:
+    post:
+      operationId: dpoWebhook
+      tags: [Webhooks]
+      responses:
+        '200': { description: Webhook processed }
+
+  /webhooks/whatsapp:
     post:
       tags:
       - Admin Scrape Targets
@@ -9823,16 +10345,53 @@ paths:
       description: Trigger the dynamic scrape targets that are past their cron interval.
       operationId: trigger_scrape_api_v1_admin_scrape_targets_trigger_post
       responses:
+        '200': { description: Webhook processed }
+
+  /intake/cv:
+    post:
+      operationId: intakeCv
+      summary: Inbound CV intake (WhatsApp/email-first flow, n8n-forwarded)
+      description: |
+        F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
+        inbound WhatsApp document, resolves the matching existing user by
+        phone/email, runs the parse → embed → store → match pipeline, and
+        fires the immediate "your matches are in" WhatsApp congratulations.
+
+        Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
+        (same service credential as the scraper ingest path).
+
+        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        response `status` is `not_registered` so the caller can reply with a
+        sign-up link.
+      tags: [Intake]
+      security:
+        - bearerAuth: []
+        - adminApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                phone: { type: string, description: "Sender phone; normalised to +260XXXXXXXXX" }
+                email: { type: string }
+                send_ack: { type: boolean, default: true, description: "Send the 'got your CV' receipt first" }
+      responses:
         '200':
-          description: Successful Response
+          description: |
+            Always 200 with a `status` discriminator. `matched` on success;
+            otherwise one of not_registered | no_contact | unsupported_type |
+            too_large | no_text | busy | failed.
           content:
             application/json:
-              schema:
-                type: object
-                title: Response Trigger Scrape Api V1 Admin Scrape Targets Trigger Post
-      security:
-      - HTTPBearer: []
-  /admin/scrape-targets/force:
+              schema: { $ref: '#/components/schemas/IntakeCvResponse' }
+        '401': { description: Missing/invalid service credential }
+        '403': { description: Not authorised }
+
+  /whatsapp/scraper-webhook:
     post:
       tags:
       - Admin Scrape Targets
@@ -9891,3 +10450,633 @@ paths:
           content:
             application/json:
               schema: {}
+
+# --- Stage 4 backfill (auto-generated from FastAPI) ---
+  /matches/refresh:
+    post:
+      tags:
+      - Matching
+      summary: Refresh Matches
+      description: Return cached nightly batch matches; live RPC only when none exist yet.
+      operationId: refresh_matches_api_v1_matches_refresh_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: min_score
+        in: query
+        required: false
+        schema:
+          type: number
+          maximum: 100.0
+          minimum: 0.0
+          default: 50
+          title: Min Score
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchRefreshResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /cv/generations/{generation_id}/preview-html:
+    get:
+      tags:
+      - CV Templates
+      summary: Get Preview Html
+      description: Render and return the compiled CV HTML page (auth-gated to owner).
+      operationId: get_preview_html_api_v1_cv_generations__generation_id__preview_html_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: generation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Generation Id
+      - name: template_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Template Id
+      - name: show_photo
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Show Photo
+      - name: token
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/html:
+              schema:
+                type: string
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/insights:
+    get:
+      tags:
+      - Admin Growth
+      summary: Growth Insights
+      operationId: growth_insights_api_v1_admin_growth_insights_get
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/behavioral-v2:
+    get:
+      tags:
+      - Admin Growth
+      summary: Behavioral V2 Preview
+      operationId: behavioral_v2_preview_api_v1_admin_growth_behavioral_v2_get
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/behavioral-publish:
+    post:
+      tags:
+      - Admin Growth
+      summary: Behavioral Publish
+      operationId: behavioral_publish_api_v1_admin_growth_behavioral_publish_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/channel-publish-job/{job_id}:
+    post:
+      tags:
+      - Admin Growth
+      summary: Channel Publish Job
+      operationId: channel_publish_job_api_v1_admin_growth_channel_publish_job__job_id__post
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/deadline-reminders:
+    post:
+      tags:
+      - Admin Growth
+      summary: Deadline Reminders
+      operationId: deadline_reminders_api_v1_admin_growth_deadline_reminders_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/weekly-growth-loop:
+    post:
+      tags:
+      - Admin Growth
+      summary: Weekly Growth Loop
+      operationId: weekly_growth_loop_api_v1_admin_growth_weekly_growth_loop_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/weekly-referral-broadcast:
+    post:
+      tags:
+      - Admin Growth
+      summary: Weekly Referral Broadcast
+      operationId: weekly_referral_broadcast_api_v1_admin_growth_weekly_referral_broadcast_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/retention-nudges:
+    post:
+      tags:
+      - Admin Growth
+      summary: Retention Nudges
+      operationId: retention_nudges_api_v1_admin_growth_retention_nudges_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/growth/metrics:
+    get:
+      tags:
+      - Admin Growth
+      summary: Automation Metrics Snapshot
+      operationId: automation_metrics_snapshot_api_v1_admin_growth_metrics_get
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/scrape-targets/trigger:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Trigger Scrape
+      description: Trigger the dynamic scrape targets that are past their cron interval.
+      operationId: trigger_scrape_api_v1_admin_scrape_targets_trigger_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Trigger Scrape Api V1 Admin Scrape Targets Trigger Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /admin/scrape-targets/force:
+    post:
+      tags:
+      - Admin Scrape Targets
+      summary: Force Scrape Target
+      description: Force an immediate scrape for a specific target, regardless of interval.
+      operationId: force_scrape_target_api_v1_admin_scrape_targets_force_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForceScrapeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Force Scrape Target Api V1 Admin Scrape Targets Force Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []

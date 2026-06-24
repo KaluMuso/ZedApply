@@ -15,7 +15,10 @@ interface SitemapCompanySlug {
 
 async function fetchCompanySlugs(): Promise<SitemapCompanySlug[]> {
   try {
-    const res = await fetch(`${API_BASE}/companies/sitemap`, { next: { revalidate } });
+    const res = await fetch(`${API_BASE}/companies/sitemap`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(4000),
+    });
     if (!res.ok) return [];
     const body = (await res.json()) as { slugs?: SitemapCompanySlug[] };
     return body.slugs ?? [];
