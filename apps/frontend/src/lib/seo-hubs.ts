@@ -136,6 +136,27 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     filterValue: "internship",
     filterKey: "employment_type",
   },
+  {
+    slug: "top-jobs-today",
+    title: "Top Jobs Today in Zambia",
+    description: "Latest job postings on ZedApply — updated hourly from live listings.",
+    filterKey: "q",
+    filterValue: "",
+  },
+  {
+    slug: "most-applied-jobs",
+    title: "Most Applied Jobs Zambia",
+    description: "Roles Zambian job seekers are saving and applying to most this week.",
+    filterKey: "q",
+    filterValue: "popular",
+  },
+  {
+    slug: "fastest-closing-jobs",
+    title: "Jobs Closing Soon Zambia",
+    description: "Apply before the deadline — fastest-closing opportunities on ZedApply.",
+    filterKey: "q",
+    filterValue: "closing",
+  },
 ];
 
 export function getLocationHub(slug: string): SeoHub | undefined {

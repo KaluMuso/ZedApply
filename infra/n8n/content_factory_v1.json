@@ -1,0 +1,56 @@
+{
+  "name": "ZedApply - Content Factory v1",
+  "meta": {
+    "description": "Daily AI content generation (CV tips, scripts, market insights) stored in content_posts.",
+    "recommendedActive": true,
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "OPENROUTER_API_KEY"]
+  },
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 8 * * *" }]
+        }
+      },
+      "name": "Daily 08:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-400, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  fastapiUrl: $env.FASTAPI_URL,\n  ingestKey: $env.INGEST_API_KEY,\n  adminKey: $env.ADMIN_API_KEY || $env.INGEST_API_KEY\n}}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/growth/content-factory",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Run Content Factory",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [0, 0]
+    }
+  ],
+  "connections": {
+    "Daily 08:00 UTC": {
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [[{ "node": "Run Content Factory", "type": "main", "index": 0 }]]
+    }
+  }
+}
