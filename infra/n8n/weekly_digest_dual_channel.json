@@ -1,0 +1,81 @@
+{
+  "name": "ZedApply - Weekly Digest (Email + WhatsApp)",
+  "meta": {
+    "description": "Monday 08:00 CAT weekly roundup for users with alert_frequency=weekly.",
+    "recommendedActive": true,
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
+    "optionalEnv": ["ADMIN_API_KEY"]
+  },
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 6 * * 1" }]
+        }
+      },
+      "name": "Monday 06:00 UTC (08:00 CAT)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-560, 32]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"]\n  }\n}];"
+      },
+      "name": "Load cron env",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-336, 32]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/trigger-weekly-digest-email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Send Weekly Email Digests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-112, -64]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/trigger-weekly-digest-whatsapp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+          ]
+        }
+      },
+      "name": "Send Weekly WhatsApp Digests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-112, 128]
+    }
+  ],
+  "connections": {
+    "Monday 06:00 UTC (08:00 CAT)": {
+      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    },
+    "Load cron env": {
+      "main": [
+        [
+          { "node": "Send Weekly WhatsApp Digests", "type": "main", "index": 0 },
+          { "node": "Send Weekly Email Digests", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}

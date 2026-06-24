@@ -18,9 +18,12 @@ from app.services.batch_matching import create_batch_run, run_nightly_batch_matc
 from app.services.daily_digest import (
     build_daily_digest_batch,
     run_email_daily_digest,
+    run_email_weekly_digest,
     run_whatsapp_daily_digest,
+    run_whatsapp_weekly_digest,
 )
-from app.services.renewal_reminder import run_renewal_reminder_emails
+from app.services.growth_insights import fetch_growth_insights
+from app.services.renewal_reminders import run_renewal_reminder_emails
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +93,40 @@ async def trigger_daily_digest_whatsapp(
         settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
     )
     stats = await run_whatsapp_daily_digest(supabase)
+    return DailyDigestSendResponse(**stats)
+
+
+@router.post("/trigger-weekly-digest-email", response_model=DailyDigestSendResponse)
+async def trigger_weekly_digest_email(
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    supabase=Depends(get_supabase),
+    settings: Settings = Depends(get_settings),
+):
+    """Monday 08:00 CAT cron: weekly email roundup for alert_frequency=weekly."""
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    stats = await run_email_weekly_digest(supabase)
+    return DailyDigestSendResponse(**stats)
+
+
+@router.post("/trigger-weekly-digest-whatsapp", response_model=DailyDigestSendResponse)
+async def trigger_weekly_digest_whatsapp(
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    supabase=Depends(get_supabase),
+    settings: Settings = Depends(get_settings),
+):
+    """Monday 08:00 CAT cron: weekly WhatsApp roundup for Starter+ weekly users."""
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    stats = await run_whatsapp_weekly_digest(supabase)
     return DailyDigestSendResponse(**stats)
 
 
@@ -166,3 +203,19 @@ async def trigger_renewal_reminders(
     )
     stats = await run_renewal_reminder_emails(supabase)
     return RenewalReminderSendResponse(**stats)
+
+
+@router.get("/growth-insights")
+async def get_growth_insights(
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    supabase=Depends(get_supabase),
+    settings: Settings = Depends(get_settings),
+):
+    """Behavioral stats for n8n social content (applications, trending jobs, deadlines)."""
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    return await fetch_growth_insights(supabase)

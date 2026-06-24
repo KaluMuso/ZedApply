@@ -1414,21 +1414,37 @@ export const adminTiers = {
 
 export const adminReferrals = {
   getConfig: (token: string) =>
-    apiFetch<{ configs: any[] }>("/admin/referrals/config", { token }),
-  updateConfig: (token: string, configId: number, data: any) =>
-    apiFetch<{ config: any }>(`/admin/referrals/config/${configId}`, {
+    apiFetch<{ configs: ReferralConfigRow[] }>("/admin/referrals/config", { token }),
+  updateConfig: (token: string, rewardType: string, data: Partial<ReferralConfigRow>) =>
+    apiFetch<{ config: ReferralConfigRow }>(`/admin/referrals/config/${rewardType}`, {
       method: "PATCH",
       token,
       body: JSON.stringify(data),
     }),
   getPayouts: (token: string) =>
-    apiFetch<{ payouts: any[] }>("/admin/referrals/payouts", { token }),
-  markPaid: (token: string, rewardId: number) =>
+    apiFetch<{ payouts: ReferralPayoutRow[] }>("/admin/referrals/payouts", { token }),
+  markPaid: (token: string, rewardId: string) =>
     apiFetch<{ message: string }>(`/admin/referrals/payouts/${rewardId}/mark-paid`, {
       method: "POST",
       token,
     }),
 };
+
+export interface ReferralConfigRow {
+  reward_type: string;
+  required_count: number;
+  reward_value: number;
+  is_active: boolean;
+  updated_at?: string;
+}
+
+export interface ReferralPayoutRow {
+  id: string;
+  user_id: string;
+  phone: string | null;
+  amount_ngwee: number;
+  created_at: string;
+}
 
 export interface FaqRow {
   id: string;

@@ -5297,6 +5297,62 @@ paths:
               schema: { $ref: '#/components/schemas/RenewalReminderSendResponse' }
         '401': { description: Invalid admin or ingest API key }
 
+  /admin/trigger-weekly-digest-email:
+    post:
+      operationId: triggerWeeklyDigestEmail
+      summary: Cron — weekly email roundup (alert_frequency=weekly)
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/trigger-weekly-digest-whatsapp:
+    post:
+      operationId: triggerWeeklyDigestWhatsapp
+      summary: Cron — weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
+        '401': { description: Invalid admin or ingest API key }
+
+  /admin/growth-insights:
+    get:
+      operationId: getGrowthInsights
+      summary: Behavioral stats for n8n social content automation
+      description: |
+        Returns shareable labor-market hooks (applications this week, new jobs today,
+        closing soon, latest jobs) for WhatsApp Channel / Facebook Group posts.
+      tags: [Admin Cron]
+      parameters:
+        - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }
+        - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
+        - { name: X-INGEST-API-KEY, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { description: Invalid admin or ingest API key }
+
   /admin/trigger-daily-digest:
     get:
       operationId: triggerDailyDigest
