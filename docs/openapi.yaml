@@ -2364,6 +2364,73 @@ components:
         reference: { type: string }
         message: { type: string }
 
+    EmployerShortlistCreditsResponse:
+      type: object
+      properties:
+        credits_balance: { type: integer }
+        credits_purchased_total: { type: integer }
+        pack_price_ngwee: { type: integer, description: 'K2,500 pack = 250000 ngwee' }
+        pack_credits: { type: integer, description: '20 unlocks per pack' }
+
+    EmployerShortlistCheckoutResponse:
+      type: object
+      properties:
+        reference: { type: string }
+        amount_ngwee: { type: integer }
+        credits: { type: integer }
+        public_key: { type: string }
+        label: { type: string }
+
+    EmployerShortlistVerifyPaymentBody:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: string, minLength: 8, maxLength: 128 }
+
+    EmployerShortlistVerifyPaymentResponse:
+      type: object
+      properties:
+        status: { type: string }
+        reference: { type: string }
+        credits_added: { type: integer }
+        credits_balance: { type: integer }
+        message: { type: string }
+
+    JobShortlistCandidate:
+      type: object
+      properties:
+        candidate_id: { type: string, format: uuid }
+        match_id: { type: string, format: uuid, nullable: true }
+        match_score: { type: number }
+        unlocked: { type: boolean }
+        headline: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        years_experience: { type: integer, nullable: true }
+        skills: { type: array, items: { type: string } }
+        matched_skills: { type: array, items: { type: string } }
+        missing_skills: { type: array, items: { type: string } }
+        match_hint: { type: string, nullable: true }
+        full_name: { type: string, nullable: true, description: Only when unlocked }
+        phone: { type: string, nullable: true, description: Only when unlocked }
+        email: { type: string, nullable: true, description: Only when unlocked }
+
+    JobShortlistResponse:
+      type: object
+      properties:
+        job_id: { type: string, format: uuid }
+        job_title: { type: string }
+        candidates: { type: array, items: { $ref: '#/components/schemas/JobShortlistCandidate' } }
+        total: { type: integer }
+        unlocked_count: { type: integer }
+        credits_balance: { type: integer }
+
+    UnlockShortlistCandidateResponse:
+      type: object
+      properties:
+        candidate: { $ref: '#/components/schemas/JobShortlistCandidate' }
+        credits_balance: { type: integer }
+        message: { type: string }
+
     Subscription:
       type: object
       description: |
@@ -5736,6 +5803,86 @@ paths:
           description: Listing published
         '202':
           description: Payment processing
+
+  /employers/me/shortlist-credits:
+    get:
+      operationId: employerShortlistCredits
+      summary: Shortlist credit balance (K2,500 = 20 unlocks)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerShortlistCreditsResponse' }
+
+  /employers/me/shortlist-credits/checkout:
+    post:
+      operationId: employerShortlistCheckout
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployerShortlistCheckoutResponse' }
+
+  /employers/me/shortlist-credits/verify-payment:
+    post:
+      operationId: employerShortlistVerifyPayment
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerShortlistVerifyPaymentBody' }
+      responses:
+        '200':
+          description: Credits added
+        '202':
+          description: Payment processing
+
+  /employers/jobs/{job_id}/shortlist:
+    get:
+      operationId: employerJobShortlist
+      summary: Matched candidates for a published job (anonymized until unlocked)
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobShortlistResponse' }
+        '402':
+          description: Job not published yet
+
+  /employers/jobs/{job_id}/shortlist/{candidate_id}/unlock:
+    post:
+      operationId: employerUnlockShortlistCandidate
+      tags: [Employers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: candidate_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnlockShortlistCandidateResponse' }
+        '402':
+          description: No shortlist credits remaining
 
   /webhooks/dpo:
     post:

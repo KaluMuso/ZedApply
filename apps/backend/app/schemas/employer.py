@@ -49,6 +49,11 @@ EMPLOYER_CONTACT_LIMITS: dict[str, int] = {
 # in the birds-eye doc; distinct product from the contact subscription.
 EMPLOYER_JOB_POST_PRICE_NGWEE: int = 50000
 
+# Pay-per-qualified-shortlist pack (F9b). K2,500 for 20 CV unlocks (birds-eye doc).
+EMPLOYER_SHORTLIST_PACK_PRICE_NGWEE: int = 250000
+EMPLOYER_SHORTLIST_PACK_CREDITS: int = 20
+EMPLOYER_SHORTLIST_MIN_MATCH_SCORE: float = 35.0
+
 
 class EmployerRegisterBody(BaseModel):
     company_name: str = Field(..., min_length=2, max_length=200)
@@ -237,4 +242,63 @@ class EmployerJobVerifyPaymentResponse(BaseModel):
     status: str
     job_id: str
     reference: str
+    message: str
+
+
+class EmployerShortlistCreditsResponse(BaseModel):
+    credits_balance: int = 0
+    credits_purchased_total: int = 0
+    pack_price_ngwee: int = EMPLOYER_SHORTLIST_PACK_PRICE_NGWEE
+    pack_credits: int = EMPLOYER_SHORTLIST_PACK_CREDITS
+
+
+class EmployerShortlistCheckoutResponse(BaseModel):
+    reference: str
+    amount_ngwee: int
+    credits: int
+    public_key: str
+    label: str = "ZedApply Shortlist Pack"
+
+
+class EmployerShortlistVerifyPaymentBody(BaseModel):
+    reference: str = Field(..., min_length=8, max_length=128)
+
+
+class EmployerShortlistVerifyPaymentResponse(BaseModel):
+    status: str
+    reference: str
+    credits_added: int
+    credits_balance: int
+    message: str
+
+
+class JobShortlistCandidate(BaseModel):
+    candidate_id: str
+    match_id: Optional[str] = None
+    match_score: float
+    unlocked: bool = False
+    headline: Optional[str] = None
+    location: Optional[str] = None
+    years_experience: Optional[int] = None
+    skills: list[str] = Field(default_factory=list)
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    match_hint: Optional[str] = None
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+
+
+class JobShortlistResponse(BaseModel):
+    job_id: str
+    job_title: str
+    candidates: list[JobShortlistCandidate]
+    total: int
+    unlocked_count: int
+    credits_balance: int
+
+
+class UnlockShortlistCandidateResponse(BaseModel):
+    candidate: JobShortlistCandidate
+    credits_balance: int
     message: str
