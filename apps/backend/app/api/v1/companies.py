@@ -97,6 +97,28 @@ async def list_companies(
     return CompanyListResponse(items=items, next_offset=next_offset, total=total)
 
 
+@router.get("/sitemap")
+async def list_companies_for_sitemap(supabase: Client = Depends(get_supabase)):
+    """Slug-only export of active companies for sitemap generation."""
+    rows = (
+        supabase.table("companies")
+        .select("slug, updated_at, created_at")
+        .eq("is_active", True)
+        .order("updated_at", desc=True)
+        .limit(50000)
+        .execute()
+    )
+    return {
+        "slugs": [
+            {
+                "slug": r["slug"],
+                "lastmod": r.get("updated_at") or r.get("created_at"),
+            }
+            for r in (rows.data or [])
+        ]
+    }
+
+
 @router.get("/{slug}", response_model=CompanyPublic)
 async def get_company_by_slug(
     slug: str,

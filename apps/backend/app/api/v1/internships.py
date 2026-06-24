@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from supabase import Client
 
 from app.core.deps import get_supabase
+from app.services.job_publication import PUBLIC_JOBS_OR_FILTER
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,31 @@ _INTERNSHIP_COLUMNS = (
 )
 
 _INTERNSHIPS_MAX_LIMIT = 100
+
+
+@router.get("/sitemap")
+async def list_internships_for_sitemap(supabase: Client = Depends(get_supabase)):
+    """ID-only export of active internship jobs for sitemap generation."""
+    rows = (
+        supabase.table("jobs")
+        .select("id, updated_at, posted_at")
+        .eq("is_active", True)
+        .eq("employment_type", "internship")
+        .eq("is_review_required", False)
+        .or_(PUBLIC_JOBS_OR_FILTER)
+        .order("posted_at", desc=True)
+        .limit(50000)
+        .execute()
+    )
+    return {
+        "ids": [
+            {
+                "id": r["id"],
+                "lastmod": r.get("updated_at") or r.get("posted_at"),
+            }
+            for r in (rows.data or [])
+        ]
+    }
 
 
 @router.get("")
