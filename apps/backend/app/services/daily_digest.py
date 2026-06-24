@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 EMAIL_DAILY_DIGEST_CHANNEL = "email_digest"
 WHATSAPP_DAILY_DIGEST_CHANNEL = "whatsapp_daily_digest"
+EMAIL_WEEKLY_DIGEST_CHANNEL = "email_weekly_digest"
+WHATSAPP_WEEKLY_DIGEST_CHANNEL = "whatsapp_weekly_digest"
 DIGEST_MATCH_LIMIT = 100
 DIGEST_TOP_N = 3
 WEEKLY_DIGEST_TOP_N = 5
@@ -54,9 +56,11 @@ def format_daily_digest_message(
     *,
     upcoming_interviews: list[dict[str, Any]] | None = None,
     referral_code: str | None = None,
+    weekly: bool = False,
 ) -> str:
     """WhatsApp-friendly digest text."""
-    lines: list[str] = [f"Good morning {name}!"]
+    greeting = f"Weekly roundup for {name}!" if weekly else f"Good morning {name}!"
+    lines: list[str] = [greeting]
     interviews = upcoming_interviews or []
 
     if interviews:
@@ -81,7 +85,12 @@ def format_daily_digest_message(
         lines.append("\nOpen ZedApply to review your application board.")
 
     if referral_code:
-        lines.append(f"\nForward this job to a friend to get more matches! Your link: https://zedapply.com/m/invite?ref={referral_code}")
+        settings = get_settings()
+        base = settings.app_url.rstrip("/")
+        invite = f"{base}/auth?ref={referral_code}&utm_source=digest&utm_medium=whatsapp"
+        lines.append(
+            f"\nForward this job to a friend to get more matches! Your link: {invite}"
+        )
 
     return "\n".join(lines)
 

@@ -272,7 +272,17 @@ async def _match_and_credit_user(user_id: str, cv_id: str, supabase) -> int:
     return len(newly_credited_job_ids)
 
 
+def _auto_match_digest_allowed(user: dict) -> bool:
+    """Mid-day auto-match digests honour alert_frequency."""
+    freq = (user.get("alert_frequency") or "daily").strip().lower()
+    if freq in ("muted", "weekly"):
+        return False
+    return True
+
+
 async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
+    if not _auto_match_digest_allowed(user):
+        return False
     if not _notification_due(user, now):
         return False
     lookback_start = _digest_lookback_start(user, now)
@@ -953,7 +963,7 @@ async def cron_tick(
             "notification_channels, last_notification_at, phone, email, "
             "whatsapp_number, whatsapp_verified, email_notifications_enabled, "
             "preferred_notification_channel, quiet_hours_start, quiet_hours_end, "
-            "display_timezone"
+            "display_timezone, alert_frequency"
         )
         .eq("auto_match_enabled", True)
         .neq("subscription_tier", "free")
@@ -1000,7 +1010,7 @@ async def send_notifications(
             "id, phone, email, subscription_tier, auto_match_enabled, "
             "notification_channels, last_notification_at, whatsapp_number, "
             "whatsapp_verified, email_notifications_enabled, preferred_notification_channel, "
-            "quiet_hours_start, quiet_hours_end, display_timezone"
+            "quiet_hours_start, quiet_hours_end, display_timezone, alert_frequency"
         )
         .eq("auto_match_enabled", True)
         .limit(limit)
