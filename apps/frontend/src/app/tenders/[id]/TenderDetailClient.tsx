@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
   Lock,
@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import {
+  type TenderPublicPreview,
   type TenderResponse,
   daysUntil,
   formatNgwee,
@@ -29,6 +30,33 @@ import { authPath } from "@/lib/auth-paths";
 
 interface Props {
   tenderId: string;
+  initialPublic?: TenderPublicPreview | null;
+}
+
+function SignInCard({
+  title,
+  helperText,
+  returnPath,
+}: {
+  title: string;
+  helperText: string;
+  returnPath: string;
+}) {
+  return (
+    <div className="rounded-xl border bg-muted/30 p-5">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="font-semibold text-sm">{title}</h3>
+        <Lock className="h-4 w-4 text-muted-foreground" />
+      </div>
+      <p className="text-sm text-muted-foreground">{helperText}</p>
+      <Link
+        href={authPath(returnPath)}
+        className="mt-3 inline-block text-sm font-medium underline underline-offset-4"
+      >
+        Sign in to view →
+      </Link>
+    </div>
+  );
 }
 
 function MetaItem({
@@ -75,13 +103,17 @@ function GatedCard({
   );
 }
 
-export default function TenderDetailClient({ tenderId }: Props) {
+export default function TenderDetailClient({ tenderId, initialPublic = null }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const { token, isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [tender, setTender] = useState<TenderResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPublic);
   const [error, setError] = useState<string | null>(null);
+
+  const preview = initialPublic;
+  const view = tender ?? preview;
 
   const fetchDetail = useCallback(async () => {
     if (!token) return;
@@ -107,13 +139,15 @@ export default function TenderDetailClient({ tenderId }: Props) {
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated) {
-      router.push(authPath(`/tenders/${tenderId}`));
+      if (!preview) {
+        router.push(authPath(`/tenders/${tenderId}`));
+      }
       return;
     }
     fetchDetail();
-  }, [authLoading, isAuthenticated, fetchDetail, router, tenderId]);
+  }, [authLoading, isAuthenticated, fetchDetail, router, tenderId, preview]);
 
-  if (authLoading || loading) {
+  if (authLoading || (loading && !view)) {
     return (
       <div className="container mx-auto max-w-4xl py-12 px-4">
         <div className="h-8 w-2/3 bg-muted animate-pulse rounded mb-4" />
@@ -139,9 +173,9 @@ export default function TenderDetailClient({ tenderId }: Props) {
     );
   }
 
-  if (!tender) return null;
+  if (!view) return null;
 
-  const closingDays = daysUntil(tender.closing_date);
+  const closingDays = daysUntil(view.closing_date);
   const closingLabel =
     closingDays == null
       ? "Date TBC"
@@ -151,8 +185,10 @@ export default function TenderDetailClient({ tenderId }: Props) {
           ? "Closes today"
           : `Closes in ${closingDays} day${closingDays === 1 ? "" : "s"}`;
 
-  const isVerified = tender.authenticity_status === "verified";
-  const isUnverified = tender.authenticity_status === "unverified";
+  const isVerified = view.authenticity_status === "verified";
+  const isUnverified = view.authenticity_status === "unverified";
+  const showTierGated = Boolean(tender?.tier_gated);
+  const showSignInGate = !isAuthenticated && !tender;
 
   return (
     <div className="container mx-auto max-w-4xl py-8 px-4">
@@ -168,11 +204,11 @@ export default function TenderDetailClient({ tenderId }: Props) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
-              {tender.title}
+              {view.title}
             </h1>
             <p className="text-sm text-muted-foreground mt-2">
-              {tender.procuring_entity}
-              {tender.procuring_entity_verified ? (
+              {view.procuring_entity}
+              {view.procuring_entity_verified ? (
                 <span className="ml-2 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
                   · Verified procurer
                 </span>
@@ -207,14 +243,14 @@ export default function TenderDetailClient({ tenderId }: Props) {
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-foreground/70">
             <MapPin className="h-3 w-3" />
-            {tender.province}
+            {view.province}
           </span>
-          {tender.sector ? (
+          {view.sector ? (
             <span className="rounded-md bg-muted px-2 py-1 text-foreground/70">
-              {tender.sector}
+              {view.sector}
             </span>
           ) : null}
-          {tender.tender_type ? (
+          {tender?.tender_type ? (
             <span className="rounded-md bg-muted px-2 py-1 text-foreground/70">
               {tender.tender_type}
             </span>
@@ -223,85 +259,113 @@ export default function TenderDetailClient({ tenderId }: Props) {
       </div>
 
       {/* Metadata grid */}
-      <div className="rounded-2xl border bg-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-3 gap-5">
-        <MetaItem label="Reference" value={tender.reference_number ?? "—"} />
-        <MetaItem
-          label="Closing date"
-          value={new Date(tender.closing_date).toLocaleDateString("en-ZM")}
-        />
-        <MetaItem
-          label="Opening date"
-          value={
-            tender.opening_date
-              ? new Date(tender.opening_date).toLocaleDateString("en-ZM")
-              : "—"
-          }
-        />
-        <MetaItem
-          label="Pre-bid meeting"
-          value={
-            tender.pre_bid_meeting_at
-              ? new Date(tender.pre_bid_meeting_at).toLocaleString("en-ZM")
-              : "—"
-          }
-        />
-        <MetaItem label="Funding source" value={tender.funding_source ?? "—"} />
-        <MetaItem
-          label="Estimated value"
-          value={formatRange(
-            tender.estimated_value_min_ngwee,
-            tender.estimated_value_max_ngwee,
-          )}
-        />
-        <MetaItem
-          label="Bid security"
-          value={
-            tender.bid_security_amount_ngwee != null
-              ? `${formatNgwee(tender.bid_security_amount_ngwee)} ${
-                  tender.bid_security_currency ?? ""
-                }`.trim()
-              : "—"
-          }
-        />
-        <MetaItem
-          label="Document fee"
-          value={
-            tender.document_fee_ngwee != null
-              ? formatNgwee(tender.document_fee_ngwee)
-              : "—"
-          }
-        />
-        {tender.source_url ? (
+      {tender ? (
+        <div className="rounded-2xl border bg-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-3 gap-5">
+          <MetaItem label="Reference" value={tender.reference_number ?? "—"} />
           <MetaItem
-            label="Source"
+            label="Closing date"
+            value={new Date(tender.closing_date).toLocaleDateString("en-ZM")}
+          />
+          <MetaItem
+            label="Opening date"
             value={
-              <a
-                className="inline-flex items-center gap-1 underline underline-offset-4"
-                href={tender.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Source posting <ExternalLink className="h-3 w-3" />
-              </a>
+              tender.opening_date
+                ? new Date(tender.opening_date).toLocaleDateString("en-ZM")
+                : "—"
             }
           />
-        ) : null}
-      </div>
+          <MetaItem
+            label="Pre-bid meeting"
+            value={
+              tender.pre_bid_meeting_at
+                ? new Date(tender.pre_bid_meeting_at).toLocaleString("en-ZM")
+                : "—"
+            }
+          />
+          <MetaItem label="Funding source" value={tender.funding_source ?? "—"} />
+          <MetaItem
+            label="Estimated value"
+            value={formatRange(
+              tender.estimated_value_min_ngwee,
+              tender.estimated_value_max_ngwee,
+            )}
+          />
+          <MetaItem
+            label="Bid security"
+            value={
+              tender.bid_security_amount_ngwee != null
+                ? `${formatNgwee(tender.bid_security_amount_ngwee)} ${
+                    tender.bid_security_currency ?? ""
+                  }`.trim()
+                : "—"
+            }
+          />
+          <MetaItem
+            label="Document fee"
+            value={
+              tender.document_fee_ngwee != null
+                ? formatNgwee(tender.document_fee_ngwee)
+                : "—"
+            }
+          />
+          {tender.source_url ? (
+            <MetaItem
+              label="Source"
+              value={
+                <a
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
+                  href={tender.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Source posting <ExternalLink className="h-3 w-3" />
+                </a>
+              }
+            />
+          ) : null}
+        </div>
+      ) : (
+        <div className="rounded-2xl border bg-card p-6 mb-6 grid grid-cols-2 sm:grid-cols-3 gap-5">
+          <MetaItem label="Reference" value={view.reference_number ?? "—"} />
+          <MetaItem
+            label="Closing date"
+            value={new Date(view.closing_date).toLocaleDateString("en-ZM")}
+          />
+          {view.category ? (
+            <MetaItem label="Category" value={view.category} />
+          ) : null}
+          {view.source_url ? (
+            <MetaItem
+              label="Source"
+              value={
+                <a
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
+                  href={view.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Source posting <ExternalLink className="h-3 w-3" />
+                </a>
+              }
+            />
+          ) : null}
+        </div>
+      )}
 
       {/* Description / scope */}
-      {tender.description || tender.scope_of_work ? (
+      {view.description || view.scope_of_work ? (
         <div className="rounded-2xl border bg-card p-6 mb-6">
           <h2 className="font-semibold text-base mb-3">Overview</h2>
-          {tender.description ? (
+          {view.description ? (
             <p className="text-sm whitespace-pre-wrap leading-relaxed">
-              {tender.description}
+              {view.description}
             </p>
           ) : null}
-          {tender.scope_of_work ? (
+          {view.scope_of_work ? (
             <div className="mt-4">
               <h3 className="font-medium text-sm mb-1">Scope of work</h3>
               <p className="text-sm whitespace-pre-wrap leading-relaxed text-foreground/80">
-                {tender.scope_of_work}
+                {view.scope_of_work}
               </p>
             </div>
           ) : null}
@@ -310,42 +374,66 @@ export default function TenderDetailClient({ tenderId }: Props) {
 
       {/* Eligibility + evaluation criteria (tier-gated) */}
       <div className="grid gap-4 md:grid-cols-2 mb-6">
-        {tender.tier_gated ? (
-          <GatedCard
-            title="Eligibility criteria"
-            helperText="Upgrade to a Tender Pro plan to see who can bid on this tender."
-          />
-        ) : tender.eligibility_criteria ? (
-          <div className="rounded-2xl border bg-card p-5">
-            <h3 className="font-semibold text-sm mb-2">Eligibility criteria</h3>
-            <p className="text-sm whitespace-pre-wrap text-foreground/80">
-              {tender.eligibility_criteria}
-            </p>
-          </div>
-        ) : null}
+        {showSignInGate ? (
+          <>
+            <SignInCard
+              title="Eligibility criteria"
+              helperText="Sign in to see who can bid on this tender."
+              returnPath={pathname}
+            />
+            <SignInCard
+              title="Evaluation criteria"
+              helperText="Sign in to see how bids are scored."
+              returnPath={pathname}
+            />
+          </>
+        ) : showTierGated ? (
+          <>
+            <GatedCard
+              title="Eligibility criteria"
+              helperText="Upgrade to a Tender Pro plan to see who can bid on this tender."
+            />
+            <GatedCard
+              title="Evaluation criteria"
+              helperText="Upgrade to a Tender Pro plan to see how bids are scored."
+            />
+          </>
+        ) : (
+          <>
+            {tender?.eligibility_criteria ? (
+              <div className="rounded-2xl border bg-card p-5">
+                <h3 className="font-semibold text-sm mb-2">Eligibility criteria</h3>
+                <p className="text-sm whitespace-pre-wrap text-foreground/80">
+                  {tender.eligibility_criteria}
+                </p>
+              </div>
+            ) : null}
 
-        {tender.tier_gated ? (
-          <GatedCard
-            title="Evaluation criteria"
-            helperText="Upgrade to a Tender Pro plan to see how bids are scored."
-          />
-        ) : tender.evaluation_criteria ? (
-          <div className="rounded-2xl border bg-card p-5">
-            <h3 className="font-semibold text-sm mb-2">Evaluation criteria</h3>
-            <p className="text-sm whitespace-pre-wrap text-foreground/80">
-              {tender.evaluation_criteria}
-            </p>
-          </div>
-        ) : null}
+            {tender?.evaluation_criteria ? (
+              <div className="rounded-2xl border bg-card p-5">
+                <h3 className="font-semibold text-sm mb-2">Evaluation criteria</h3>
+                <p className="text-sm whitespace-pre-wrap text-foreground/80">
+                  {tender.evaluation_criteria}
+                </p>
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
 
       {/* Contact card */}
-      {tender.tier_gated ? (
+      {showSignInGate ? (
+        <SignInCard
+          title="Procurement contact"
+          helperText="Sign in to message the procuring officer directly."
+          returnPath={pathname}
+        />
+      ) : showTierGated ? (
         <GatedCard
           title="Procurement contact"
           helperText="Upgrade to a Tender Pro plan to message the procuring officer directly."
         />
-      ) : tender.contact_name || tender.contact_email || tender.contact_phone ? (
+      ) : tender?.contact_name || tender?.contact_email || tender?.contact_phone ? (
         <div className="rounded-2xl border bg-card p-6 mb-6">
           <h3 className="font-semibold text-base mb-3">Procurement contact</h3>
           <div className="space-y-2 text-sm">
@@ -382,14 +470,22 @@ export default function TenderDetailClient({ tenderId }: Props) {
       ) : null}
 
       {/* Documents */}
-      {tender.tier_gated ? (
+      {showSignInGate ? (
+        <div className="mb-6">
+          <SignInCard
+            title="Tender documents"
+            helperText="Sign in to download the official tender pack (RFP / IFT, drawings, BOQ)."
+            returnPath={pathname}
+          />
+        </div>
+      ) : showTierGated ? (
         <div className="mb-6">
           <GatedCard
             title="Tender documents"
             helperText="Upgrade to download the official tender pack (RFP / IFT, drawings, BOQ)."
           />
         </div>
-      ) : tender.document_urls && tender.document_urls.length > 0 ? (
+      ) : tender?.document_urls && tender.document_urls.length > 0 ? (
         <div className="rounded-2xl border bg-card p-6 mb-6">
           <h3 className="font-semibold text-base mb-3">Tender documents</h3>
           <ul className="space-y-2">

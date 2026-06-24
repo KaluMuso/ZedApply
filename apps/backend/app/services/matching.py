@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from supabase import Client
 from app.core.config import get_settings
-from app.core.tier_gating import UNLIMITED_MATCHES, get_effective_match_limit
+from app.core.tier_gating import UNLIMITED_MATCHES, get_effective_match_limit, normalize_tier
 from app.services.match_explanation import build_match_explanation
 
 # Rows visible in /matches feeds (excludes user-dismissed).
@@ -60,17 +60,34 @@ async def get_user_tier_limit(user_id: str, supabase: Client) -> tuple[str, int,
     if sub:
         active = sub.get("status") == "active"
         tier = sub.get("tier") or "free"
-        return tier, quota, active
+    else:
+        active = True
+        tier = "free"
 
     user_res = (
         supabase.table("users")
-        .select("subscription_tier")
+        .select("subscription_tier, subscription_expires_at")
         .eq("id", user_id)
         .single()
         .execute()
     )
     user = _first_row(user_res.data) or {}
-    tier = user.get("subscription_tier") or "free"
+    if not sub:
+        tier = user.get("subscription_tier") or "free"
+
+    expires_raw = user.get("subscription_expires_at")
+    if expires_raw:
+        try:
+            expires = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+            if expires <= datetime.now(timezone.utc):
+                return normalize_tier(tier), quota, False
+        except ValueError:
+            pass
+
+    if sub:
+        return tier, quota, active
     return tier, quota, True
 
 
@@ -469,6 +486,7 @@ async def credit_matches_for_cycle(
     """Mark newly-delivered unique job matches as credited for this month.
 
     Returns job_ids that received credited_at in this call (empty if none).
+    Uses RPC credit_matches_for_cycle for atomic quota enforcement (migration 143).
     """
     unique_job_ids = list(dict.fromkeys([jid for jid in job_ids if jid]))
     if not unique_job_ids:
@@ -478,40 +496,29 @@ async def credit_matches_for_cycle(
     if not active:
         return []
 
-    credited = await get_credited_match_count(user_id, supabase, now=now)
-    remaining = max(0, quota - credited)
-    if remaining <= 0:
+    effective_quota = quota if quota < UNLIMITED_MATCHES else 99_999
+    if effective_quota <= 0:
         return []
 
-    match_rows = (
-        supabase.table("matches")
-        .select("id, job_id, credited_at")
-        .eq("user_id", user_id)
-        .in_("job_id", unique_job_ids)
-        .execute()
-    )
-    rows_by_job = {
-        row.get("job_id"): row
-        for row in (match_rows.data or [])
-        if isinstance(row, dict) and row.get("job_id")
-    }
-
+    period_start = await _billing_period_start(user_id, supabase, now=now)
     now_iso = (now or datetime.now(timezone.utc)).isoformat()
-    newly_credited_ids: list[str] = []
-    for job_id in unique_job_ids:
-        if len(newly_credited_ids) >= remaining:
-            break
-        row = rows_by_job.get(job_id)
-        if row and row.get("credited_at"):
-            continue
-        query = supabase.table("matches").update({"credited_at": now_iso})
-        if row and row.get("id"):
-            query = query.eq("id", row["id"])
-        else:
-            query = query.eq("user_id", user_id).eq("job_id", job_id)
-        query.is_("credited_at", "null").execute()
-        newly_credited_ids.append(job_id)
-    return newly_credited_ids
+
+    rpc_res = supabase.rpc(
+        "credit_matches_for_cycle",
+        {
+            "p_user_id": user_id,
+            "p_job_ids": unique_job_ids,
+            "p_quota": effective_quota,
+            "p_month_start": period_start.isoformat(),
+            "p_now": now_iso,
+        },
+    ).execute()
+
+    return [
+        str(row["job_id"])
+        for row in (rpc_res.data or [])
+        if isinstance(row, dict) and row.get("job_id")
+    ]
 
 
 async def check_match_quota(user_id: str, supabase: Client) -> tuple[bool, int]:

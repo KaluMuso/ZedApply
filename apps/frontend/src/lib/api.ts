@@ -1000,6 +1000,82 @@ export interface AdminEmailHealth {
   domains_listed?: number | null;
 }
 
+export interface AdminWhatsAppReceiptsToday {
+  sent: number;
+  delivered: number;
+  failed: number;
+  total: number;
+}
+
+export interface AdminWahaHealthSnapshot {
+  session_name?: string | null;
+  is_healthy: boolean;
+  session_status?: string | null;
+  checked_at?: string | null;
+  dashboard_flag?: boolean;
+  alert_sent_at?: string | null;
+}
+
+export interface AdminWhatsAppDeadLetterRow {
+  id: string;
+  message_type: string;
+  destination: string;
+  last_error: string;
+  moved_at: string;
+}
+
+export interface AdminWhatsAppRetryRow {
+  id: string;
+  message_type: string;
+  destination: string;
+  attempt_count: number;
+  next_attempt_at: string;
+  last_error?: string | null;
+}
+
+export interface AdminWhatsAppDashboard {
+  sent_today: number;
+  pending_count: number;
+  retry_queue_count: number;
+  dead_letter_count: number;
+  delivery_rate_pct: number | null;
+  failure_rate_pct: number | null;
+  receipts_today: AdminWhatsAppReceiptsToday;
+  waha_health: AdminWahaHealthSnapshot | null;
+  recent_dead_letters: AdminWhatsAppDeadLetterRow[];
+  recent_retry_queue: AdminWhatsAppRetryRow[];
+}
+
+export interface AdminWhatsAppQueueDrainResult {
+  sent: number;
+  retry_scheduled: number;
+  dead_letter: number;
+  errors: number;
+}
+
+export interface AdminWhatsAppHealthCheckResult {
+  is_healthy: boolean;
+  session_status?: string | null;
+  reachable: boolean;
+  alert_sent: boolean;
+  checked_at: string;
+}
+
+export const adminWhatsApp = {
+  dashboard: (token: string) =>
+    apiFetch<AdminWhatsAppDashboard>("/admin/whatsapp/dashboard", { token }),
+  drainQueue: (token: string, limit = 50) =>
+    apiFetch<AdminWhatsAppQueueDrainResult>(
+      `/admin/whatsapp/queue/drain?limit=${encodeURIComponent(String(limit))}`,
+      { method: "POST", token }
+    ),
+  healthCheck: (token: string) =>
+    apiFetch<AdminWhatsAppHealthCheckResult>("/admin/whatsapp/health/check", {
+      method: "POST",
+      token,
+    }),
+};
+
 export const admin = {
   scrapeTargets: {
     list: (token: string) =>
@@ -1445,6 +1521,44 @@ export interface ReferralPayoutRow {
   amount_ngwee: number;
   created_at: string;
 }
+
+export type ReferralRewardType = "matches" | "cash" | "tier_promo";
+export type ReferralRewardStatus = "pending_payout" | "credited" | "rejected";
+
+export interface ReferralRewardRow {
+  id: string;
+  reward_type: ReferralRewardType;
+  reward_value: number;
+  milestone_count: number;
+  status: ReferralRewardStatus;
+  earned_at: string;
+}
+
+export interface ReferralMilestoneProgress {
+  reward_type: ReferralRewardType;
+  required_count: number;
+  reward_value: number;
+  current_count: number;
+  progress_pct: number;
+  is_active: boolean;
+}
+
+export interface ReferralDashboard {
+  referral_code: string;
+  trackable_invite_path: string;
+  clicks_count: number;
+  signups_count: number;
+  qualified_count: number;
+  paid_referrals_count: number;
+  referral_match_bonus: number;
+  rewards: ReferralRewardRow[];
+  milestones: ReferralMilestoneProgress[];
+}
+
+export const referralsApi = {
+  getDashboard: (token: string) =>
+    apiFetch<ReferralDashboard>("/referrals/dashboard", { token }),
+};
 
 export interface FaqRow {
   id: string;
@@ -2735,6 +2849,58 @@ export interface EmployerJobCheckout {
   label: string;
 }
 
+// @openapi EmployerShortlistCreditsResponse
+export interface EmployerShortlistCredits {
+  credits_balance: number;
+  credits_purchased_total: number;
+  pack_price_ngwee: number;
+  pack_credits: number;
+}
+
+// @openapi EmployerShortlistCheckoutResponse
+export interface EmployerShortlistCheckout {
+  reference: string;
+  amount_ngwee: number;
+  credits: number;
+  public_key: string;
+  label: string;
+}
+
+// @openapi JobShortlistCandidate
+export interface JobShortlistCandidate {
+  candidate_id: string;
+  match_id?: string | null;
+  match_score: number;
+  unlocked: boolean;
+  headline?: string | null;
+  location?: string | null;
+  years_experience?: number | null;
+  skills: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  match_hint?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+// @openapi JobShortlistResponse
+export interface JobShortlist {
+  job_id: string;
+  job_title: string;
+  candidates: JobShortlistCandidate[];
+  total: number;
+  unlocked_count: number;
+  credits_balance: number;
+}
+
+// @openapi UnlockShortlistCandidateResponse
+export interface UnlockShortlistResult {
+  candidate: JobShortlistCandidate;
+  credits_balance: number;
+  message: string;
+}
+
 export const employer = {
   register: (
     token: string,
@@ -2842,6 +3008,37 @@ export const employer = {
     apiFetch<{ status: string; job_id: string; reference: string; message: string }>(
       `/employers/jobs/${jobId}/verify-payment`,
       { method: "POST", token, body },
+    ),
+
+  shortlistCredits: (token: string) =>
+    apiFetch<EmployerShortlistCredits>("/employers/me/shortlist-credits", { token }),
+
+  shortlistCheckout: (token: string) =>
+    apiFetch<EmployerShortlistCheckout>("/employers/me/shortlist-credits/checkout", {
+      method: "POST",
+      token,
+    }),
+
+  verifyShortlistPayment: (token: string, body: { reference: string }) =>
+    apiFetch<{
+      status: string;
+      reference: string;
+      credits_added: number;
+      credits_balance: number;
+      message: string;
+    }>("/employers/me/shortlist-credits/verify-payment", {
+      method: "POST",
+      token,
+      body,
+    }),
+
+  jobShortlist: (token: string, jobId: string) =>
+    apiFetch<JobShortlist>("/employers/jobs/" + jobId + "/shortlist", { token }),
+
+  unlockShortlistCandidate: (token: string, jobId: string, candidateId: string) =>
+    apiFetch<UnlockShortlistResult>(
+      `/employers/jobs/${jobId}/shortlist/${candidateId}/unlock`,
+      { method: "POST", token },
     ),
 };
 

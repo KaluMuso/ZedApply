@@ -1,8 +1,44 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import {
+  referralsApi,
+  type ReferralDashboard,
+  type ReferralMilestoneProgress,
+  type ReferralRewardRow,
+} from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { notify } from "@/lib/toast";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+
+function formatRewardValue(reward: ReferralRewardRow): string {
+  if (reward.reward_type === "cash") {
+    return `K${(reward.reward_value / 100).toLocaleString("en-ZM")}`;
+  }
+  if (reward.reward_type === "tier_promo") {
+    return `${reward.reward_value} mo Starter`;
+  }
+  return `+${reward.reward_value} matches`;
+}
+
+function milestoneLabel(m: ReferralMilestoneProgress): string {
+  if (m.reward_type === "cash") {
+    return `${m.required_count} paid referrals → ${formatRewardValue({
+      id: "",
+      reward_type: "cash",
+      reward_value: m.reward_value,
+      milestone_count: 1,
+      status: "credited",
+      earned_at: "",
+    })}`;
+  }
+  if (m.reward_type === "tier_promo") {
+    return `${m.required_count} signups → ${m.reward_value} month Starter`;
+  }
+  return `${m.required_count} signups → +${m.reward_value} bonus matches`;
+}
 
 export function ProfileReferralCard({
   userId,
@@ -17,25 +53,42 @@ export function ProfileReferralCard({
   referralSignupsCount?: number;
   referralQualifiedCount?: number;
 }) {
+  const { token } = useAuth();
   const [copied, setCopied] = useState(false);
-  const code = referralCode.trim().toUpperCase();
+  const [dashboard, setDashboard] = useState<ReferralDashboard | null>(null);
+  const code = (dashboard?.referral_code || referralCode).trim().toUpperCase();
 
-  const inviteLink = useMemo(() => {
-    if (typeof window === "undefined" || !code) return "";
-    const url = new URL("/auth", window.location.origin);
-    url.searchParams.set("next", "/matches");
-    url.searchParams.set("ref", code);
-    return url.toString();
-  }, [code]);
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    referralsApi
+      .getDashboard(token)
+      .then((data) => {
+        if (!cancelled) setDashboard(data);
+      })
+      .catch(() => {
+        /* profile props remain fallback */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, userId]);
+
+  const trackableLink = useMemo(() => {
+    const path = dashboard?.trackable_invite_path;
+    if (path) return `${API_BASE.replace(/\/$/, "")}${path}`;
+    if (!code) return "";
+    return `${API_BASE.replace(/\/$/, "")}/referrals/click/${encodeURIComponent(code)}`;
+  }, [dashboard?.trackable_invite_path, code]);
 
   const inviteMessage = useMemo(() => {
     const who = userName?.trim() || "A friend";
     const codeLine = code ? ` Use code ${code} if asked.` : "";
-    return `${who} invited you to ZedApply — AI job matching for Zambia.${codeLine} Sign up: ${inviteLink}`;
-  }, [inviteLink, userName, code]);
+    return `${who} invited you to ZedApply — AI job matching for Zambia.${codeLine} Sign up: ${trackableLink}`;
+  }, [trackableLink, userName, code]);
 
   const copyLink = useCallback(async () => {
-    if (!inviteLink) return;
+    if (!trackableLink) return;
     try {
       await navigator.clipboard.writeText(inviteMessage);
       setCopied(true);
@@ -44,12 +97,17 @@ export function ProfileReferralCard({
     } catch {
       notify.error("Could not copy — select the link manually");
     }
-  }, [inviteLink, inviteMessage]);
+  }, [trackableLink, inviteMessage]);
 
   const whatsappHref = useMemo(() => {
-    if (!inviteLink) return "#";
+    if (!trackableLink) return "#";
     return `https://wa.me/?text=${encodeURIComponent(inviteMessage)}`;
-  }, [inviteLink, inviteMessage]);
+  }, [trackableLink, inviteMessage]);
+
+  const signups = dashboard?.signups_count ?? referralSignupsCount;
+  const qualified = dashboard?.qualified_count ?? referralQualifiedCount;
+  const clicks = dashboard?.clicks_count ?? 0;
+  const bonusMatches = dashboard?.referral_match_bonus ?? 0;
 
   if (!code) {
     return (
@@ -66,8 +124,8 @@ export function ProfileReferralCard({
     <div className="card p-6">
       <div className="eyebrow mb-2">Invite friends</div>
       <p className="text-sm mb-4 leading-relaxed" style={{ color: "var(--muted)" }}>
-        Share ZedApply with people job hunting in Zambia. When your friend subscribes to a
-        paid plan with your link, you get 5 bonus matches.
+        Share ZedApply with people job hunting in Zambia. Earn bonus matches when friends
+        subscribe, and unlock milestone rewards as your network grows.
       </p>
 
       <div
@@ -86,24 +144,88 @@ export function ProfileReferralCard({
         >
           {code}
         </div>
-        <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
-          <span className="font-semibold" style={{ color: "var(--ink-2)" }}>
-            {referralSignupsCount}
-          </span>{" "}
-          {referralSignupsCount === 1 ? "friend has" : "friends have"} signed up
-          {referralQualifiedCount > 0 ? (
-            <>
-              {" "}
-              ·{" "}
-              <span className="font-semibold" style={{ color: "var(--ink-2)" }}>
-                {referralQualifiedCount}
-              </span>{" "}
-              {referralQualifiedCount === 1 ? "has" : "have"} subscribed (you earned +5 bonus
-              matches each)
-            </>
-          ) : null}
-        </p>
+        <div className="grid grid-cols-2 gap-2 mt-3 text-xs" style={{ color: "var(--muted)" }}>
+          <div>
+            <span className="font-semibold" style={{ color: "var(--ink-2)" }}>
+              {clicks}
+            </span>{" "}
+            link {clicks === 1 ? "click" : "clicks"}
+          </div>
+          <div>
+            <span className="font-semibold" style={{ color: "var(--ink-2)" }}>
+              {signups}
+            </span>{" "}
+            {signups === 1 ? "signup" : "signups"}
+          </div>
+          <div>
+            <span className="font-semibold" style={{ color: "var(--ink-2)" }}>
+              {qualified}
+            </span>{" "}
+            paid {qualified === 1 ? "referral" : "referrals"}
+          </div>
+          <div>
+            <span className="font-semibold" style={{ color: "var(--ink-2)" }}>
+              +{bonusMatches}
+            </span>{" "}
+            bonus matches earned
+          </div>
+        </div>
       </div>
+
+      {dashboard?.milestones?.length ? (
+        <div className="mb-4 space-y-3">
+          <div className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+            Milestones
+          </div>
+          {dashboard.milestones
+            .filter((m) => m.is_active)
+            .map((m) => (
+              <div key={m.reward_type}>
+                <div className="flex justify-between text-xs mb-1" style={{ color: "var(--muted)" }}>
+                  <span>{milestoneLabel(m)}</span>
+                  <span>{m.progress_pct}%</span>
+                </div>
+                <div
+                  className="h-2 rounded-full overflow-hidden"
+                  style={{ background: "var(--line)" }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${m.progress_pct}%`,
+                      background: "var(--green-700)",
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+        </div>
+      ) : null}
+
+      {dashboard?.rewards?.length ? (
+        <div className="mb-4">
+          <div
+            className="text-xs font-medium uppercase tracking-wider mb-2"
+            style={{ color: "var(--muted)" }}
+          >
+            Rewards earned
+          </div>
+          <ul className="space-y-2 text-sm">
+            {dashboard.rewards.slice(0, 5).map((reward) => (
+              <li
+                key={reward.id}
+                className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
+                style={{ borderColor: "var(--line)" }}
+              >
+                <span style={{ color: "var(--ink-2)" }}>{formatRewardValue(reward)}</span>
+                <span className="text-xs capitalize" style={{ color: "var(--muted)" }}>
+                  {reward.status.replace("_", " ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <button
@@ -126,8 +248,8 @@ export function ProfileReferralCard({
       </div>
 
       <p className="text-xs mt-3 leading-relaxed" style={{ color: "var(--muted)" }}>
-        Bonus matches apply when a referred friend completes their first paid subscription.
-        Link also accepts your user id for older invites.
+        Your share link tracks clicks so we can credit you fairly. Bonus matches apply when a
+        referred friend completes their first paid subscription.
       </p>
     </div>
   );

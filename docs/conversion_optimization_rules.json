@@ -1,0 +1,28 @@
+{
+  "version": "2026-06-24",
+  "urgency_triggers": [
+    {
+      "id": "low_applicants",
+      "condition": "saved_jobs_count < 20 AND closing_date <= 7d",
+      "copy": "Only {count} applicants so far — apply on ZedApply before the crowd.",
+      "channels": ["whatsapp_channel", "whatsapp_dm", "email"]
+    },
+    {
+      "id": "closing_48h",
+      "condition": "closing_date <= 2d",
+      "copy": "Closing in 48 hours: {title} at {company}.",
+      "channels": ["whatsapp_channel", "push"]
+    },
+    {
+      "id": "high_competition",
+      "condition": "saved_jobs_count >= 50",
+      "copy": "High competition role — {title}. Stand out with a tailored CV on ZedApply.",
+      "channels": ["whatsapp_dm", "email"]
+    }
+  ],
+  "tracking": {
+    "whatsapp_to_apply": "utm_source=whatsapp&utm_medium=channel&utm_campaign=job_{job_id}",
+    "referral_to_signup": "utm_source=referral&utm_medium=whatsapp&utm_campaign=weekly",
+    "seo_to_apply": "utm_source=seo&utm_medium=hub&utm_campaign={slug}"
+  }
+}
