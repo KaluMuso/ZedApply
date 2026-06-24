@@ -7,6 +7,8 @@ import { CATEGORY_HUBS, getCategoryHub } from "@/lib/seo/registry";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
+export const revalidate = 60;
+
 interface Props {
   params: { slug: string };
 }

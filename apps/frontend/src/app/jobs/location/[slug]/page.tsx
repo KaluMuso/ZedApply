@@ -7,6 +7,8 @@ import { getSeoLocation, SEO_LOCATIONS } from "@/lib/seo/registry";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
+export const revalidate = 60;
+
 interface Props {
   params: { slug: string };
 }
@@ -31,8 +33,20 @@ export default function LocationJobsPage({ params }: Props) {
   const hub = getSeoLocation(params.slug);
   if (!hub) notFound();
 
+  const path = `/jobs/location/${hub.slug}`;
+
   return (
-    <SeoHubShell hub={hub}>
+    <SeoHubShell
+      title={hub.title}
+      description={hub.description}
+      path={path}
+      locationSlug={hub.slug}
+      breadcrumbs={[
+        { name: "Home", path: "/" },
+        { name: "Jobs", path: "/jobs" },
+        { name: hub.title, path },
+      ]}
+    >
       <Suspense fallback={null}>
         <JobsPageClient {...hubFiltersToJobsState(hub.filters)} />
       </Suspense>
