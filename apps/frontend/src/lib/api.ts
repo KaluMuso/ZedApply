@@ -2661,6 +2661,29 @@ export interface EmployerCheckout {
   label: string;
 }
 
+// @openapi EmployerJobRow
+export interface EmployerJobRow {
+  id: string;
+  title: string;
+  company?: string | null;
+  location?: string | null;
+  is_active: boolean;
+  listing_paid_at?: string | null;
+  created_at?: string | null;
+  apply_url?: string | null;
+  apply_email?: string | null;
+  contact_phone?: string | null;
+}
+
+// @openapi EmployerJobCheckoutResponse
+export interface EmployerJobCheckout {
+  job_id: string;
+  reference: string;
+  amount_ngwee: number;
+  public_key: string;
+  label: string;
+}
+
 export const employer = {
   register: (
     token: string,
@@ -2731,6 +2754,42 @@ export const employer = {
   verifyPayment: (token: string, body: { reference: string; tier: EmployerTier }) =>
     apiFetch<{ status: string; tier: string; reference: string; message: string }>(
       "/employers/me/subscription/verify-payment",
+      { method: "POST", token, body },
+    ),
+
+  listJobs: (token: string) =>
+    apiFetch<{ jobs: EmployerJobRow[]; total: number }>("/employers/jobs", { token }),
+
+  createJob: (
+    token: string,
+    body: {
+      title: string;
+      description: string;
+      location?: string;
+      apply_url?: string;
+      apply_email?: string;
+      contact_phone?: string;
+      skills_required?: string[];
+      employment_type?: string;
+      work_arrangement?: string;
+      closing_date?: string;
+    },
+  ) =>
+    apiFetch<EmployerJobRow>("/employers/jobs", {
+      method: "POST",
+      token,
+      body,
+    }),
+
+  jobCheckout: (token: string, jobId: string) =>
+    apiFetch<EmployerJobCheckout>(`/employers/jobs/${jobId}/checkout`, {
+      method: "POST",
+      token,
+    }),
+
+  verifyJobPayment: (token: string, jobId: string, body: { reference: string }) =>
+    apiFetch<{ status: string; job_id: string; reference: string; message: string }>(
+      `/employers/jobs/${jobId}/verify-payment`,
       { method: "POST", token, body },
     ),
 };
