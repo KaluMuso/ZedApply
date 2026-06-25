@@ -16,6 +16,7 @@ import {
   dataRights,
   employer,
   health,
+  institution,
   jobs,
   matches,
   preferencesApi,
@@ -855,6 +856,47 @@ describe("employer API", () => {
     expect(fetch).toHaveBeenCalledWith(
       `${API_BASE}/employers/jobs/j2/shortlist/c1/unlock`,
       expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("institution.me fetches counselor context", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        institution: { id: "i1", name: "CBU", slug: "cbu", institution_type: "university", is_active: true },
+        my_role: "counselor",
+        cohorts: [{ id: "c1", name: "2026 IT", status: "active" }],
+      }),
+    );
+    const data = await institution.me("tok");
+    expect(data.my_role).toBe("counselor");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/me`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it("institution.cohortAnalytics fetches placement stats", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        cohort_id: "c1",
+        cohort_name: "2026 IT",
+        total_students: 40,
+        active_students: 38,
+        graduated_students: 0,
+        invited_students: 2,
+        cv_uploaded: 30,
+        first_match: 25,
+        applied: 10,
+        placed: 4,
+        placement_rate: 10,
+        apprenticeship_placed: 2,
+        internship_placed: 2,
+      }),
+    );
+    await institution.cohortAnalytics("tok", "c1");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/cohorts/c1/analytics`,
+      expect.objectContaining({ headers: expect.any(Object) }),
     );
   });
 });
