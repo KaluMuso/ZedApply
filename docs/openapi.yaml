@@ -7161,14 +7161,14 @@ paths:
               schema: { $ref: '#/components/schemas/DailyDigestSendResponse' }
         '401': { description: Invalid admin or ingest API key }
 
-  /admin/trigger-weekly-digest-whatsapp:
+  /admin/growth/trigger-weekly-digest-whatsapp:
     post:
       operationId: triggerWeeklyDigestWhatsapp
       summary: Cron — send weekly match digests via WAHA (Starter+ WhatsApp channel)
       description: |
         Sends WhatsApp digests for paid users with preferred_notification_channel
         whatsapp or both, whatsapp_verified=true, and alert_frequency=weekly.
-      tags: [Admin Cron]
+      tags: [Admin Growth]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
         - { name: X-ADMIN-API-KEY, in: header, required: false, schema: { type: string } }

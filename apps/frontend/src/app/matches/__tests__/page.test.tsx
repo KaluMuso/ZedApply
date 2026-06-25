@@ -59,31 +59,9 @@ const MATCH_OBJ = {
   },
 };
 
-function withHandlers(opts: {
-  matches?: unknown[];
-  cvUploaded?: boolean;
-  onTrigger?: () => void;
-  onAutoPatch?: (body: unknown) => void;
-  triggerStatus?: number;
-}) {
-  const {
-    matches = [MATCH_OBJ],
-    cvUploaded = false,
-    onTrigger,
-    onAutoPatch,
-    triggerStatus = 200,
-  } = opts;
-  server.use(
-    http.get(`${API}/users/me/saved-jobs`, () => HttpResponse.json({ jobs: [] })),
-    http.get(`${API}/matches`, () =>
-      HttpResponse.json({
-        matches,
-        remaining_quota: 45,
-        matches_used: 5,
-        matches_limit: 50,
-        matches_unlimited: false,
-      })
-    ),
+function baseMatchHandlers() {
+  return [
+    http.get(`${API}/users/me/saved-jobs`, () => HttpResponse.json({ job_ids: [] })),
     http.get(`${API}/subscription`, () =>
       HttpResponse.json({
         tier: "starter",
@@ -112,7 +90,6 @@ function withHandlers(opts: {
     ),
     http.patch(`${API}/users/me/preferences/auto-match`, async ({ request }) => {
       const body = await request.json();
-      onAutoPatch?.(body);
       return HttpResponse.json({
         auto_match_enabled: Boolean(
           (body as { auto_match_enabled?: boolean }).auto_match_enabled
@@ -120,6 +97,57 @@ function withHandlers(opts: {
         notification_channels: { whatsapp: true, email: true },
       });
     }),
+    http.get(`${API}/profile`, () =>
+      HttpResponse.json({
+        id: "u1",
+        phone: "+260971234567",
+        full_name: "T",
+        email: null,
+        skills: [],
+        cv_uploaded: false,
+        subscription_tier: "starter",
+      })
+    ),
+    http.post(`${API}/analytics/events`, () => new HttpResponse(null, { status: 204 })),
+    http.post(`${API}/matches/refresh`, () =>
+      HttpResponse.json({
+        matches: [MATCH_OBJ],
+        remaining_quota: 45,
+        matches_used: 5,
+        matches_limit: 50,
+        matches_unlimited: false,
+        from_cache: true,
+        last_batch_run_at: "2026-05-22T10:00:00Z",
+        refresh_computing: false,
+      })
+    ),
+  ];
+}
+
+function withHandlers(opts: {
+  matches?: unknown[];
+  cvUploaded?: boolean;
+  onTrigger?: () => void;
+  onAutoPatch?: (body: unknown) => void;
+  triggerStatus?: number;
+}) {
+  const {
+    matches = [MATCH_OBJ],
+    cvUploaded = false,
+    onTrigger,
+    onAutoPatch,
+    triggerStatus = 200,
+  } = opts;
+  server.use(
+    http.get(`${API}/matches`, () =>
+      HttpResponse.json({
+        matches,
+        remaining_quota: 45,
+        matches_used: 5,
+        matches_limit: 50,
+        matches_unlimited: false,
+      })
+    ),
     http.get(`${API}/profile`, () =>
       HttpResponse.json({
         id: "u1",
@@ -147,15 +175,27 @@ function withHandlers(opts: {
         { status: triggerStatus }
       );
     }),
-    http.get(`${API}/users/me/saved-jobs`, () =>
-      HttpResponse.json({ job_ids: [] })
-    ),
+    ...(onAutoPatch
+      ? [
+          http.patch(`${API}/users/me/preferences/auto-match`, async ({ request }) => {
+            const body = await request.json();
+            onAutoPatch(body);
+            return HttpResponse.json({
+              auto_match_enabled: Boolean(
+                (body as { auto_match_enabled?: boolean }).auto_match_enabled
+              ),
+              notification_channels: { whatsapp: true, email: true },
+            });
+          }),
+        ]
+      : []),
   );
 }
 
 beforeEach(() => {
   localStorage.setItem("zed_cv_token", "jwt");
   localStorage.setItem("zed_cv_user_id", "u1");
+  server.use(...baseMatchHandlers());
 });
 afterEach(() => {
   cleanup();

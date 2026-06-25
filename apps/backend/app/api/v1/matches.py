@@ -286,6 +286,7 @@ def _auto_match_digest_allowed(user: dict) -> bool:
 
 async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
     if not _auto_match_digest_allowed(user):
+        return False
     if not alerts_not_muted(user):
         return False
     if not _notification_due(user, now):
