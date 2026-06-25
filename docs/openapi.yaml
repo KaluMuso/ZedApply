@@ -114,6 +114,72 @@ components:
         dead_letter: { type: integer }
         errors: { type: integer }
 
+    GscSitemapStat:
+      type: object
+      properties:
+        path: { type: string }
+        type: { type: string, nullable: true }
+        submitted: { type: integer, nullable: true }
+        indexed: { type: integer, nullable: true }
+        warnings: { type: integer, nullable: true }
+        errors: { type: integer, nullable: true }
+        last_downloaded: { type: string, nullable: true }
+
+    GscHealthResponse:
+      type: object
+      required: [configured, site_url, status, message]
+      properties:
+        configured: { type: boolean }
+        site_url: { type: string }
+        status: { type: string, enum: [ok, degraded, error, not_configured] }
+        message: { type: string }
+        verified_sites: { type: array, items: { type: string } }
+        sitemaps: { type: array, items: { $ref: '#/components/schemas/GscSitemapStat' } }
+
+    IndexationOrphan:
+      type: object
+      required: [path, reason]
+      properties:
+        path: { type: string }
+        reason: { type: string }
+        impressions_28d: { type: integer, nullable: true }
+        http_status: { type: integer, nullable: true }
+
+    IndexationAuditResponse:
+      type: object
+      required: [site_url, audited_at, gsc_configured, sitemap_hub_count, footer_linked_count]
+      properties:
+        site_url: { type: string }
+        audited_at: { type: string, format: date-time }
+        gsc_configured: { type: boolean }
+        sitemap_hub_count: { type: integer }
+        footer_linked_count: { type: integer }
+        unlinked_hub_count: { type: integer }
+        impressions_total_28d: { type: integer, nullable: true }
+        clicks_total_28d: { type: integer, nullable: true }
+        pages_with_impressions: { type: integer, nullable: true }
+        orphans: { type: array, items: { $ref: '#/components/schemas/IndexationOrphan' } }
+        sitemap_unreachable: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+
+    GscSnapshotResponse:
+      type: object
+      required: [id, captured_at, site_url, configured, orphan_count, coverage]
+      properties:
+        id: { type: string }
+        captured_at: { type: string, format: date-time }
+        site_url: { type: string }
+        configured: { type: boolean }
+        impressions: { type: integer, nullable: true }
+        clicks: { type: integer, nullable: true }
+        orphan_count: { type: integer }
+        coverage: { type: object, additionalProperties: true }
+
+    GscSnapshotListResponse:
+      type: object
+      properties:
+        snapshots: { type: array, items: { $ref: '#/components/schemas/GscSnapshotResponse' } }
+
     PushSubscriptionKeys:
       type: object
       required: [p256dh, auth]
@@ -5396,32 +5462,66 @@ paths:
         '401': { description: Unauthorized }
         '403': { description: Admin only }
 
-  /admin/whatsapp/queue/drain:
-    post:
-      operationId: adminWhatsAppQueueDrain
-      summary: Process due notification_queue items
-      tags: [Admin WhatsApp]
-      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
-      parameters:
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+  /admin/seo/gsc-health:
+    get:
+      operationId: adminSeoGscHealth
+      summary: Google Search Console connectivity and indexation health
+      tags: [Admin SEO]
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AdminWhatsAppQueueDrainResult' }
-        '401': { description: Unauthorized }
+              schema: { $ref: '#/components/schemas/GscHealthResponse' }
+        '403': { description: Admin only }
 
-  /admin/whatsapp/health/check:
-    post:
-      operationId: adminWhatsAppHealthCheck
-      summary: Run WAHA health check immediately
-      tags: [Admin WhatsApp]
-      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+  /admin/seo/indexation-audit:
+    get:
+      operationId: adminSeoIndexationAudit
+      summary: Hub sitemap vs GSC impressions and crawl health
+      tags: [Admin SEO]
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Health check result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IndexationAuditResponse' }
+        '403': { description: Admin only }
+
+  /admin/seo/snapshots:
+    get:
+      operationId: adminSeoSnapshotsList
+      summary: Recent GSC indexation snapshots
+      tags: [Admin SEO]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 12, maximum: 52 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GscSnapshotListResponse' }
+    post:
+      operationId: adminSeoSnapshotCapture
+      summary: Run indexation audit and store snapshot (admin UI)
+      tags: [Admin SEO]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GscSnapshotResponse' }
+
+  /admin/seo/gsc-snapshot:
+    post:
+      operationId: adminSeoGscSnapshotCron
+      summary: Weekly cron — run audit and store snapshot
+      tags: [Admin SEO]
+      security: [{ cronApiKey: [] }]
+      responses:
+        '200':
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminWhatsAppHealthCheckResult' }

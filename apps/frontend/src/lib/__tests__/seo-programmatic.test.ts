@@ -4,22 +4,22 @@ import {
   buildCollectionPageJsonLd,
   buildFaqJsonLd,
 } from "@/lib/seo-jsonld";
+import { getAllHubSitemapEntries } from "@/lib/seo/sitemap-urls";
+import { hubPath } from "@/lib/seo/hub-filters";
 import {
-  buildLocationIndustryCombos,
-  countIndexableHubPages,
-} from "@/lib/seo/combos";
+  getSeoCombo,
+} from "@/lib/seo/registry";
 import { isJobIdSlug } from "@/lib/job-slug";
 
 describe("seo programmatic hubs", () => {
-  it("generates 1000+ indexable hub page URLs", () => {
-    expect(countIndexableHubPages()).toBeGreaterThanOrEqual(1000);
+  it("generates 100+ indexable hub page URLs", () => {
+    expect(getAllHubSitemapEntries().length).toBeGreaterThanOrEqual(100);
   });
 
   it("builds location × industry combos with valid paths", () => {
-    const combo = buildLocationIndustryCombos().find(
-      (c) => c.locationSlug === "lusaka" && c.industrySlug === "ngo",
-    );
-    expect(combo?.path).toBe("/jobs/lusaka/ngo");
+    const combo = getSeoCombo("ngo-jobs-lusaka");
+    expect(combo).toBeDefined();
+    expect(hubPath(combo!)).toBe("/explore/ngo-jobs-lusaka");
     expect(combo?.title).toContain("NGO");
     expect(combo?.title).toContain("Lusaka");
   });

@@ -12,7 +12,7 @@ import {
   buildLocationIndustryCombos,
   getLocationIndustryCombo,
 } from "@/lib/seo/combos";
-import { buildJobsFilterProps } from "@/lib/seo/filters";
+import { hubFiltersToJobsState } from "@/lib/seo/hub-filters";
 import { getSeoIndustry } from "@/lib/seo/industries";
 import { getSeoLocation } from "@/lib/seo/locations";
 import { jobOgImageUrl, pageMetadata, SITE_URL } from "@/lib/site-metadata";
@@ -151,23 +151,16 @@ export default async function JobsSlugPage({ params }: Props) {
     const ind = getSeoIndustry(second);
     if (!combo || !loc || !ind) notFound();
 
-    const filters = buildJobsFilterProps({
-      locationFilter: loc.filterValue,
-      searchTerm: ind.searchTerm,
-    });
+    const filters = hubFiltersToJobsState(combo.filters);
 
     return (
       <SeoHubShell
-        title={combo.title}
-        description={combo.description}
-        path={combo.path}
-        locationSlug={loc.slug}
-        industrySlug={ind.slug}
+        hub={combo}
         breadcrumbs={[
           { name: "Home", path: "/" },
           { name: "Jobs", path: "/jobs" },
-          { name: loc.name, path: `/jobs/location/${loc.slug}` },
-          { name: ind.name, path: combo.path },
+          { name: loc.title, path: `/jobs/location/${loc.slug}` },
+          { name: ind.title, path: combo.path },
         ]}
       >
         <Suspense fallback={null}>
