@@ -493,4 +493,5 @@ async def verify_otp(
         refresh_token=refresh,
         user_id=user_id,
         device_token=device_token,
+        newly_created=newly_created,
     )

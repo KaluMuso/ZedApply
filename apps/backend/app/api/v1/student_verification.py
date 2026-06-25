@@ -107,6 +107,21 @@ async def submit_student_verification(
             detail=f"Invalid metadata JSON: {exc}",
         ) from exc
 
+    uni_res = (
+        supabase.table("universities")
+        .select("id, name, is_active")
+        .eq("id", parsed.university_id)
+        .limit(1)
+        .execute()
+    )
+    if not uni_res.data or not uni_res.data[0].get("is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unknown or inactive university.",
+        )
+    university = uni_res.data[0]
+    institution_name = parsed.institution_name or university.get("name")
+
     # Photo size + content-type checks.
     if photo.content_type not in _ACCEPTED_PHOTO_CONTENT_TYPES:
         raise HTTPException(
@@ -154,7 +169,8 @@ async def submit_student_verification(
     # Insert row.
     insert_payload = {
         "user_id": current_user_id,
-        "institution_name": parsed.institution_name,
+        "university_id": parsed.university_id,
+        "institution_name": institution_name,
         "course_of_study": parsed.course_of_study,
         "expected_graduation_year": parsed.expected_graduation_year,
         "photo_storage_path": storage_path,
@@ -183,10 +199,17 @@ async def submit_student_verification(
 
     # Flip the user-level flag so other endpoints don't have to join.
     try:
-        supabase.table("users").update({
+        user_patch: dict = {
             "is_student": True,
             "student_verification_status": "pending",
-        }).eq("id", current_user_id).execute()
+            "student_onboarding_completed": True,
+            "university_id": parsed.university_id,
+        }
+        if parsed.course_of_study:
+            user_patch["study_field"] = parsed.course_of_study
+        if parsed.expected_graduation_year:
+            user_patch["expected_graduation_date"] = f"{parsed.expected_graduation_year}-12-31"
+        supabase.table("users").update(user_patch).eq("id", current_user_id).execute()
     except Exception:
         # Soft-fail: the verifications row is the source of truth. Worst case
         # the admin approves and the users.is_student stays False; the
@@ -227,7 +250,7 @@ async def get_student_verification_status(
     try:
         v = (
             supabase.table("student_verifications")
-            .select("id, institution_name, course_of_study, expected_graduation_year, "
+            .select("id, institution_name, university_id, course_of_study, expected_graduation_year, "
                     "status, rejection_reason, photo_storage_path, created_at, reviewed_at")
             .eq("user_id", current_user_id)
             .order("created_at", desc=True)
@@ -250,6 +273,7 @@ async def get_student_verification_status(
         latest = StudentVerificationRecord(
             id=row["id"],
             institution_name=row.get("institution_name"),
+            university_id=row.get("university_id"),
             course_of_study=row.get("course_of_study"),
             expected_graduation_year=row.get("expected_graduation_year"),
             status=row["status"],

@@ -65,7 +65,7 @@ async def list_queue(
     query = (
         supabase.table("student_verifications")
         .select(
-            "id, user_id, institution_name, course_of_study, "
+            "id, user_id, institution_name, university_id, course_of_study, "
             "expected_graduation_year, status, photo_storage_path, "
             "created_at, users(email, full_name, phone)",
             count="estimated",
@@ -100,6 +100,7 @@ async def list_queue(
                 user_full_name=user_embed.get("full_name"),
                 user_phone=user_embed.get("phone"),
                 institution_name=r.get("institution_name"),
+                university_id=r.get("university_id"),
                 course_of_study=r.get("course_of_study"),
                 expected_graduation_year=r.get("expected_graduation_year"),
                 status=r["status"],

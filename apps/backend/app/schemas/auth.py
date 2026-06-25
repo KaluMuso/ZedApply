@@ -50,6 +50,7 @@ class AuthTokens(BaseModel):
         description="Present when remember_device was true on verify; store in localStorage",
     )
     trusted_device_login: bool = False
+    newly_created: bool = False
 
 class OTPRequestResponse(BaseModel):
     message: str
