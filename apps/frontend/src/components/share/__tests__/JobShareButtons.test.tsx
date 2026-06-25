@@ -46,6 +46,8 @@ describe("JobShareButtons", () => {
 
     render(<JobShareButtons job={job} />);
     await user.click(screen.getByLabelText("Copy job link"));
-    expect(writeText).toHaveBeenCalledWith("https://www.zedapply.com/jobs/job-1");
+    expect(writeText).toHaveBeenCalledWith(
+      "https://www.zedapply.com/jobs/job-1?utm_source=job_share&utm_medium=social",
+    );
   });
 });

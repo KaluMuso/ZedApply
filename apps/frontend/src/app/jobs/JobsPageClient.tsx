@@ -20,6 +20,7 @@ import {
   JobsSidebarMobile,
   type JobsListPreset,
 } from "@/components/jobs/JobsSidebar";
+import { SaveSearchButton } from "@/components/jobs/SaveSearchButton";
 import { MobileFilterShell } from "@/components/jobs/MobileFilterShell";
 import { countActiveJobFilters } from "@/lib/jobsFilterCount";
 import { authPath } from "@/lib/auth-paths";
@@ -706,6 +707,18 @@ export default function JobsPageClient({
         >
           <Icon name="x" size={14} /> Clear filters
         </button>
+
+        <SaveSearchButton
+          filters={{
+            search: searchQuery || undefined,
+            location: location || undefined,
+            skills: selectedSkills.length > 0 ? selectedSkills : undefined,
+            employment_type: employmentType || undefined,
+            work_arrangement: workArrangement || undefined,
+            sort: sort !== "recent" ? sort : undefined,
+            has_salary: listPreset === "with_salary" ? true : undefined,
+          }}
+        />
       </div>
 
       {/* Skills chip row — single-click filter by common Zambian job

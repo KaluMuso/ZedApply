@@ -1997,6 +1997,69 @@ export interface ApplicationStatusResponse {
   interview_date: string | null;
 }
 
+export type InAppNotificationType =
+  | "match_digest"
+  | "auto_match"
+  | "system"
+  | "billing";
+
+export interface InAppNotification {
+  id: string;
+  type: InAppNotificationType;
+  payload: Record<string, unknown>;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface InAppNotificationList {
+  items: InAppNotification[];
+  unread_count: number;
+}
+
+export const notifications = {
+  list: (token: string, limit = 20) =>
+    apiFetch<InAppNotificationList>(`/notifications?limit=${limit}`, { token }),
+  markRead: (token: string, notificationId: string) =>
+    apiFetch<{ notification: InAppNotification }>(
+      `/notifications/${encodeURIComponent(notificationId)}/read`,
+      { method: "POST", token },
+    ),
+};
+
+export interface SavedSearchFilters {
+  search?: string | null;
+  location?: string | null;
+  skills?: string[] | null;
+  employment_type?: string | null;
+  work_arrangement?: string | null;
+  sort?: string | null;
+  has_salary?: boolean | null;
+}
+
+export interface SavedSearch {
+  id: string;
+  name: string;
+  filters: SavedSearchFilters;
+  created_at: string;
+  updated_at: string;
+}
+
+export const savedSearches = {
+  list: (token: string) =>
+    apiFetch<{ items: SavedSearch[] }>("/users/me/saved-searches", { token }),
+  create: (token: string, body: { name: string; filters: SavedSearchFilters }) =>
+    apiFetch<SavedSearch>("/users/me/saved-searches", {
+      method: "POST",
+      token,
+      body: JSON.stringify(body),
+    }),
+  remove: (token: string, id: string) =>
+    apiFetch<void>(`/users/me/saved-searches/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+    }),
+};
+
 // ── Matches ──
 export interface MatchData {
   id: string;

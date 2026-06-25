@@ -59,7 +59,8 @@ beforeEach(() => {
         skills: [],
         subscription_tier: "starter",
       })
-    )
+    ),
+    http.post(`${API}/analytics/events`, () => new HttpResponse(null, { status: 204 }))
   );
 });
 

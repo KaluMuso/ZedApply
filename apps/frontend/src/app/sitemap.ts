@@ -88,5 +88,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.3,
     },
+    ...SEO_LOCATION_LANDINGS.map((entry) => ({
+      url: `${BASE_URL}/jobs/location/${entry.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.75,
+    })),
+    ...SEO_CATEGORY_LANDINGS.map((entry) => ({
+      url: `${BASE_URL}/jobs/category/${entry.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
   ];
 }

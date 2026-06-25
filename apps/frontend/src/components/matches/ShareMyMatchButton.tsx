@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { appendUtmParams } from "@/lib/utm";
 import { notify } from "@/lib/toast";
 
 // Strip any trailing slash AND any trailing /api/v1 so we can safely
@@ -29,6 +30,14 @@ type ShareMyMatchButtonProps = {
   /** Extra classes on the button. */
   className?: string;
 };
+
+function withShareUtm(url: string): string {
+  return appendUtmParams(url, {
+    utm_source: "match_share",
+    utm_medium: "social",
+    utm_campaign: "viral_match",
+  });
+}
 
 function buildShareMessage(
   url: string,
@@ -66,7 +75,8 @@ export function ShareMyMatchButton({
 
       // Already have a token from a previous click in this session?
       if (cachedUrl) {
-        const text = buildShareMessage(cachedUrl, matchScore, jobTitle);
+        const shareUrl = withShareUtm(cachedUrl);
+        const text = buildShareMessage(shareUrl, matchScore, jobTitle);
         if (
           typeof navigator !== "undefined" &&
           typeof navigator.share === "function"
@@ -75,7 +85,7 @@ export function ShareMyMatchButton({
             await navigator.share({
               title: "My ZedApply match",
               text,
-              url: cachedUrl,
+              url: shareUrl,
             });
             return;
           } catch (err) {
@@ -113,9 +123,10 @@ export function ShareMyMatchButton({
           return;
         }
         const data = (await res.json()) as ShareMatchResponse;
+        const shareUrl = withShareUtm(data.share_url);
         setCachedUrl(data.share_url);
 
-        const text = buildShareMessage(data.share_url, matchScore, jobTitle);
+        const text = buildShareMessage(shareUrl, matchScore, jobTitle);
 
         // Prefer the native share sheet on mobile (Android/iOS) so the user
         // can pick WhatsApp, Telegram, SMS, etc. Fall back to a WhatsApp
@@ -128,7 +139,7 @@ export function ShareMyMatchButton({
             await navigator.share({
               title: "My ZedApply match",
               text,
-              url: data.share_url,
+              url: shareUrl,
             });
             return;
           } catch (err) {
