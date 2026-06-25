@@ -160,6 +160,7 @@ def create_app() -> FastAPI:
         admin_review_jobs,
         admin_review_jobs_bulk,
         admin_scrape,
+        admin_seo,
         admin_skills,
         admin_whatsapp,
         growth_automation,
@@ -173,7 +174,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_automation.router, prefix="/api/v1")
     application.include_router(admin_growth.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
-    application.include_router(admin_whatsapp.router, prefix="/api/v1")
+    application.include_router(admin_seo.router, prefix="/api/v1")
     application.include_router(admin_referrals.router, prefix="/api/v1")
     application.include_router(admin_review_jobs.router, prefix="/api/v1")
     application.include_router(admin_review_jobs_bulk.router, prefix="/api/v1")
