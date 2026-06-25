@@ -45,6 +45,28 @@ handlers per-test via `server.use(...)`. See
 - **No retrofitted tests in this PR.** This bootstrap PR only ships
   infrastructure and two sentinel tests. Production code stays untouched.
 
+## E2E smoke (Playwright)
+
+Browser smoke tests live in `apps/frontend/e2e/`. They run against a
+production Next build with **same-origin API mocks** (`page.route` on
+`/api/v1/**`) — no live Supabase, Gemini, WAHA, or Lenco network calls.
+
+```bash
+# One-time: install Chromium for Playwright
+npx playwright install chromium
+
+# Build with the E2E API base (CSP-safe same-origin path)
+NEXT_PUBLIC_API_URL=/api/v1 \
+NEXT_PUBLIC_LENCO_PUBLIC_KEY=pk_test_e2e \
+npm run build
+
+npm run test:e2e          # headless
+npm run test:e2e:ui       # interactive debugger
+```
+
+The smoke spec covers: **register → upload CV → matches → subscribe →
+notifications**. CI runs this via `.github/workflows/e2e.yml`.
+
 ## Cross-stack consistency
 
 Backend tests live in `apps/backend/` and use `pytest`. The frontend
