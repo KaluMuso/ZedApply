@@ -254,6 +254,7 @@ export const auth = {
       email?: string;
       rememberDevice?: boolean;
       referralRef?: string | null;
+      inviteToken?: string | null;
       fullName?: string;
     }
   ) =>
@@ -271,6 +272,9 @@ export const auth = {
         ...(options?.referralRef?.trim()
           ? { referral_ref: options.referralRef.trim() }
           : {}),
+        ...(options?.inviteToken?.trim()
+          ? { invite_token: options.inviteToken.trim() }
+          : {}),
         ...(options?.fullName?.trim() ? { full_name: options.fullName.trim() } : {}),
       }),
     }),
@@ -283,6 +287,7 @@ export const auth = {
 };
 
 export const REFERRAL_STORAGE_KEY = "zedapply_referral_ref";
+export const INVITE_STORAGE_KEY = "zedapply_institution_invite";
 
 export function readStoredReferralRef(): string | null {
   if (typeof window === "undefined") return null;
@@ -298,6 +303,25 @@ export function clearStoredReferralRef(): void {
   if (typeof window === "undefined") return;
   try {
     sessionStorage.removeItem(REFERRAL_STORAGE_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+export function readStoredInviteToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const v = sessionStorage.getItem(INVITE_STORAGE_KEY);
+    return v?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearStoredInviteToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(INVITE_STORAGE_KEY);
   } catch {
     /* private mode */
   }
@@ -1057,6 +1081,7 @@ export interface AdminWhatsAppQueueDrainResult {
   errors: number;
 }
 
+// @openapi AdminWhatsAppHealthCheckResult
 export interface AdminWhatsAppHealthCheckResult {
   is_healthy: boolean;
   session_status?: string | null;
@@ -3174,6 +3199,56 @@ export const employer = {
       `/employers/jobs/${jobId}/shortlist/${candidateId}/unlock`,
       { method: "POST", token },
     ),
+};
+
+// ── Training institutions (skills pipeline) ──
+export interface InstitutionSummary {
+  id: string;
+  name: string;
+  slug: string;
+  institution_type: string;
+  province?: string | null;
+  is_active: boolean;
+}
+
+export interface InstitutionCohort {
+  id: string;
+  institution_id: string;
+  name: string;
+  label?: string | null;
+  program_type?: string | null;
+  graduation_date?: string | null;
+  status: string;
+  expected_headcount?: number | null;
+}
+
+// @openapi InstitutionMeResponse
+export interface InstitutionMe {
+  institution: InstitutionSummary;
+  my_role: string;
+  cohorts: InstitutionCohort[];
+}
+
+export interface CohortAnalytics {
+  cohort_id: string;
+  cohort_name: string;
+  total_students: number;
+  active_students: number;
+  graduated_students: number;
+  invited_students: number;
+  cv_uploaded: number;
+  first_match: number;
+  applied: number;
+  placed: number;
+  placement_rate: number | null;
+  apprenticeship_placed: number;
+  internship_placed: number;
+}
+
+export const institution = {
+  me: (token: string) => apiFetch<InstitutionMe>("/institutions/me", { token }),
+  cohortAnalytics: (token: string, cohortId: string) =>
+    apiFetch<CohortAnalytics>(`/institutions/cohorts/${cohortId}/analytics`, { token }),
 };
 
 // ── Boosters ──

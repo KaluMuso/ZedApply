@@ -22,6 +22,7 @@ from app.schemas.auth import (
 )
 from app.services.email import send_welcome_email
 from app.services.referral import attach_referral_on_signup, generate_referral_code, evaluate_referral_milestones
+from app.services.institution_invites import redeem_institution_invite
 from app.services.otp import (
     default_otp_channel_for_tier,
     generate_otp_code,
@@ -486,6 +487,9 @@ async def verify_otp(
             ip=_client_ip(request),
             supabase=supabase,
         )
+
+    if body.invite_token:
+        redeem_institution_invite(user_id, body.invite_token, supabase)
 
     access, refresh = _issue_tokens(user_id, body.phone, settings)
     return AuthTokens(

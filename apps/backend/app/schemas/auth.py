@@ -31,6 +31,11 @@ class OTPVerify(BaseModel):
         max_length=64,
         description="Invite ref from link (?ref=) — user id or referral_code.",
     )
+    invite_token: str | None = Field(
+        None,
+        max_length=128,
+        description="Institution cohort invite token from link (?invite=).",
+    )
     full_name: str | None = Field(
         None,
         min_length=2,

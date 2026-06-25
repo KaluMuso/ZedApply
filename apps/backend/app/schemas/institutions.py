@@ -81,6 +81,12 @@ class CohortCreateBody(BaseModel):
     expected_size: int | None = Field(None, ge=1, le=10000)
 
 
+class CohortImportRow(BaseModel):
+    phone: str = Field(..., pattern=r"^\+260[0-9]{9}$")
+    email: str | None = None
+    full_name: str | None = None
+
+
 class InstitutionCohortRow(BaseModel):
     id: str
     institution_id: str

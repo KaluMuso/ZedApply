@@ -45,7 +45,10 @@ from app.api.v1 import (
     companies,
     procurement_sources,
     admin_companies,
+    admin_institutions,
     admin_tenders,
+    institutions,
+    placements,
     tier_config_routes,
     faqs_routes,
     whatsapp_scraper_webhook,
@@ -131,7 +134,10 @@ def create_app() -> FastAPI:
     application.include_router(companies.router, prefix="/api/v1")
     application.include_router(procurement_sources.router, prefix="/api/v1")
     application.include_router(admin_companies.router, prefix="/api/v1")
+    application.include_router(admin_institutions.router, prefix="/api/v1")
     application.include_router(admin_tenders.router, prefix="/api/v1")
+    application.include_router(institutions.router, prefix="/api/v1")
+    application.include_router(placements.router, prefix="/api/v1")
     from app.api.v1 import job_cover_letter
 
     application.include_router(job_cover_letter.router, prefix="/api/v1")

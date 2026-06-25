@@ -7,6 +7,7 @@ from supabase import Client
 from app.core.config import get_settings
 from app.core.tier_gating import UNLIMITED_MATCHES, get_effective_match_limit, normalize_tier
 from app.services.match_explanation import build_match_explanation
+from app.services.placement_matching import apply_placement_boost, user_is_institution_student
 
 # Rows visible in /matches feeds (excludes user-dismissed).
 _MATCH_ACTIVE_STATUSES = ("new", "viewed", "applied", "saved")
@@ -308,7 +309,9 @@ async def run_matching_for_user(
     jobs_by_id = await fetch_jobs_by_ids(job_ids, supabase)
     for r in rows:
         r["jobs"] = jobs_by_id.get(r["job_id"]) or {}
-    return dedupe_match_rows_by_listing(rows)
+    rows = dedupe_match_rows_by_listing(rows)
+    is_student = await user_is_institution_student(user_id, supabase)
+    return apply_placement_boost(rows, is_institution_student=is_student)
 
 
 async def fetch_jobs_by_ids(job_ids: list[str], supabase: Client) -> dict[str, dict[str, Any]]:

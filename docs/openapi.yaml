@@ -290,6 +290,10 @@ components:
           type: string
           maxLength: 64
           description: Invite ref from shared link (?ref=) — referrer user id or referral_code.
+        invite_token:
+          type: string
+          maxLength: 128
+          description: Institution cohort invite token from link (?invite=).
 
     LoginRequest:
       type: object
@@ -1764,7 +1768,7 @@ components:
         # task #60: richer job ad shape (migration 016). All nullable.
         employment_type:
           type: string
-          enum: [full_time, part_time, contract, freelance, internship, temporary]
+          enum: [full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary]
           nullable: true
         work_arrangement:
           type: string
@@ -1944,7 +1948,7 @@ components:
         source_url: { type: string, format: uri }
         closing_date: { type: string, format: date }
         posted_at: { type: string, format: date }
-        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, temporary] }
+        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary] }
         work_arrangement: { type: string, enum: [remote, hybrid, on_site] }
         hybrid_days_per_week: { type: integer, minimum: 1, maximum: 5 }
         benefits: { type: array, items: { type: string } }
@@ -1984,7 +1988,7 @@ components:
         source_url: { type: string, format: uri }
         closing_date: { type: string, format: date }
         posted_at: { type: string, format: date }
-        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, temporary] }
+        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary] }
         work_arrangement: { type: string, enum: [remote, hybrid, on_site] }
         hybrid_days_per_week: { type: integer, minimum: 1, maximum: 5 }
         benefits: { type: array, items: { type: string } }
@@ -2587,6 +2591,162 @@ components:
         employer: { $ref: '#/components/schemas/EmployerSummary' }
         seats: { type: array, items: { $ref: '#/components/schemas/EmployerSeat' } }
         my_role: { type: string, enum: [owner, admin, recruiter, viewer] }
+
+    InstitutionCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 256 }
+        institution_type:
+          type: string
+          enum: [university, tvet, trades_college, vocational_centre, youth_resource_centre, government_agency, ngo, other]
+          default: tvet
+        province: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        contact_email: { type: string, format: email, nullable: true }
+        contact_phone: { type: string, pattern: '^\+260[0-9]{9}$', nullable: true }
+        website: { type: string, nullable: true }
+        partner_program: { type: string, nullable: true }
+
+    InstitutionPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        institution_type: { type: string }
+        province: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        is_active: { type: boolean }
+        partner_program: { type: string, nullable: true }
+
+    InstitutionListResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/InstitutionPublic' } }
+        total: { type: integer, nullable: true }
+
+    InstitutionUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 256, nullable: true }
+        institution_type:
+          type: string
+          enum: [university, tvet, trades_college, vocational_centre, youth_resource_centre, government_agency, ngo, other]
+          nullable: true
+        province: { type: string, nullable: true }
+        district: { type: string, nullable: true }
+        contact_email: { type: string, format: email, nullable: true }
+        contact_phone: { type: string, pattern: '^\+260[0-9]{9}$', nullable: true }
+        website: { type: string, nullable: true }
+        partner_program: { type: string, nullable: true }
+        is_active: { type: boolean, nullable: true }
+
+    CohortCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 128 }
+        label: { type: string, nullable: true }
+        program_type: { type: string, nullable: true }
+        graduation_date: { type: string, format: date, nullable: true }
+        expected_headcount: { type: integer, minimum: 1, maximum: 10000, nullable: true }
+        status:
+          type: string
+          enum: [draft, active, graduated, archived]
+          default: active
+
+    CohortPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        institution_id: { type: string, format: uuid }
+        name: { type: string }
+        label: { type: string, nullable: true }
+        program_type: { type: string, nullable: true }
+        graduation_date: { type: string, format: date, nullable: true }
+        status: { type: string }
+        expected_headcount: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+
+    InstitutionMemberPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        institution_id: { type: string, format: uuid }
+        cohort_id: { type: string, format: uuid, nullable: true }
+        role: { type: string, enum: [student, counselor, admin] }
+        status: { type: string, enum: [invited, active, graduated, withdrawn] }
+        joined_at: { type: string, format: date-time, nullable: true }
+        full_name: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+
+    BatchMatchCohortResponse:
+      type: object
+      properties:
+        cohort_id: { type: string, format: uuid }
+        users_processed: { type: integer }
+        matches_created: { type: integer }
+        error_count: { type: integer }
+
+    AssignCounselorBody:
+      type: object
+      required: [user_id]
+      properties:
+        user_id: { type: string, format: uuid }
+        role:
+          type: string
+          enum: [student, counselor, admin]
+          default: counselor
+
+    AdminWhatsAppHealthCheckResult:
+      type: object
+      properties:
+        is_healthy: { type: boolean }
+        session_status: { type: string, nullable: true }
+        reachable: { type: boolean }
+        alert_sent: { type: boolean }
+        checked_at: { type: string, format: date-time }
+
+    InstitutionMeResponse:
+      type: object
+      properties:
+        institution: { $ref: '#/components/schemas/InstitutionPublic' }
+        my_role: { type: string, enum: [student, counselor, admin] }
+        cohorts:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              status: { type: string }
+
+    CohortAnalytics:
+      type: object
+      properties:
+        cohort_id: { type: string, format: uuid }
+        cohort_name: { type: string }
+        total_students: { type: integer }
+        active_students: { type: integer }
+        graduated_students: { type: integer }
+        invited_students: { type: integer }
+        cv_uploaded: { type: integer }
+        first_match: { type: integer }
+        applied: { type: integer }
+        placed: { type: integer }
+        placement_rate: { type: number, nullable: true }
+        apprenticeship_placed: { type: integer }
+        internship_placed: { type: integer }
+
+    CohortImportResponse:
+      type: object
+      properties:
+        invites_created: { type: integer }
+        members_linked: { type: integer }
+        skipped: { type: integer }
+        errors: { type: array, items: { type: string } }
 
     EmployerInviteBody:
       type: object
@@ -5364,8 +5524,7 @@ paths:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GscSnapshotResponse' }
-        '401': { description: Invalid cron API key }
+              schema: { $ref: '#/components/schemas/AdminWhatsAppHealthCheckResult' }
 
   /admin/stats:
     get:
@@ -8386,9 +8545,297 @@ paths:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
-
-  /tenders/{tender_id}/public:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /placements/apprenticeships:
+    get:
+      tags: [Placements]
+      summary: List apprenticeships
+      description: Public apprenticeship feed (employment_type=apprenticeship). No auth required.
+      operationId: list_apprenticeships
+      parameters:
+        - name: location
+          in: query
+          schema: { type: string, nullable: true }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200, nullable: true }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Successful Response }
+  /placements/internships:
+    get:
+      tags: [Placements]
+      summary: List placement internships
+      description: Public internship feed under placements namespace.
+      operationId: list_placement_internships
+      parameters:
+        - name: location
+          in: query
+          schema: { type: string, nullable: true }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200, nullable: true }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Successful Response }
+  /placements/industrial-attachments:
+    get:
+      tags: [Placements]
+      summary: List industrial attachments
+      operationId: list_industrial_attachments
+      parameters:
+        - name: location
+          in: query
+          schema: { type: string, nullable: true }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Successful Response }
+  /institutions/me:
+    get:
+      tags: [Institutions]
+      summary: Institution staff profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Institution context for counselor/admin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionMeResponse' }
+        '404': { description: No active institution membership }
+  /institutions/cohorts/{cohort_id}/analytics:
+    get:
+      tags: [Institutions]
+      summary: Cohort placement analytics
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CohortAnalytics' }
+  /institutions/cohorts/{cohort_id}/members:
+    get:
+      tags: [Institutions]
+      summary: List cohort members (counselor portal)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InstitutionMemberPublic' }
+        '404': { description: Cohort not found }
+  /admin/institutions:
+    get:
+      tags: [Admin Institutions]
+      summary: List institutions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionListResponse' }
+    post:
+      tags: [Admin Institutions]
+      summary: Create institution
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstitutionCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionPublic' }
+  /admin/institutions/{institution_id}:
+    get:
+      tags: [Admin Institutions]
+      summary: Get institution by ID
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionPublic' }
+        '404': { description: Not found }
+    patch:
+      tags: [Admin Institutions]
+      summary: Update institution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstitutionUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionPublic' }
+  /admin/institutions/{institution_id}/admins/{target_user_id}:
+    post:
+      tags: [Admin Institutions]
+      summary: Assign institution admin role to user
+      security: [{ bearerAuth: [] }]
+      operationId: assign_institution_admin
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: target_user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [owner, admin, coordinator, viewer]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
+  /admin/institutions/{institution_id}/verify:
+    post:
+      tags: [Admin Institutions]
+      summary: Mark training institution as verified
+      security: [{ bearerAuth: [] }]
+      operationId: verify_institution
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
+  /admin/institutions/{institution_id}/cohorts:
+    post:
+      tags: [Admin Institutions]
+      summary: Create cohort for institution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CohortCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CohortPublic' }
+  /admin/institutions/{institution_id}/cohorts/{cohort_id}/batch-match:
+    post:
+      tags: [Admin Institutions]
+      summary: Batch-match all active students in a cohort
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchMatchCohortResponse' }
+  /admin/institutions/{institution_id}/staff:
+    post:
+      tags: [Admin Institutions]
+      summary: Assign counselor or admin staff to institution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssignCounselorBody' }
+      responses:
+        '201': { description: Staff member assigned }
+  /admin/institutions/{institution_id}/cohorts/{cohort_id}/import-csv:
+    post:
+      tags: [Admin Institutions]
+      summary: Bulk import cohort students (CSV)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CohortImportResponse' }
+  /tenders:
     get:
       operationId: getTenderPublicPreview
       tags: [Tenders]
@@ -8869,6 +9316,22 @@ paths:
                     items:
                       $ref: '#/components/schemas/TrainingInstitutionRow'
                   total: { type: integer }
+  /institutions/{institution_id}:
+    get:
+      tags: [Institutions]
+      summary: Get training institution by ID
+      operationId: get_training_institution
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingInstitutionRow' }
+        '404': { description: Institution not found }
   /institutions/me/dashboard:
     get:
       tags: [Institution Portal]
@@ -8884,6 +9347,67 @@ paths:
                 $ref: '#/components/schemas/InstitutionDashboardStats'
         '403':
           description: Not an institution admin
+  /institutions/me/demand-gaps:
+    get:
+      tags: [Institution Portal]
+      summary: Employer demand gaps for institution programs
+      security: [{ bearerAuth: [] }]
+      operationId: get_institution_demand_gaps
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+  /institutions/me/cohorts:
+    get:
+      tags: [Institution Portal]
+      summary: List institution cohorts
+      security: [{ bearerAuth: [] }]
+      operationId: list_institution_portal_cohorts
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InstitutionCohortRow' }
+    post:
+      tags: [Institution Portal]
+      summary: Create institution cohort
+      security: [{ bearerAuth: [] }]
+      operationId: create_institution_portal_cohort
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CohortCreateBody' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionCohortRow' }
+  /institutions/me/cohorts/{cohort_id}/members:
+    get:
+      tags: [Institution Portal]
+      summary: List cohort members (institution portal)
+      security: [{ bearerAuth: [] }]
+      operationId: list_institution_portal_cohort_members
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CohortMemberRow' }
+        '404': { description: Cohort not found }
   /institutions/me/cohorts/{cohort_id}/import:
     post:
       tags: [Institution Portal]
@@ -8953,6 +9477,19 @@ paths:
         '200':
           description: Apprenticeship feed
   /employers/cohorts/requests:
+    get:
+      tags: [Employer Cohorts]
+      summary: List employer cohort requests
+      security: [{ bearerAuth: [] }]
+      operationId: list_employer_cohort_requests
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
     post:
       tags: [Employer Cohorts]
       summary: Request a student cohort
@@ -8976,6 +9513,52 @@ paths:
       responses:
         '201':
           description: Request created
+  /employers/cohorts/shortlist:
+    get:
+      tags: [Employer Cohorts]
+      summary: List employer talent shortlist
+      security: [{ bearerAuth: [] }]
+      operationId: list_employer_cohort_shortlist
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+    post:
+      tags: [Employer Cohorts]
+      summary: Add cohort student to employer shortlist
+      security: [{ bearerAuth: [] }]
+      operationId: shortlist_cohort_student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerShortlistBody' }
+      responses:
+        '201':
+          description: Shortlisted
+  /employers/cohorts/talent-pools:
+    get:
+      tags: [Employer Cohorts]
+      summary: Browse anonymised cohort talent pools
+      security: [{ bearerAuth: [] }]
+      operationId: browse_employer_talent_pools
+      parameters:
+        - name: trade
+          in: query
+          schema: { type: string, nullable: true }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+                  total: { type: integer }
   /admin/institutions:
     post:
       tags: [Admin Institutions]
