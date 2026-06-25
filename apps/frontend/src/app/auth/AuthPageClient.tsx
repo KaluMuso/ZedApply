@@ -7,6 +7,9 @@ import {
   clearStoredReferralRef,
   DEVICE_TOKEN_KEY,
   readStoredReferralRef,
+  readStoredInviteToken,
+  clearStoredInviteToken,
+  INVITE_STORAGE_KEY,
   REFERRAL_STORAGE_KEY,
   type OtpChannel,
   ApiError,
@@ -73,6 +76,17 @@ export default function AuthPageClient() {
     if (!ref) return;
     try {
       sessionStorage.setItem(REFERRAL_STORAGE_KEY, ref);
+    } catch {
+      /* private mode */
+    }
+  }, [searchParams]);
+
+  // Institution cohort invite (?invite=token) — links student to training org.
+  useEffect(() => {
+    const invite = searchParams?.get("invite")?.trim();
+    if (!invite) return;
+    try {
+      sessionStorage.setItem(INVITE_STORAGE_KEY, invite);
     } catch {
       /* private mode */
     }
@@ -179,12 +193,14 @@ export default function AuthPageClient() {
           email: email.trim(),
           rememberDevice,
           referralRef: readStoredReferralRef(),
+          inviteToken: readStoredInviteToken(),
           fullName: fullName.trim(),
         });
         if (tokens.device_token) {
           localStorage.setItem(DEVICE_TOKEN_KEY, tokens.device_token);
         }
         clearStoredReferralRef();
+        clearStoredInviteToken();
         login(tokens.access_token, tokens.user_id, tokens.refresh_token);
         setStep("success");
         const destination = tokens.newly_created

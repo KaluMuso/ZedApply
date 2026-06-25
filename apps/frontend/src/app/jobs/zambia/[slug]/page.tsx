@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { SeoHubShell } from "@/components/seo/SeoHubShell";
 import { buildJobsFilterProps } from "@/lib/seo/filters";
 import { getNationwideHub, NATIONWIDE_HUBS } from "@/lib/seo/nationwide";
+import type { SeoIntelligenceHub } from "@/lib/seo/types";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
@@ -11,6 +12,28 @@ export const revalidate = 60;
 
 interface Props {
   params: { slug: string };
+}
+
+function toIntelligenceHub(
+  hub: NonNullable<ReturnType<typeof getNationwideHub>>,
+): SeoIntelligenceHub {
+  const filters = [];
+  if (hub.searchTerm) filters.push({ key: "q" as const, value: hub.searchTerm });
+  if (hub.employmentType) {
+    filters.push({ key: "employment_type" as const, value: hub.employmentType });
+  }
+  if (hub.workArrangement) {
+    filters.push({ key: "work_arrangement" as const, value: hub.workArrangement });
+  }
+  if (hub.sort) filters.push({ key: "sort" as const, value: hub.sort });
+  return {
+    kind: "intelligence",
+    slug: hub.slug,
+    title: hub.title,
+    description: hub.description,
+    keyword: hub.searchTerm ?? hub.slug,
+    filters,
+  };
 }
 
 export function generateStaticParams() {
@@ -45,9 +68,7 @@ export default function NationwideJobsPage({ params }: Props) {
 
   return (
     <SeoHubShell
-      title={hub.title}
-      description={hub.description}
-      path={path}
+      hub={toIntelligenceHub(hub)}
       breadcrumbs={[
         { name: "Home", path: "/" },
         { name: "Jobs", path: "/jobs" },

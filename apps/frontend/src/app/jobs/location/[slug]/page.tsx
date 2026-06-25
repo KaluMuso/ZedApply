@@ -13,6 +13,12 @@ import {
   locationPageTitle,
   SEO_LOCATION_LANDINGS,
 } from "@/lib/seo-landing-pages";
+import { Suspense } from "react";
+import { SeoHubShell } from "@/components/seo/SeoHubShell";
+import { hubFiltersToJobsState } from "@/lib/seo/hub-filters";
+import { getSeoLocation, SEO_LOCATIONS } from "@/lib/seo/registry";
+import { pageMetadata } from "@/lib/site-metadata";
+import JobsPageClient from "../../JobsPageClient";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -45,6 +51,13 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const landing = getLocationLanding(params.slug);
   if (!landing) {
     return { title: "Location not found", robots: { index: false, follow: false } };
+  return SEO_LOCATIONS.map((hub) => ({ slug: hub.slug }));
+}
+
+export function generateMetadata({ params }: Props): Metadata {
+  const hub = getSeoLocation(params.slug);
+  if (!hub) {
+    return pageMetadata({ title: "Jobs", description: "Jobs in Zambia" });
   }
 
   const title = locationPageTitle(landing.label);

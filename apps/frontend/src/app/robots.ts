@@ -37,6 +37,7 @@ export default function robots(): MetadataRoute.Robots {
       `${BASE_URL}/sitemap/companies.xml`,
       `${BASE_URL}/sitemap/tenders.xml`,
       `${BASE_URL}/sitemap/internships.xml`,
+      `${BASE_URL}/sitemap/hubs.xml`,
     ],
     host: BASE_URL,
   };

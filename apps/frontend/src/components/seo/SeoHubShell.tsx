@@ -3,39 +3,66 @@ import {
   buildBreadcrumbJsonLd,
   buildCollectionPageJsonLd,
   buildFaqJsonLd,
-  hubFaqContent,
-  type BreadcrumbItem,
-} from "@/lib/seo-jsonld";
-import { SeoConversionCta } from "./SeoConversionCta";
-import { SeoInternalLinks } from "./SeoInternalLinks";
+  defaultHubFaqs,
+} from "@/lib/seo/jsonld";
+import { hubPath, type SeoHub } from "@/lib/seo/registry";
+import type { SeoBreadcrumbItem } from "@/lib/seo/types";
+import { SeoBreadcrumbs, SeoFaqSection } from "./SeoFaqSection";
+import { SeoHubLinks } from "./SeoHubLinks";
+import { SeoLeadCapture } from "./SeoLeadCapture";
 
 interface SeoHubShellProps {
-  title: string;
-  description: string;
-  path: string;
-  breadcrumbs: BreadcrumbItem[];
-  locationSlug?: string;
-  industrySlug?: string;
+  hub: SeoHub;
   children: ReactNode;
-  showFaq?: boolean;
+  breadcrumbs?: SeoBreadcrumbItem[];
 }
 
-/** Shared layout for programmatic SEO hub pages. */
+function defaultBreadcrumbs(hub: SeoHub): SeoBreadcrumbItem[] {
+  const items: SeoBreadcrumbItem[] = [{ name: "Home", path: "/" }];
+
+  switch (hub.kind) {
+    case "location":
+      items.push({ name: "Jobs", path: "/jobs" });
+      items.push({ name: hub.title, path: hubPath(hub) });
+      break;
+    case "industry":
+      items.push({ name: "Jobs", path: "/jobs" });
+      items.push({ name: hub.title, path: hubPath(hub) });
+      break;
+    case "experience":
+      items.push({ name: "Jobs", path: "/jobs" });
+      items.push({ name: hub.title, path: hubPath(hub) });
+      break;
+    case "combo":
+      items.push({ name: "Explore", path: "/jobs" });
+      items.push({ name: hub.title, path: hubPath(hub) });
+      break;
+    case "opportunity":
+    case "intelligence":
+      items.push({ name: "Opportunities", path: "/opportunities/jobs" });
+      items.push({ name: hub.title, path: hubPath(hub) });
+      break;
+  }
+
+  return items;
+}
+
 export function SeoHubShell({
-  title,
-  description,
-  path,
-  breadcrumbs,
-  locationSlug,
-  industrySlug,
+  hub,
   children,
-  showFaq = true,
+  breadcrumbs,
 }: SeoHubShellProps) {
-  const faqs = hubFaqContent(title);
+  const crumbs = breadcrumbs ?? defaultBreadcrumbs(hub);
+  const path = hubPath(hub);
+  const faqs = defaultHubFaqs(hub.title);
   const jsonLd = [
-    buildCollectionPageJsonLd({ name: title, description, path }),
-    buildBreadcrumbJsonLd(breadcrumbs),
-    ...(showFaq ? [buildFaqJsonLd(faqs)] : []),
+    buildCollectionPageJsonLd({
+      name: hub.title,
+      description: hub.description,
+      path,
+    }),
+    buildBreadcrumbJsonLd(crumbs),
+    buildFaqJsonLd(faqs),
   ];
 
   return (
@@ -44,45 +71,17 @@ export function SeoHubShell({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="mx-auto max-w-6xl px-4 pt-6">
-        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-muted-foreground">
-          <ol className="flex flex-wrap items-center gap-1">
-            {breadcrumbs.map((crumb, i) => (
-              <li key={crumb.path} className="flex items-center gap-1">
-                {i > 0 && <span aria-hidden>/</span>}
-                {i < breadcrumbs.length - 1 ? (
-                  <a href={crumb.path} className="hover:underline">
-                    {crumb.name}
-                  </a>
-                ) : (
-                  <span aria-current="page">{crumb.name}</span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p>
+      <SeoBreadcrumbs items={crumbs} />
+      <div className="mx-auto max-w-6xl px-4 pt-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{hub.title}</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          {hub.description}
+        </p>
       </div>
       {children}
-      <SeoConversionCta />
-      <SeoInternalLinks
-        locationSlug={locationSlug}
-        industrySlug={industrySlug}
-      />
-      {showFaq && (
-        <section className="mx-auto max-w-6xl px-4 pb-12" aria-label="FAQ">
-          <h2 className="text-lg font-semibold">Frequently asked questions</h2>
-          <dl className="mt-4 space-y-4">
-            {faqs.map((faq) => (
-              <div key={faq.question}>
-                <dt className="text-sm font-medium">{faq.question}</dt>
-                <dd className="mt-1 text-sm text-muted-foreground">{faq.answer}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      <SeoLeadCapture hubTitle={hub.title} />
+      <SeoFaqSection items={faqs} />
+      <SeoHubLinks currentHub={hub} path={path} />
     </>
   );
 }

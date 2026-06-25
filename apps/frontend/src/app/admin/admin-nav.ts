@@ -110,6 +110,10 @@ export const ADMIN_NAV: {
     label: "Student IDs",
     description: "Review student verification submissions",
     href: "/admin/student-verifications",
+    slug: "seo",
+    label: "SEO / GSC",
+    description: "Search Console indexation monitoring and hub audits",
+    href: "/admin/seo",
   },
 ];
 

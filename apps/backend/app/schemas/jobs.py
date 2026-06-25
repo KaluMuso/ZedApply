@@ -21,6 +21,8 @@ class EmploymentType(str, Enum):
     contract = "contract"
     freelance = "freelance"
     internship = "internship"
+    apprenticeship = "apprenticeship"
+    industrial_attachment = "industrial_attachment"
     temporary = "temporary"
 
 

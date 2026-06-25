@@ -6,6 +6,7 @@ import {
   getInternshipCategoryHub,
   INTERNSHIP_CATEGORY_HUBS,
 } from "@/lib/seo/internships";
+import type { SeoOpportunityHub } from "@/lib/seo/types";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../jobs/JobsPageClient";
 
@@ -13,6 +14,22 @@ export const revalidate = 60;
 
 interface Props {
   params: { category: string };
+}
+
+function toOpportunityHub(
+  hub: NonNullable<ReturnType<typeof getInternshipCategoryHub>>,
+): SeoOpportunityHub {
+  return {
+    kind: "opportunity",
+    slug: hub.slug,
+    title: hub.title,
+    description: hub.description,
+    keyword: hub.searchTerm ?? hub.slug,
+    filters: [
+      { key: "employment_type", value: "internship" },
+      ...(hub.searchTerm ? [{ key: "q" as const, value: hub.searchTerm }] : []),
+    ],
+  };
 }
 
 export function generateStaticParams() {
@@ -32,26 +49,24 @@ export function generateMetadata({ params }: Props): Metadata {
 }
 
 export default function InternshipCategoryPage({ params }: Props) {
-  const hub = getInternshipCategoryHub(params.category);
-  if (!hub) notFound();
+  const category = getInternshipCategoryHub(params.category);
+  if (!category) notFound();
 
-  const path = `/internships/${hub.slug}`;
+  const shellHub = toOpportunityHub(category);
 
   return (
     <SeoHubShell
-      title={hub.title}
-      description={hub.description}
-      path={path}
+      hub={shellHub}
       breadcrumbs={[
         { name: "Home", path: "/" },
         { name: "Internships", path: "/internships" },
-        { name: hub.title, path },
+        { name: category.title, path: `/internships/${category.slug}` },
       ]}
     >
       <Suspense fallback={null}>
         <JobsPageClient
           initialEmploymentType="internship"
-          initialSearchQuery={hub.searchTerm}
+          initialSearchQuery={category.searchTerm}
           initialSort="recent"
         />
       </Suspense>

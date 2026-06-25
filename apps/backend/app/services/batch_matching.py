@@ -275,3 +275,57 @@ async def fetch_cached_batch_matches(
         limit=limit,
         batch_run_id=batch_run_id,
     )
+
+
+async def run_cohort_batch_match(
+    cohort_id: str,
+    supabase: Client,
+) -> dict[str, int]:
+    """Match all active students in a cohort (graduate pipeline automation)."""
+    batch_id = await create_batch_run(supabase)
+    batch_at = _utc_now().isoformat()
+    members_res = (
+        supabase.table("institution_members")
+        .select("user_id")
+        .eq("cohort_id", cohort_id)
+        .eq("role", "student")
+        .in_("status", ["active", "graduated"])
+        .execute()
+    )
+    user_ids = [str(r["user_id"]) for r in (members_res.data or []) if r.get("user_id")]
+    users_processed = 0
+    matches_created = 0
+    error_count = 0
+
+    for user_id in user_ids:
+        try:
+            cv_id = await _primary_cv_id(user_id, supabase)
+            if not cv_id:
+                continue
+            stored = await run_batch_match_for_user(
+                user_id, cv_id, batch_id, batch_at, supabase
+            )
+            users_processed += 1
+            matches_created += stored
+        except Exception:
+            error_count += 1
+            logger.warning(
+                "cohort batch_match failed user=%s cohort=%s",
+                user_id,
+                cohort_id,
+                exc_info=True,
+            )
+
+    await finalize_batch_run(
+        supabase,
+        batch_id,
+        users_processed=users_processed,
+        matches_created=matches_created,
+        error_count=error_count,
+        notes=f"cohort:{cohort_id}",
+    )
+    return {
+        "users_processed": users_processed,
+        "matches_created": matches_created,
+        "error_count": error_count,
+    }

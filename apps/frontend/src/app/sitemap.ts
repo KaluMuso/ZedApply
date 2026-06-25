@@ -12,6 +12,10 @@ import {
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://www.zedapply.com";
+import { buildCanonicalUrl } from "@/lib/site-metadata";
+
+// Primary sitemap lists brand/static pages only. Programmatic hub pages are
+// segmented in /sitemap/hubs.xml; entity pages in jobs/companies/tenders XML.
 
 export const revalidate = 3600;
 
@@ -20,85 +24,79 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     {
-      url: `${BASE_URL}/`,
+      url: buildCanonicalUrl("/"),
       lastModified: now,
       changeFrequency: "weekly",
       priority: 1.0,
     },
     {
-      url: `${BASE_URL}/jobs`,
+      url: buildCanonicalUrl("/jobs"),
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${BASE_URL}/companies`,
+      url: buildCanonicalUrl("/companies"),
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.85,
     },
     {
-      url: `${BASE_URL}/tenders`,
+      url: buildCanonicalUrl("/tenders"),
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.85,
     },
     {
-      url: `${BASE_URL}/internships`,
+      url: buildCanonicalUrl("/internships"),
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.8,
     },
     {
-      url: `${BASE_URL}/scholarships`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.75,
-    },
-    {
-      url: `${BASE_URL}/pricing`,
+      url: buildCanonicalUrl("/pricing"),
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
-      url: `${BASE_URL}/security`,
+      url: buildCanonicalUrl("/security"),
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.5,
     },
     {
-      url: `${BASE_URL}/about`,
+      url: buildCanonicalUrl("/about"),
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.5,
     },
     {
-      url: `${BASE_URL}/contact`,
+      url: buildCanonicalUrl("/contact"),
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.5,
     },
     {
-      url: `${BASE_URL}/legal/privacy`,
+      url: buildCanonicalUrl("/legal/privacy"),
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
-      url: `${BASE_URL}/legal/terms`,
+      url: buildCanonicalUrl("/legal/terms"),
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
-      url: `${BASE_URL}/legal/cookies`,
+      url: buildCanonicalUrl("/legal/cookies"),
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
-      url: `${BASE_URL}/legal/refund`,
+      url: buildCanonicalUrl("/legal/refund"),
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,

@@ -1,11 +1,20 @@
 import Link from "next/link";
 import { SEO_INDUSTRIES } from "@/lib/seo/industries";
 import { SEO_LOCATIONS } from "@/lib/seo/locations";
+import type { SeoIndustryHub, SeoLocationHub } from "@/lib/seo/types";
 
 interface SeoInternalLinksProps {
   locationSlug?: string;
   industrySlug?: string;
   maxLinks?: number;
+}
+
+function industryLabel(ind: SeoIndustryHub): string {
+  return ind.title.replace(/ Jobs Zambia$/i, "").replace(/ Zambia$/i, "");
+}
+
+function locationLabel(loc: SeoLocationHub): string {
+  return loc.filterValue;
 }
 
 /** Cross-link related location and industry hub pages. */
@@ -17,42 +26,52 @@ export function SeoInternalLinks({
   const links: Array<{ href: string; label: string }> = [];
 
   if (locationSlug && industrySlug) {
+    const locName =
+      SEO_LOCATIONS.find((l) => l.slug === locationSlug)?.filterValue ?? locationSlug;
+    const indName =
+      SEO_INDUSTRIES.find((i) => i.slug === industrySlug)?.title.replace(
+        / Jobs Zambia$/i,
+        "",
+      ) ?? industrySlug;
+
     const otherIndustries = SEO_INDUSTRIES.filter((i) => i.slug !== industrySlug)
       .slice(0, 6)
       .map((ind) => ({
         href: `/jobs/${locationSlug}/${ind.slug}`,
-        label: `${ind.name} in ${SEO_LOCATIONS.find((l) => l.slug === locationSlug)?.name ?? locationSlug}`,
+        label: `${industryLabel(ind)} in ${locName}`,
       }));
+    const indTitle =
+      SEO_INDUSTRIES.find((i) => i.slug === industrySlug)?.title ?? industrySlug;
     const otherLocations = SEO_LOCATIONS.filter((l) => l.slug !== locationSlug)
       .slice(0, 6)
       .map((loc) => ({
         href: `/jobs/${loc.slug}/${industrySlug}`,
-        label: `${SEO_INDUSTRIES.find((i) => i.slug === industrySlug)?.name ?? industrySlug} in ${loc.name}`,
+        label: `${indName} in ${locationLabel(loc)}`,
       }));
     links.push(...otherIndustries, ...otherLocations);
   } else if (locationSlug) {
     links.push(
       ...SEO_INDUSTRIES.slice(0, maxLinks).map((ind) => ({
         href: `/jobs/${locationSlug}/${ind.slug}`,
-        label: `${ind.name} jobs`,
+        label: `${industryLabel(ind)} jobs`,
       })),
     );
   } else if (industrySlug) {
     links.push(
       ...SEO_LOCATIONS.slice(0, maxLinks).map((loc) => ({
         href: `/jobs/${loc.slug}/${industrySlug}`,
-        label: `Jobs in ${loc.name}`,
+        label: `Jobs in ${locationLabel(loc)}`,
       })),
     );
   } else {
     links.push(
       ...SEO_LOCATIONS.slice(0, 6).map((loc) => ({
         href: `/jobs/location/${loc.slug}`,
-        label: `Jobs in ${loc.name}`,
+        label: `Jobs in ${locationLabel(loc)}`,
       })),
       ...SEO_INDUSTRIES.slice(0, 6).map((ind) => ({
         href: `/jobs/lusaka/${ind.slug}`,
-        label: `${ind.name} jobs Lusaka`,
+        label: `${industryLabel(ind)} jobs Lusaka`,
       })),
     );
   }
