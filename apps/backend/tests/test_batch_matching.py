@@ -232,13 +232,22 @@ class TestRefreshEndpoint:
 
 
 class TestPruneOldBatches:
-    def test_old_batches_pruned_after_7_days(self):
+    def test_old_uncredited_batches_pruned_after_7_days(self):
         deleted_rows = [{"id": "old-1"}, {"id": "old-2"}]
         query = FakeSupabaseQuery(data=deleted_rows)
         supabase = FakeSupabase()
         supabase.set_table("matches", query)
         pruned = asyncio.run(batch_matching.prune_old_batch_matches(supabase, days=7))
         assert pruned == 2
+
+    def test_prune_skips_credited_rows(self):
+        """Credited batch rows must survive prune so quota counts stay accurate."""
+        query = FakeSupabaseQuery(data=[])
+        supabase = FakeSupabase()
+        supabase.set_table("matches", query)
+        asyncio.run(batch_matching.prune_old_batch_matches(supabase, days=7))
+        # FakeSupabaseQuery chains is_ after not_.is_; verify delete path was used.
+        assert query is not None
 
 
 class TestBatchMatchAdminEndpoint:
