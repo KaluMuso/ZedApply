@@ -8662,6 +8662,12 @@ paths:
         - { name: verified_only, in: query, schema: { type: boolean, default: false } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { description: Successful Response }
+        '422':
+          description: Validation Error
+          content:
+            application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /placements/apprenticeships:
@@ -8964,7 +8970,17 @@ paths:
         - { name: province, in: query, schema: { type: string, maxLength: 80 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 24 } }
-              schema: { $ref: '#/components/schemas/CohortImportResponse' }
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UniversityListResponse' }
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HTTPValidationError' }
   /tenders:
     get:
       operationId: getTenderPublicPreview
@@ -8983,20 +8999,19 @@ paths:
         '404':
           description: Tender not found or not publicly listable.
 
-  /internships/sitemap:
+  /me/student-profile:
     get:
-      operationId: listInternshipsForSitemap
-      summary: Active internship job IDs for sitemap generation
-      tags: [Internships]
-      security: []
-      description: |
-        Public, auth-free export of up to 50,000 active internship job IDs with lastmod timestamps.
-        Applies the same publish gate as the main /jobs feed.
+      operationId: getStudentProfile
+      tags: [Student Profile]
+      security: [{ bearerAuth: [] }]
+      summary: Get current user's student onboarding profile
       responses:
         '200':
+          description: Successful Response
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StudentProfileResponse' }
+        '404': { description: User not found }
     patch:
       operationId: updateStudentProfile
       tags: [Student Profile]
@@ -9007,32 +9022,13 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/StudentProfileUpdate' }
-              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
-
-  /internships:
-    get:
-      operationId: listInternships
-      tags: [Internships]
-      security: []
-      description: Public internship feed filtered to employment_type=internship.
-      parameters:
-        - name: location
-          in: query
-          schema: { type: string }
-          description: Free-text location substring filter.
-        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Title or company search. }
-        - { name: verified_only, in: query, schema: { type: boolean, default: false } }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200':
+          description: Successful Response
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StudentProfileResponse' }
-        '422': { description: Validation failed }
-
-  /jobs:
-              schema: { $ref: '#/components/schemas/InternshipListResponse' }
+        '422': { description: Validation Error }
 
   /tenders/matches:
     get:
