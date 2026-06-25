@@ -41,6 +41,7 @@ type MoreLink = {
 };
 
 const MORE_LINKS: MoreLink[] = [
+  { href: "/internships", label: "Internships", icon: "briefcase" },
   { href: "/tenders", label: "Tenders", icon: "briefcase" },
   { href: "/dashboard", label: "Dashboard", icon: "home" },
   { href: "/profile", label: "Profile & CV", icon: "user" },

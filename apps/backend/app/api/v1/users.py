@@ -12,6 +12,7 @@ from app.schemas.application_status import (
     ApplicationStatusResponse,
     ApplicationStatusUpdate,
     SavedJobApplication,
+    SavedJobsList,
 )
 from app.schemas.data_rights import (
     ConsentRecordResponse,
@@ -19,7 +20,12 @@ from app.schemas.data_rights import (
     ConsentUpdateBody,
     ConsentUpdateResponse,
 )
-from app.schemas.saved_jobs import SavedJobsList
+from app.schemas.saved_searches import (
+    SavedSearch,
+    SavedSearchCreate,
+    SavedSearchListResponse,
+    SavedSearchUpdate,
+)
 from app.services.application_status import validate_status_transition
 from app.schemas.user import (
     AutoMatchPreferences,
@@ -399,3 +405,103 @@ async def record_consent(
         legal_doc_version=version,
     )
     return ConsentUpdateResponse(consent=record)
+
+
+def _row_to_saved_search(row: dict[str, Any]) -> SavedSearch:
+    return SavedSearch(
+        id=str(row["id"]),
+        name=str(row["name"]),
+        filters=row.get("filters") if isinstance(row.get("filters"), dict) else {},
+        created_at=row["created_at"],
+        updated_at=row.get("updated_at") or row["created_at"],
+    )
+
+
+@router.get("/me/saved-searches", response_model=SavedSearchListResponse)
+async def list_saved_searches(
+    user_id: str = Depends(get_current_user_id),
+    supabase=Depends(get_supabase),
+):
+    res = (
+        supabase.table("saved_searches")
+        .select("id, name, filters, created_at, updated_at")
+        .eq("user_id", user_id)
+        .order("updated_at", desc=True)
+        .limit(50)
+        .execute()
+    )
+    items = [_row_to_saved_search(r) for r in (res.data or []) if isinstance(r, dict)]
+    return SavedSearchListResponse(items=items)
+
+
+@router.post("/me/saved-searches", response_model=SavedSearch, status_code=201)
+async def create_saved_search(
+    body: SavedSearchCreate,
+    user_id: str = Depends(get_current_user_id),
+    supabase=Depends(get_supabase),
+):
+    now = datetime.now(timezone.utc).isoformat()
+    filters = body.filters.model_dump(exclude_none=True) if hasattr(body.filters, "model_dump") else dict(body.filters or {})
+    res = (
+        supabase.table("saved_searches")
+        .insert(
+            {
+                "user_id": user_id,
+                "name": body.name.strip(),
+                "filters": filters,
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=500, detail="Failed to save search.")
+    return _row_to_saved_search(res.data[0])
+
+
+@router.patch("/me/saved-searches/{search_id}", response_model=SavedSearch)
+async def update_saved_search(
+    search_id: UUID,
+    body: SavedSearchUpdate,
+    user_id: str = Depends(get_current_user_id),
+    supabase=Depends(get_supabase),
+):
+    patch: dict[str, Any] = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    if body.name is not None:
+        patch["name"] = body.name.strip()
+    if body.filters is not None:
+        patch["filters"] = (
+            body.filters.model_dump(exclude_none=True)
+            if hasattr(body.filters, "model_dump")
+            else dict(body.filters)
+        )
+    res = (
+        supabase.table("saved_searches")
+        .update(patch)
+        .eq("id", str(search_id))
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Saved search not found.")
+    return _row_to_saved_search(res.data[0])
+
+
+@router.delete("/me/saved-searches/{search_id}", status_code=204)
+async def delete_saved_search(
+    search_id: UUID,
+    user_id: str = Depends(get_current_user_id),
+    supabase=Depends(get_supabase),
+):
+    res = (
+        supabase.table("saved_searches")
+        .delete()
+        .eq("id", str(search_id))
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Saved search not found.")
+    return None
+

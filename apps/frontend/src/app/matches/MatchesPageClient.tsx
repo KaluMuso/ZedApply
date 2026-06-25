@@ -36,7 +36,9 @@ import { TailoredCvModal } from "@/components/matches/TailoredCvModal";
 import { CoverLetterMatchModal } from "@/components/matches/CoverLetterMatchModal";
 import { resolveMatchQuotaDisplay } from "@/lib/matchQuota";
 import { isClosedForMatchesFeed } from "@/lib/jobVisibility";
+import { resolveApplyAction } from "@/lib/applyLink";
 import { trackApplyClick } from "@/lib/trackApplyClick";
+import { analytics } from "@/lib/api";
 import { ApplyModal } from "@/components/jobs/ApplyModal";
 import { PushPermissionPrompt } from "@/components/notifications/PushPermissionPrompt";
 import { btnClass, surfaceCardClass, tagClass } from "@/lib/cn-ui";
@@ -94,6 +96,16 @@ export default function MatchesPageClient() {
   const [dismissFor, setDismissFor] = useState<MatchData | null>(null);
   const autoTriggeredRef = useRef(false);
   const deepLinkHandledRef = useRef(false);
+  const firstMatchTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (!token || !data?.matches?.length || firstMatchTrackedRef.current) return;
+    firstMatchTrackedRef.current = true;
+    void analytics.trackEvent(token, "first_match_shown", {
+      surface: "matches_page",
+      count: data.matches.length,
+    });
+  }, [token, data?.matches]);
 
   const loadMatches = useCallback(async (authToken: string, includeClosed = false) => {
     const [matchesRes, subRes, prefsRes, autoPrefsRes] = await Promise.allSettled([
@@ -814,7 +826,12 @@ export default function MatchesPageClient() {
               onApplyClick={() => {
                 setApplyJob(match.job);
                 if (token) {
-                  void trackApplyClick(token, match.job.id, "direct");
+                  const apply = resolveApplyAction(match.job);
+                  void trackApplyClick(
+                    token,
+                    match.job.id,
+                    apply?.applySource ?? "direct",
+                  );
                 }
               }}
               onTailorCvClick={() => setTailorFor(match)}

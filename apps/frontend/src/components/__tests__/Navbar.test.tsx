@@ -30,6 +30,10 @@ vi.mock("@/components/nav/InterviewPrepNav", () => ({
   InterviewPrepNav: () => <a href="/interview-prep">Interview Prep</a>,
 }));
 
+vi.mock("@/components/NotificationBell", () => ({
+  NotificationBell: () => <button type="button" aria-label="Notifications" />,
+}));
+
 vi.mock("@/lib/auth", () => ({
   useAuth: vi.fn(),
 }));
@@ -89,6 +93,7 @@ describe("Navbar primary navigation", () => {
     const labels = links.map((l) => l.textContent?.trim());
     expect(labels).toEqual([
       "Jobs",
+      "Internships",
       "Tenders",
       "Matches",
       "Applications",
@@ -141,6 +146,7 @@ describe("Navbar primary navigation", () => {
       .map((l) => l.textContent?.trim());
     expect(labels).toEqual([
       "Jobs",
+      "Internships",
       "Tenders",
       "Matches",
       "Pricing",
