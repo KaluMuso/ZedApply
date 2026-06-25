@@ -3134,3 +3134,157 @@ export const boosters = {
     }),
 };
 
+// ── Institutions (TVET / employer-facing institution portal) ──────────────────
+
+export interface InstitutionSummary {
+  id: string;
+  name: string;
+  slug: string;
+  institution_type: string;
+  province?: string | null;
+  is_active: boolean;
+}
+
+export interface InstitutionCohort {
+  id: string;
+  institution_id: string;
+  name: string;
+  label?: string | null;
+  program_type?: string | null;
+  graduation_date?: string | null;
+  status: string;
+  expected_headcount?: number | null;
+}
+
+// @openapi InstitutionMeResponse
+export interface InstitutionMe {
+  institution: InstitutionSummary;
+  my_role: string;
+  cohorts: InstitutionCohort[];
+}
+
+export interface CohortAnalytics {
+  cohort_id: string;
+  cohort_name: string;
+  total_students: number;
+  active_students: number;
+  graduated_students: number;
+  invited_students: number;
+  cv_uploaded: number;
+  first_match: number;
+  applied: number;
+  placed: number;
+  placement_rate: number | null;
+  apprenticeship_placed: number;
+  internship_placed: number;
+}
+
+export const institution = {
+  me: (token: string) => apiFetch<InstitutionMe>("/institutions/me", { token }),
+  cohortAnalytics: (token: string, cohortId: string) =>
+    apiFetch<CohortAnalytics>(`/institutions/cohorts/${cohortId}/analytics`, { token }),
+};
+
+export type InstitutionType =
+  | "teveta"
+  | "technical_college"
+  | "trade_school"
+  | "youth_resource_centre"
+  | "government_program"
+  | "nap_apprenticeship";
+
+export interface TrainingInstitution {
+  id: string;
+  name: string;
+  slug: string;
+  institution_type: InstitutionType;
+  province?: string | null;
+  district?: string | null;
+  programs: string[];
+  is_verified: boolean;
+}
+
+export interface InstitutionDashboardStats {
+  institution_id: string;
+  institution_name: string;
+  total_students: number;
+  placement_rate_pct: number;
+  matched_count: number;
+  placed_count: number;
+  employed_count: number;
+  pending_count: number;
+  avg_time_to_placement_days?: number | null;
+  top_trades: Array<{ name: string; count: number }>;
+  sector_demand: Array<{ name: string; count: number }>;
+}
+
+export interface CohortImportResult {
+  import_id: string;
+  cohort_id: string;
+  status: string;
+  row_count: number;
+  processed_count: number;
+  error_count: number;
+  errors: string[];
+}
+
+export const institutionsApi = {
+  list: (params?: { institution_type?: InstitutionType; province?: string; verified_only?: boolean }) => {
+    const q = new URLSearchParams();
+    if (params?.institution_type) q.set("institution_type", params.institution_type);
+    if (params?.province) q.set("province", params.province);
+    if (params?.verified_only) q.set("verified_only", "true");
+    const qs = q.toString();
+    return apiFetch<{ items: TrainingInstitution[]; total: number }>(
+      `/institutions${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  dashboard: (token: string) =>
+    apiFetch<InstitutionDashboardStats>("/institutions/me/dashboard", { token }),
+
+  cohorts: (token: string) =>
+    apiFetch<InstitutionCohort[]>("/institutions/me/cohorts", { token }),
+
+  createCohort: (
+    token: string,
+    body: { name: string; program_name?: string; graduation_year?: number; expected_size?: number },
+  ) =>
+    apiFetch<InstitutionCohort>("/institutions/me/cohorts", {
+      method: "POST",
+      token,
+      body,
+    }),
+
+  importCohortCsv: (token: string, cohortId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiFetch<CohortImportResult>(`/institutions/me/cohorts/${cohortId}/import`, {
+      method: "POST",
+      token,
+      body: form,
+    });
+  },
+
+  onboardCohort: (token: string, cohortId: string) =>
+    apiFetch<{ processed: number; errors: string[] }>(
+      `/institutions/me/cohorts/${cohortId}/onboard`,
+      { method: "POST", token },
+    ),
+};
+
+// ── Apprenticeships ────────────────────────────────────────────────────────────
+
+export const apprenticeshipsApi = {
+  list: (params?: { location?: string; employment_type?: string; offset?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.location) q.set("location", params.location);
+    if (params?.employment_type) q.set("employment_type", params.employment_type);
+    if (params?.offset != null) q.set("offset", String(params.offset));
+    if (params?.limit != null) q.set("limit", String(params.limit));
+    const qs = q.toString();
+    return apiFetch<{ items: Array<Record<string, unknown>>; next_offset?: number | null; total?: number | null }>(
+      `/apprenticeships${qs ? `?${qs}` : ""}`,
+    );
+  },
+};
