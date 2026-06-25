@@ -5,9 +5,8 @@
     "n8nWorkflowId": "TPDJ5S1HaRKZTdb1",
     "requiredEnv": [
       "OPENROUTER_API_KEY",
-      "WAHA_API_URL",
-      "WAHA_API_KEY",
-      "ADMIN_ALERT_PHONE",
+      "FASTAPI_URL",
+      "INGEST_API_KEY",
       "OPENROUTER_MODEL"
     ]
   },
@@ -107,25 +106,19 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.WAHA_API_URL }}/api/sendText",
+        "url": "={{ ($env.FASTAPI_URL || $env.ZEDCV_API_URL) + '/api/v1/admin/whatsapp/operator-alert' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $env.WAHA_API_KEY }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
+            { "name": "INGEST_API_KEY", "value": "={{ $env.INGEST_API_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ chatId: String($env.ADMIN_ALERT_PHONE || '').replace('+', '') + '@c.us', text: 'Bwana escalation from user ' + ($json.user_name || $json.user_id) + ': ' + $json.message, session: 'default' }) }}"
+        "jsonBody": "={{ JSON.stringify({ text: 'Bwana escalation from user ' + ($json.user_name || $json.user_id) + ': ' + $json.message, message_type: 'bwana_escalation', wait: false }) }}"
       },
-      "name": "WhatsApp Kaluba",
+      "name": "Queue Escalation Alert",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
@@ -242,7 +235,7 @@
       "main": [
         [
           {
-            "node": "WhatsApp Kaluba",
+            "node": "Queue Escalation Alert",
             "type": "main",
             "index": 0
           }
@@ -256,7 +249,7 @@
         ]
       ]
     },
-    "WhatsApp Kaluba": {
+    "Queue Escalation Alert": {
       "main": [
         [
           {

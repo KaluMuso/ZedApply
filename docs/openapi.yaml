@@ -114,6 +114,23 @@ components:
         dead_letter: { type: integer }
         errors: { type: integer }
 
+    OperatorAlertRequest:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 4000 }
+        message_type: { type: string, default: operator_alert }
+        idempotency_key: { type: string, nullable: true }
+        wait: { type: boolean, default: true }
+
+    OperatorAlertResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        queue_id: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [queued, sent] }
+        waha_message_id: { type: string, nullable: true }
+
     PushSubscriptionKeys:
       type: object
       required: [p256dh, auth]
@@ -5012,6 +5029,24 @@ paths:
                   reachable: { type: boolean }
                   alert_sent: { type: boolean }
                   checked_at: { type: string, format: date-time }
+
+  /admin/whatsapp/operator-alert:
+    post:
+      operationId: adminWhatsAppOperatorAlert
+      summary: Queue an operator/admin WhatsApp alert (n8n Sentry, error handler)
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OperatorAlertRequest' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperatorAlertResponse' }
+        '401': { description: Unauthorized }
 
   /admin/stats:
     get:

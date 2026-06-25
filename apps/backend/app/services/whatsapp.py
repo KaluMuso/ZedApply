@@ -2,6 +2,8 @@
 import asyncio
 import logging
 import httpx
+from typing import Any
+
 from app.core.config import get_settings
 from app.core.deps import get_supabase
 from app.services.notification_queue.enqueue import enqueue_notification
@@ -19,6 +21,7 @@ async def send_whatsapp_message(
     priority: int = 50,
     wait: bool = True,
     idempotency_key: str | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> dict:
     """Enqueue then dispatch a 1:1 WhatsApp message via the central queue."""
     supabase = get_supabase()
@@ -30,10 +33,38 @@ async def send_whatsapp_message(
         user_id=user_id,
         priority=priority,
         idempotency_key=idempotency_key,
+        metadata=metadata,
     )
     if not wait:
         return {"queued": True, "queue_id": queue_id}
     return await wait_for_queue_delivery(supabase, queue_id, timeout_seconds=45.0)
+
+
+async def queue_operator_alert(
+    text: str,
+    *,
+    message_type: str = "operator_alert",
+    idempotency_key: str | None = None,
+    wait: bool = True,
+) -> dict:
+    """Queue a high-priority admin/operator WhatsApp alert."""
+    from app.services.admin_alerts import send_admin_whatsapp
+
+    if wait:
+        return await send_admin_whatsapp(text)
+    from app.services.notification_queue.enqueue import admin_chat_id_from_settings, enqueue_notification
+
+    supabase = get_supabase()
+    settings = get_settings()
+    queue_id = await enqueue_notification(
+        supabase,
+        body=text,
+        message_type=message_type,
+        admin_chat_id=admin_chat_id_from_settings(settings),
+        priority=95,
+        idempotency_key=idempotency_key,
+    )
+    return {"queued": True, "queue_id": queue_id}
 
 
 async def send_whatsapp_otp(phone: str, code: str) -> dict:

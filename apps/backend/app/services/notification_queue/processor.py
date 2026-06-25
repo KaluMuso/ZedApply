@@ -19,6 +19,7 @@ from app.services.notification_queue.constants import (
     STATUS_PROCESSING,
     STATUS_SENT,
 )
+from app.services.notification_queue.hooks import run_post_send_hooks
 from app.services.notification_queue.waha_client import waha_send_text
 
 logger = logging.getLogger(__name__)
@@ -182,6 +183,7 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
             status=RECEIPT_SENT,
             raw_payload=response,
         )
+        await run_post_send_hooks(supabase, row)
         return {"status": "sent", "queue_id": queue_id, "waha_message_id": waha_id}
     except Exception as exc:
         error = str(exc)

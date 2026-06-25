@@ -170,9 +170,9 @@ Non-retryable errors (e.g. HTTP 4xx) go to dead letter immediately.
 
 ---
 
-## Remaining follow-ups (not in this PR)
+## Remaining follow-ups
 
-1. Migrate n8n direct WAHA workflows to backend admin endpoints
-2. Referral broadcast: add tier + quiet-hours gating
-3. Record `user_notifications` dedup from queue `sent` hook (for `wait=False` batch mode)
+1. ~~Migrate n8n direct WAHA workflows to backend admin endpoints~~ **Done** — `sentry_whatsapp_alert`, `error_handler`, `behavioral_social_hooks_daily`, `bwana_chat_pipeline` now call `POST /admin/whatsapp/operator-alert`
+2. ~~Referral broadcast: add tier + quiet-hours gating~~ **Done** — uses `wants_whatsapp_digest` + `user_in_quiet_hours`
+3. ~~Batch `wait=False` with post-send hooks~~ **Done** — retention/growth/referral use async queue; `hooks.py` logs `channel_publish_log` on successful send
 4. Deprecate redundant `delivery_retry.py` for WhatsApp (queue owns retries now)

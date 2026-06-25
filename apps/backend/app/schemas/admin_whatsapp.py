@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, Field
 
 
 class AdminWhatsAppReceiptsToday(BaseModel):
@@ -59,3 +59,17 @@ class AdminWhatsAppQueueDrainResult(BaseModel):
     retry_scheduled: int = 0
     dead_letter: int = 0
     errors: int = 0
+
+
+class OperatorAlertRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4000)
+    message_type: str = Field(default="operator_alert", max_length=64)
+    idempotency_key: str | None = Field(default=None, max_length=200)
+    wait: bool = True
+
+
+class OperatorAlertResponse(BaseModel):
+    ok: bool = True
+    queue_id: str | None = None
+    status: str
+    waha_message_id: str | None = None

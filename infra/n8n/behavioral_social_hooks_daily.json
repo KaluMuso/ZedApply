@@ -5,7 +5,7 @@
     "recommendedActive": false,
     "deprecated": true,
     "replacedBy": "behavioral_content_engine_v2.json",
-    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "WAHA_API_URL", "WAHA_API_KEY", "ADMIN_ALERT_PHONE"],
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },
   "settings": { "executionOrder": "v1" },
@@ -23,7 +23,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"],\n    wahaUrl: $env[\"WAHA_API_URL\"],\n    wahaKey: $env[\"WAHA_API_KEY\"],\n    adminPhone: $env[\"ADMIN_ALERT_PHONE\"]\n  }\n}];"
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"] || $env[\"ZEDCV_API_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"]\n  }\n}];"
       },
       "name": "Load cron env",
       "type": "n8n-nodes-base.code",
@@ -50,7 +50,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst hooks = data.social_hooks || [];\nconst lines = ['ZedApply daily social hooks:', '', ...hooks.map((h, i) => `${i + 1}. ${h}`)];\nif (hooks.length === 0) {\n  lines.push('No hooks today — check growth-insights API.');\n}\nlines.push('', 'Post to WhatsApp Channel + Facebook Groups, link: https://www.zedapply.com/jobs');\nreturn [{ json: { message: lines.join('\\n'), adminPhone: $('Load cron env').item.json.adminPhone, wahaUrl: $('Load cron env').item.json.wahaUrl, wahaKey: $('Load cron env').item.json.wahaKey } }];"
+        "jsCode": "const data = $input.first().json;\nconst hooks = data.social_hooks || [];\nconst lines = ['ZedApply daily social hooks:', '', ...hooks.map((h, i) => `${i + 1}. ${h}`)];\nif (hooks.length === 0) {\n  lines.push('No hooks today — check growth-insights API.');\n}\nlines.push('', 'Post to WhatsApp Channel + Facebook Groups, link: https://www.zedapply.com/jobs');\nconst env = $('Load cron env').item.json;\nreturn [{ json: { text: lines.join('\\n'), fastapiUrl: env.fastapiUrl, ingestKey: env.ingestKey } }];"
       },
       "name": "Format Hooks",
       "type": "n8n-nodes-base.code",
@@ -60,18 +60,19 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $json.wahaUrl }}/api/sendText",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/whatsapp/operator-alert",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Api-Key", "value": "={{ $json.wahaKey }}" }
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "Content-Type", "value": "application/json" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'default', chatId: $json.adminPhone + '@c.us', text: $json.message }) }}"
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, message_type: 'behavioral_hooks', wait: false }) }}"
       },
-      "name": "Notify Operator (WAHA)",
+      "name": "Notify Operator (queue)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [336, 0]
@@ -88,7 +89,7 @@
       "main": [[{ "node": "Format Hooks", "type": "main", "index": 0 }]]
     },
     "Format Hooks": {
-      "main": [[{ "node": "Notify Operator (WAHA)", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Notify Operator (queue)", "type": "main", "index": 0 }]]
     }
   }
 }

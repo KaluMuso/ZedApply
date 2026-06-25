@@ -1,12 +1,8 @@
 {
   "name": "Zed CV - Sentry Alert to WhatsApp",
   "meta": {
-    "description": "Receives Sentry issue-alert webhooks and forwards a short summary to the operator via WAHA sendText. Secrets via n8n env only.",
-    "requiredEnv": [
-      "WAHA_API_URL",
-      "WAHA_API_KEY",
-      "ADMIN_ALERT_PHONE"
-    ]
+    "description": "Receives Sentry issue-alert webhooks and queues an operator WhatsApp via the backend notification queue (no direct WAHA).",
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"]
   },
   "settings": {
     "executionOrder": "v1"
@@ -27,7 +23,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json;\nconst body = raw.body ?? raw;\n\nfunction pick(...vals) {\n  for (const v of vals) {\n    if (v !== undefined && v !== null && String(v).trim() !== '') return v;\n  }\n  return '';\n}\n\nconst issue = body.data?.issue ?? body.issue ?? {};\nconst event = body.data?.event ?? body.event ?? {};\n\nconst title = pick(\n  issue.title,\n  body.message,\n  event.title,\n  event.message,\n  body.culprit,\n  'Sentry alert'\n);\nconst level = pick(issue.level, body.level, event.level, 'error');\nconst project = pick(\n  issue.project?.name,\n  body.project_name,\n  body.project,\n  issue.project?.slug,\n  'unknown'\n);\nconst url = pick(\n  issue.web_url,\n  issue.permalink,\n  body.url,\n  event.web_url,\n  ''\n);\nconst rule = pick(\n  body.triggering_rules?.[0],\n  body.data?.triggered_rule,\n  body.action,\n  'alert'\n);\nconst env = pick(event.environment, body.environment, issue.environment, '');\n\nconst lines = [\n  `🚨 Sentry ${level}`,\n  `Project: ${project}`,\n  `Rule: ${rule}`,\n  title.slice(0, 280),\n];\nif (env) lines.push(`Env: ${env}`);\nif (url) lines.push(url);\n\nconst phone = String($env.ADMIN_ALERT_PHONE || '').trim();\nif (!phone) {\n  throw new Error('ADMIN_ALERT_PHONE is not set in n8n env');\n}\n\nreturn [{\n  json: {\n    text: lines.join('\\n'),\n    chatId: phone.replace('+', '') + '@c.us',\n    wahaUrl: $env.WAHA_API_URL,\n    wahaKey: $env.WAHA_API_KEY,\n  }\n}];"
+        "jsCode": "const raw = $input.first().json;\nconst body = raw.body ?? raw;\n\nfunction pick(...vals) {\n  for (const v of vals) {\n    if (v !== undefined && v !== null && String(v).trim() !== '') return v;\n  }\n  return '';\n}\n\nconst issue = body.data?.issue ?? body.issue ?? {};\nconst event = body.data?.event ?? body.event ?? {};\n\nconst title = pick(\n  issue.title,\n  body.message,\n  event.title,\n  event.message,\n  body.culprit,\n  'Sentry alert'\n);\nconst level = pick(issue.level, body.level, event.level, 'error');\nconst project = pick(\n  issue.project?.name,\n  body.project_name,\n  body.project,\n  issue.project?.slug,\n  'unknown'\n);\nconst url = pick(\n  issue.web_url,\n  issue.permalink,\n  body.url,\n  event.web_url,\n  ''\n);\nconst rule = pick(\n  body.triggering_rules?.[0],\n  body.data?.triggered_rule,\n  body.action,\n  'alert'\n);\nconst env = pick(event.environment, body.environment, issue.environment, '');\nconst issueId = pick(issue.id, body.id, event.event_id, '');\n\nconst lines = [\n  `🚨 Sentry ${level}`,\n  `Project: ${project}`,\n  `Rule: ${rule}`,\n  title.slice(0, 280),\n];\nif (env) lines.push(`Env: ${env}`);\nif (url) lines.push(url);\n\nreturn [{\n  json: {\n    text: lines.join('\\n'),\n    message_type: 'sentry_alert',\n    idempotency_key: issueId ? `sentry/${issueId}` : undefined,\n    fastapiUrl: $env.FASTAPI_URL || $env.ZEDCV_API_URL,\n    ingestKey: $env.INGEST_API_KEY,\n  }\n}];"
       },
       "name": "Format Alert Message",
       "type": "n8n-nodes-base.code",
@@ -37,25 +33,19 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $json.wahaUrl }}/api/sendText",
+        "url": "={{ $json.fastapiUrl }}/api/v1/admin/whatsapp/operator-alert",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $json.wahaKey }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
+            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
+            { "name": "Content-Type", "value": "application/json" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ chatId: $json.chatId, text: $json.text, session: 'default' }) }}"
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, message_type: $json.message_type, idempotency_key: $json.idempotency_key, wait: false }) }}"
       },
-      "name": "WhatsApp Operator",
+      "name": "Queue Operator Alert",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [0, 160]
@@ -76,9 +66,9 @@
       "main": [[{ "node": "Format Alert Message", "type": "main", "index": 0 }]]
     },
     "Format Alert Message": {
-      "main": [[{ "node": "WhatsApp Operator", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Queue Operator Alert", "type": "main", "index": 0 }]]
     },
-    "WhatsApp Operator": {
+    "Queue Operator Alert": {
       "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]]
     }
   }

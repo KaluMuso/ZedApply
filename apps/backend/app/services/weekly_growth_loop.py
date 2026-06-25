@@ -97,8 +97,16 @@ async def run_weekly_whatsapp_growth_loop(supabase: Client) -> dict[str, int]:
             f"\nYour invites: {stats['invites']} · Paid conversions: {stats['paid']}"
         )
         try:
-            await send_whatsapp_message(phone, base_msg + extra)
-            sent += 1
+            result = await send_whatsapp_message(
+                phone,
+                base_msg + extra,
+                message_type="weekly_growth",
+                user_id=str(uid),
+                wait=False,
+                idempotency_key=f"weekly_growth/{uid}/{now.strftime('%G-W%V')}",
+            )
+            if result.get("queued") or result.get("status") == "sent":
+                sent += 1
         except Exception as exc:
             failed += 1
             record_automation_failure(supabase, METRIC, str(exc))

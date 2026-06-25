@@ -12,6 +12,7 @@ from app.services.automation_metrics import record_automation_failure, record_au
 from app.services.daily_digest import _delivery_phone, _display_name
 from app.services.email import _send
 from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
+from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_whatsapp_message
 
 logger = logging.getLogger(__name__)
@@ -56,6 +57,7 @@ async def run_retention_nudges(supabase: Client) -> dict[str, int]:
     sent = skipped = failed = 0
     app_url = settings.app_url.rstrip("/")
     today = datetime.now(timezone.utc).date().isoformat()
+    now = datetime.now(timezone.utc)
 
     for days in INACTIVITY_THRESHOLDS:
         cutoff = _inactive_cutoff(days)
@@ -64,7 +66,8 @@ async def run_retention_nudges(supabase: Client) -> dict[str, int]:
             .select(
                 "id, email, full_name, phone, whatsapp_number, whatsapp_verified, "
                 "preferred_notification_channel, subscription_tier, referral_code, "
-                "last_active_at, email_notifications_enabled"
+                "last_active_at, email_notifications_enabled, "
+                "quiet_hours_start, quiet_hours_end, display_timezone"
             )
             .eq("is_active", True)
             .lt("last_active_at", cutoff)
@@ -97,10 +100,33 @@ async def run_retention_nudges(supabase: Client) -> dict[str, int]:
 
             try:
                 delivered = False
+                via_whatsapp = False
                 phone = _delivery_phone(user)
                 if phone and wants_whatsapp_digest(user):
-                    await send_whatsapp_message(phone, text)
-                    delivered = True
+                    if user_in_quiet_hours(user, now):
+                        skipped += 1
+                        continue
+                    via_whatsapp = True
+                    result = await send_whatsapp_message(
+                        phone,
+                        text,
+                        message_type=kind,
+                        user_id=uid,
+                        wait=False,
+                        idempotency_key=f"retention/{uid}/{days}/{today}",
+                        metadata={
+                            "post_send": {
+                                "type": "channel_publish_log",
+                                "payload": {
+                                    "channel": "whatsapp_channel",
+                                    "publish_kind": "retention",
+                                    "success": True,
+                                    "payload_preview": tag,
+                                },
+                            }
+                        },
+                    )
+                    delivered = bool(result.get("queued") or result.get("status") == "sent")
                 elif wants_email_digest(user):
                     email = (user.get("email") or "").strip()
                     if email:
@@ -112,14 +138,15 @@ async def run_retention_nudges(supabase: Client) -> dict[str, int]:
                         )
                 if delivered:
                     sent += 1
-                    supabase.table("channel_publish_log").insert(
-                        {
-                            "channel": "whatsapp_channel",
-                            "publish_kind": "retention",
-                            "success": True,
-                            "payload_preview": tag,
-                        }
-                    ).execute()
+                    if not via_whatsapp:
+                        supabase.table("channel_publish_log").insert(
+                            {
+                                "channel": "whatsapp_channel",
+                                "publish_kind": "retention",
+                                "success": True,
+                                "payload_preview": tag,
+                            }
+                        ).execute()
                 else:
                     skipped += 1
             except Exception as exc:
