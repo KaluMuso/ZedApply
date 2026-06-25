@@ -52,7 +52,7 @@ export default function InternshipCategoryPage({ params }: Props) {
   const category = getInternshipCategoryHub(params.category);
   if (!category) notFound();
 
-  const shellHub = toOpportunityHub(hub);
+  const shellHub = toOpportunityHub(category);
 
   return (
     <SeoHubShell
@@ -60,7 +60,7 @@ export default function InternshipCategoryPage({ params }: Props) {
       breadcrumbs={[
         { name: "Home", path: "/" },
         { name: "Internships", path: "/internships" },
-        { name: hub.title, path: `/internships/${hub.slug}` },
+        { name: category.title, path: `/internships/${category.slug}` },
       ]}
     >
       <Suspense fallback={null}>
