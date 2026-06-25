@@ -6,7 +6,7 @@ export const revalidate = 3600;
 export async function GET() {
   const entries = getAllHubSitemapEntries();
   const xml = buildSitemapXml(
-    entries.map((entry) => ({
+    getAllHubSitemapEntries().map((entry) => ({
       url: entry.url,
       changefreq: entry.changeFrequency,
       priority: entry.priority,

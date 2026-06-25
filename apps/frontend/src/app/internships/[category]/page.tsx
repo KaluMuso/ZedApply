@@ -49,8 +49,8 @@ export function generateMetadata({ params }: Props): Metadata {
 }
 
 export default function InternshipCategoryPage({ params }: Props) {
-  const hub = getInternshipCategoryHub(params.category);
-  if (!hub) notFound();
+  const category = getInternshipCategoryHub(params.category);
+  if (!category) notFound();
 
   const shellHub = toOpportunityHub(hub);
 
@@ -66,7 +66,7 @@ export default function InternshipCategoryPage({ params }: Props) {
       <Suspense fallback={null}>
         <JobsPageClient
           initialEmploymentType="internship"
-          initialSearchQuery={hub.searchTerm}
+          initialSearchQuery={category.searchTerm}
           initialSort="recent"
         />
       </Suspense>

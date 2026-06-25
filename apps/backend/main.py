@@ -36,6 +36,11 @@ from app.api.v1 import (
     business_profile,
     student_verification,
     admin_student_verifications,
+    institutions,
+    institution_portal,
+    admin_institutions,
+    apprenticeships,
+    employer_cohorts,
     internships,
     companies,
     procurement_sources,
@@ -118,6 +123,11 @@ def create_app() -> FastAPI:
     application.include_router(business_profile.router, prefix="/api/v1")
     application.include_router(student_verification.router, prefix="/api/v1")
     application.include_router(admin_student_verifications.router, prefix="/api/v1")
+    application.include_router(institutions.router, prefix="/api/v1")
+    application.include_router(institution_portal.router, prefix="/api/v1")
+    application.include_router(admin_institutions.router, prefix="/api/v1")
+    application.include_router(apprenticeships.router, prefix="/api/v1")
+    application.include_router(employer_cohorts.router, prefix="/api/v1")
     application.include_router(companies.router, prefix="/api/v1")
     application.include_router(procurement_sources.router, prefix="/api/v1")
     application.include_router(admin_companies.router, prefix="/api/v1")
@@ -150,6 +160,7 @@ def create_app() -> FastAPI:
         admin_review_jobs,
         admin_review_jobs_bulk,
         admin_scrape,
+        admin_seo,
         admin_skills,
         admin_whatsapp,
         growth_automation,
@@ -163,7 +174,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_automation.router, prefix="/api/v1")
     application.include_router(admin_growth.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
-    application.include_router(admin_whatsapp.router, prefix="/api/v1")
+    application.include_router(admin_seo.router, prefix="/api/v1")
     application.include_router(admin_referrals.router, prefix="/api/v1")
     application.include_router(admin_review_jobs.router, prefix="/api/v1")
     application.include_router(admin_review_jobs_bulk.router, prefix="/api/v1")

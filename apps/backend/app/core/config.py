@@ -189,6 +189,12 @@ class Settings(BaseSettings):
     contact_email: str = "convergeozambia@gmail.com"
     app_url: str = "https://zedapply.com"
 
+    # Google Search Console (read-only service account for indexation monitoring).
+    # JSON key contents as a single-line env var. Add the service account email
+    # as a Full user in GSC for the property matching GSC_SITE_URL.
+    gsc_service_account_json: str = ""
+    gsc_site_url: str = "https://www.zedapply.com/"
+
     # Web Push (VAPID) — private key on OCI; public key on Vercel (NEXT_PUBLIC_*).
     vapid_private_key: str = ""
     vapid_public_key: str = ""

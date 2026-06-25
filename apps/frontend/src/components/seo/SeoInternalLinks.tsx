@@ -40,6 +40,8 @@ export function SeoInternalLinks({
         href: `/jobs/${locationSlug}/${ind.slug}`,
         label: `${industryLabel(ind)} in ${locName}`,
       }));
+    const indTitle =
+      SEO_INDUSTRIES.find((i) => i.slug === industrySlug)?.title ?? industrySlug;
     const otherLocations = SEO_LOCATIONS.filter((l) => l.slug !== locationSlug)
       .slice(0, 6)
       .map((loc) => ({
