@@ -8710,6 +8710,47 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InstitutionPublic' }
+  /admin/institutions/{institution_id}/admins/{target_user_id}:
+    post:
+      tags: [Admin Institutions]
+      summary: Assign institution admin role to user
+      security: [{ bearerAuth: [] }]
+      operationId: assign_institution_admin
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: target_user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [owner, admin, coordinator, viewer]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
+  /admin/institutions/{institution_id}/verify:
+    post:
+      tags: [Admin Institutions]
+      summary: Mark training institution as verified
+      security: [{ bearerAuth: [] }]
+      operationId: verify_institution
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { type: object }
   /admin/institutions/{institution_id}/cohorts:
     post:
       tags: [Admin Institutions]
@@ -9275,6 +9316,22 @@ paths:
                     items:
                       $ref: '#/components/schemas/TrainingInstitutionRow'
                   total: { type: integer }
+  /institutions/{institution_id}:
+    get:
+      tags: [Institutions]
+      summary: Get training institution by ID
+      operationId: get_training_institution
+      parameters:
+        - name: institution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingInstitutionRow' }
+        '404': { description: Institution not found }
   /institutions/me/dashboard:
     get:
       tags: [Institution Portal]
@@ -9290,6 +9347,67 @@ paths:
                 $ref: '#/components/schemas/InstitutionDashboardStats'
         '403':
           description: Not an institution admin
+  /institutions/me/demand-gaps:
+    get:
+      tags: [Institution Portal]
+      summary: Employer demand gaps for institution programs
+      security: [{ bearerAuth: [] }]
+      operationId: get_institution_demand_gaps
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+  /institutions/me/cohorts:
+    get:
+      tags: [Institution Portal]
+      summary: List institution cohorts
+      security: [{ bearerAuth: [] }]
+      operationId: list_institution_portal_cohorts
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InstitutionCohortRow' }
+    post:
+      tags: [Institution Portal]
+      summary: Create institution cohort
+      security: [{ bearerAuth: [] }]
+      operationId: create_institution_portal_cohort
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CohortCreateBody' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InstitutionCohortRow' }
+  /institutions/me/cohorts/{cohort_id}/members:
+    get:
+      tags: [Institution Portal]
+      summary: List cohort members (institution portal)
+      security: [{ bearerAuth: [] }]
+      operationId: list_institution_portal_cohort_members
+      parameters:
+        - name: cohort_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CohortMemberRow' }
+        '404': { description: Cohort not found }
   /institutions/me/cohorts/{cohort_id}/import:
     post:
       tags: [Institution Portal]
@@ -9359,6 +9477,19 @@ paths:
         '200':
           description: Apprenticeship feed
   /employers/cohorts/requests:
+    get:
+      tags: [Employer Cohorts]
+      summary: List employer cohort requests
+      security: [{ bearerAuth: [] }]
+      operationId: list_employer_cohort_requests
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
     post:
       tags: [Employer Cohorts]
       summary: Request a student cohort
@@ -9382,6 +9513,52 @@ paths:
       responses:
         '201':
           description: Request created
+  /employers/cohorts/shortlist:
+    get:
+      tags: [Employer Cohorts]
+      summary: List employer talent shortlist
+      security: [{ bearerAuth: [] }]
+      operationId: list_employer_cohort_shortlist
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+    post:
+      tags: [Employer Cohorts]
+      summary: Add cohort student to employer shortlist
+      security: [{ bearerAuth: [] }]
+      operationId: shortlist_cohort_student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployerShortlistBody' }
+      responses:
+        '201':
+          description: Shortlisted
+  /employers/cohorts/talent-pools:
+    get:
+      tags: [Employer Cohorts]
+      summary: Browse anonymised cohort talent pools
+      security: [{ bearerAuth: [] }]
+      operationId: browse_employer_talent_pools
+      parameters:
+        - name: trade
+          in: query
+          schema: { type: string, nullable: true }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+                  total: { type: integer }
   /admin/institutions:
     post:
       tags: [Admin Institutions]
