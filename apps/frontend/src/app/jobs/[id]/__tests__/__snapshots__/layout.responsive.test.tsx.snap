@@ -437,7 +437,7 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
               aria-label="Share on WhatsApp"
               class="share-btn"
               data-plausible-event-name="job_share_whatsapp"
-              href="https://wa.me/?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://wa.me/?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -462,7 +462,7 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
               aria-label="Share on LinkedIn"
               class="share-btn"
               data-plausible-event-name="job_share_linkedin"
-              href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -487,7 +487,7 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
               aria-label="Share on Facebook"
               class="share-btn"
               data-plausible-event-name="job_share_facebook"
-              href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -512,7 +512,7 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
               aria-label="Share on X"
               class="share-btn"
               data-plausible-event-name="job_share_twitter"
-              href="https://twitter.com/intent/tweet?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1&url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://twitter.com/intent/tweet?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial&url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -1049,7 +1049,7 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
               aria-label="Share on WhatsApp"
               class="share-btn"
               data-plausible-event-name="job_share_whatsapp"
-              href="https://wa.me/?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://wa.me/?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -1074,7 +1074,7 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
               aria-label="Share on LinkedIn"
               class="share-btn"
               data-plausible-event-name="job_share_linkedin"
-              href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -1099,7 +1099,7 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
               aria-label="Share on Facebook"
               class="share-btn"
               data-plausible-event-name="job_share_facebook"
-              href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -1124,7 +1124,7 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
               aria-label="Share on X"
               class="share-btn"
               data-plausible-event-name="job_share_twitter"
-              href="https://twitter.com/intent/tweet?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1&url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1"
+              href="https://twitter.com/intent/tweet?text=Software%20Engineer%20%E2%80%94%20ACME%20Zambia%20%C2%B7%20Lusaka%0A%0AView%20on%20ZedApply%3A%20https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial&url=https%3A%2F%2Fwww.zedapply.com%2Fjobs%2Fj1%3Futm_source%3Djob_share%26utm_medium%3Dsocial"
               rel="noopener noreferrer"
               target="_blank"
             >

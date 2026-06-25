@@ -11,11 +11,19 @@ export function jobPermalink(jobId: string): string {
   return `${SITE_URL}/jobs/${jobId}`;
 }
 
+/** Permalink with UTM params for outbound social / WhatsApp shares. */
+export function jobShareUrl(jobId: string): string {
+  const url = new URL(jobPermalink(jobId));
+  url.searchParams.set("utm_source", "job_share");
+  url.searchParams.set("utm_medium", "social");
+  return url.toString();
+}
+
 /** Plain-text blurb for WhatsApp / native share sheets. */
 export function buildJobShareText(job: JobShareInput): string {
   const where = [job.company, job.location].filter(Boolean).join(" · ");
   const headline = where ? `${job.title} — ${where}` : job.title;
-  return `${headline}\n\nView on ZedApply: ${jobPermalink(job.id)}`;
+  return `${headline}\n\nView on ZedApply: ${jobShareUrl(job.id)}`;
 }
 
 export function buildLinkedInShareUrl(url: string): string {

@@ -453,6 +453,14 @@ async def verify_otp(
                 "tier": "free",
                 "status": "active",
             }).execute()
+        from app.services.analytics_events import record_event
+
+        record_event(
+            supabase,
+            event="signup_completed",
+            user_id=user_id,
+            properties={"channel": "email" if body.email else "whatsapp"},
+        )
         user_row = {
             "email": str(body.email),
             "full_name": body.full_name.strip() if body.full_name else None,

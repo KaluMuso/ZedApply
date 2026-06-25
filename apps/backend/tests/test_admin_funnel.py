@@ -1,6 +1,6 @@
 """F3: GET /admin/funnel aggregates the activation funnel.
 
-registered (users.created_at) → cv_uploaded → first_match_shown → apply_click
+registered (users.created_at) → signup_completed → cv_uploaded → first_match_shown → apply_click
 (analytics_events). The FakeSupabaseQuery doesn't filter on .eq(), so each
 event read returns the same rows here — we assert the wiring and shape, not
 per-event filtering (covered implicitly by the live query in prod).
@@ -46,6 +46,7 @@ def test_funnel_returns_steps(client, admin_headers, fake_supabase):
     steps = body["steps"]
     assert [s["step"] for s in steps] == [
         "registered",
+        "signup_completed",
         "cv_uploaded",
         "first_match_shown",
         "apply_click",

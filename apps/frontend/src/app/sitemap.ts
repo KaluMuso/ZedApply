@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
+import {
+  SEO_CATEGORY_LANDINGS,
+  SEO_LOCATION_LANDINGS,
+} from "@/lib/seo-landing-pages";
 
 // Primary sitemap lists brand/static pages only. Per-entity child sitemaps
 // live at /sitemap/jobs.xml, /sitemap/companies.xml, etc. and are linked
 // from robots.txt so crawlers discover jobs, employers, tenders, and
 // internships without one 50k-entry monolith.
-
-import { LOCATION_HUBS, CATEGORY_HUBS } from "@/lib/seo-hubs";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
@@ -101,17 +103,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.3,
     },
-    ...LOCATION_HUBS.map((hub) => ({
-      url: `${BASE_URL}/jobs/location/${hub.slug}`,
+    ...SEO_LOCATION_LANDINGS.map((entry) => ({
+      url: `${BASE_URL}/jobs/location/${entry.slug}`,
       lastModified: now,
-      changeFrequency: "daily" as const,
+      changeFrequency: "weekly" as const,
       priority: 0.75,
     })),
-    ...CATEGORY_HUBS.map((hub) => ({
-      url: `${BASE_URL}/jobs/category/${hub.slug}`,
+    ...SEO_CATEGORY_LANDINGS.map((entry) => ({
+      url: `${BASE_URL}/jobs/category/${entry.slug}`,
       lastModified: now,
-      changeFrequency: "daily" as const,
-      priority: 0.75,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
     })),
   ];
 }

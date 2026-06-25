@@ -2069,6 +2069,34 @@ components:
         source_url: { type: string, nullable: true }
         is_active: { type: boolean, default: true }
 
+    InternshipListItem:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        company: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        employment_type: { type: string, nullable: true }
+        work_arrangement: { type: string, nullable: true }
+        salary_min: { type: integer, nullable: true }
+        salary_max: { type: integer, nullable: true }
+        currency: { type: string, nullable: true }
+        closing_date: { type: string, format: date-time, nullable: true }
+        source_url: { type: string, nullable: true }
+        apply_url: { type: string, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+
+    InternshipListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InternshipListItem' }
+        next_offset: { type: integer, nullable: true }
+        total: { type: integer, nullable: true }
+
     PublicStats:
       type: object
       required: [jobs_active, avg_skills_matched, hours_saved_total]
@@ -2193,6 +2221,51 @@ components:
         status_updated_at: { type: string, format: date-time, nullable: true }
         application_notes: { type: string, nullable: true }
         interview_date: { type: string, format: date, nullable: true }
+
+    SavedSearchFilters:
+      type: object
+      properties:
+        search: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        skills:
+          type: array
+          items: { type: string }
+          nullable: true
+        employment_type: { type: string, nullable: true }
+        work_arrangement: { type: string, nullable: true }
+        sort: { type: string, nullable: true }
+        has_salary: { type: boolean, nullable: true }
+
+    SavedSearch:
+      type: object
+      required: [id, name, filters, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        filters: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SavedSearchCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        filters: { $ref: '#/components/schemas/SavedSearchFilters' }
+
+    SavedSearchUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        filters: { $ref: '#/components/schemas/SavedSearchFilters' }
+
+    SavedSearchListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SavedSearch' }
 
     ApplicationStatusUpdate:
       type: object
@@ -5066,6 +5139,70 @@ paths:
         '422':
           description: Invalid status transition
 
+  /users/me/saved-searches:
+    get:
+      operationId: listSavedSearches
+      summary: List saved job search presets for the current user
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearchListResponse' }
+    post:
+      operationId: createSavedSearch
+      summary: Save current job filter preset
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedSearchCreate' }
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearch' }
+        '422': { description: Validation failed }
+
+  /users/me/saved-searches/{search_id}:
+    patch:
+      operationId: updateSavedSearch
+      summary: Rename or update filters on a saved search
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: search_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedSearchUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedSearch' }
+        '404': { description: Saved search not found }
+    delete:
+      operationId: deleteSavedSearch
+      summary: Remove a saved search preset
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: search_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+        '404': { description: Saved search not found }
+
   /users/me/consent:
     get:
       operationId: getConsentStatus
@@ -7180,7 +7317,10 @@ paths:
   /admin/growth/trigger-weekly-digest-whatsapp:
     post:
       operationId: triggerWeeklyDigestWhatsapp
-      summary: Cron — weekly WhatsApp digests (Mondays)
+      summary: Cron — send weekly match digests via WAHA (Starter+ WhatsApp channel)
+      description: |
+        Sends WhatsApp digests for paid users with preferred_notification_channel
+        whatsapp or both, whatsapp_verified=true, and alert_frequency=weekly.
       tags: [Admin Growth]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -8221,71 +8361,32 @@ paths:
         '404':
           description: No active company with that slug.
 
-  /internships:
+  /companies/sitemap:
     get:
-      tags:
-      - Internships
-      summary: List Internships
-      description: Public internship feed. No auth required.
-      operationId: list_internships_api_v1_internships_get
-      parameters:
-      - name: location
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Free-text location substring filter (city or province). Replaces the original `province` param — jobs.province
-            doesn't exist; location is a denormalised free-text field.
-          title: Location
-        description: Free-text location substring filter (city or province). Replaces the original `province` param — jobs.province
-          doesn't exist; location is a denormalised free-text field.
-      - name: q
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            maxLength: 200
-          - type: 'null'
-          description: Free-text title/company search.
-          title: Q
-        description: Free-text title/company search.
-      - name: verified_only
-        in: query
-        required: false
-        schema:
-          type: boolean
-          description: 'Reserved for a follow-up: filter to student-friendly postings once we tag them. No-op today.'
-          default: false
-          title: Verified Only
-        description: 'Reserved for a follow-up: filter to student-friendly postings once we tag them. No-op today.'
-      - name: offset
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 0
-          default: 0
-          title: Offset
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          maximum: 100
-          minimum: 1
-          default: 20
-          title: Limit
+      operationId: listCompaniesForSitemap
+      summary: Active company slugs for sitemap generation
+      tags: [Companies]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active company slugs with lastmod timestamps.
+        Used by the Next.js `/sitemap/companies.xml` route.
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
-              schema: {}
-        '422':
-          description: Validation Error
+              schema: { $ref: '#/components/schemas/CompanySitemapResponse' }
+
+  /tenders/sitemap:
+    get:
+      operationId: listTendersForSitemap
+      summary: Active tender IDs for sitemap generation
+      tags: [Tenders]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active tender IDs with lastmod timestamps.
+        Excludes suspicious and fraudulent listings.
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -8539,121 +8640,58 @@ paths:
               schema: { $ref: '#/components/schemas/CohortImportResponse' }
   /tenders:
     get:
-      tags:
-      - Tenders
-      summary: List Tenders
-      description: Public tender browse endpoint. No auth required.
-      operationId: list_tenders_api_v1_tenders_get
+      operationId: getTenderPublicPreview
+      tags: [Tenders]
+      security: []
+      description: |
+        SEO-safe tender preview for anonymous crawlers and share previews.
+        Omits contact details, documents, and eligibility/evaluation criteria.
       parameters:
-      - name: sector
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Exact sector match (Construction, ICT, Health, …).
-          title: Sector
-        description: Exact sector match (Construction, ICT, Health, …).
-      - name: tender_type
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Open, Selective, RFP, …
-          title: Tender Type
-        description: Open, Selective, RFP, …
-      - name: province
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Exact Zambian province match.
-          title: Province
-        description: Exact Zambian province match.
-      - name: authenticity_status
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - enum:
-            - unverified
-            - verified
-            - suspicious
-            - fraudulent
-            type: string
-          - type: 'null'
-          description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
-            useful values for public clients are 'verified' and 'unverified'.
-          title: Authenticity Status
-        description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
-          useful values for public clients are 'verified' and 'unverified'.
-      - name: closing_within_days
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-            maximum: 365
-            minimum: 1
-          - type: 'null'
-          description: Only tenders closing within this many days from now.
-          title: Closing Within Days
-        description: Only tenders closing within this many days from now.
-      - name: q
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            maxLength: 200
-          - type: 'null'
-          description: Free-text search across title + procuring_entity (ILIKE).
-          title: Q
-        description: Free-text search across title + procuring_entity (ILIKE).
-      - name: include_inactive
-        in: query
-        required: false
-        schema:
-          type: boolean
-          description: Admin-only knob; non-admins always see active-only.
-          default: false
-          title: Include Inactive
-        description: Admin-only knob; non-admins always see active-only.
-      - name: offset
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 0
-          default: 0
-          title: Offset
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          maximum: 100
-          minimum: 1
-          default: 20
-          title: Limit
+        - { name: tender_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/TenderListResponse'
-        '422':
-          description: Validation Error
+              schema: { $ref: '#/components/schemas/TenderPublicPreview' }
+        '404':
+          description: Tender not found or not publicly listable.
+
+  /internships/sitemap:
+    get:
+      operationId: listInternshipsForSitemap
+      summary: Active internship job IDs for sitemap generation
+      tags: [Internships]
+      security: []
+      description: |
+        Public, auth-free export of up to 50,000 active internship job IDs with lastmod timestamps.
+        Applies the same publish gate as the main /jobs feed.
+      responses:
+        '200':
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
+
+  /internships:
+    get:
+      operationId: listInternships
+      tags: [Internships]
+      security: []
+      description: Public internship feed filtered to employment_type=internship.
+      parameters:
+        - name: location
+          in: query
+          schema: { type: string }
+          description: Free-text location substring filter.
+        - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Title or company search. }
+        - { name: verified_only, in: query, schema: { type: boolean, default: false } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternshipListResponse' }
+
   /tenders/matches:
     get:
       tags:
@@ -11585,5 +11623,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+
+# --- Stage 4 backfill (auto-generated from FastAPI) ---
+  /tenders:
+    get:
+      tags:
+      - Tenders
+      summary: List Tenders
+      description: Public tender browse endpoint. No auth required.
+      operationId: list_tenders_api_v1_tenders_get
+      parameters:
+      - name: sector
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Exact sector match (Construction, ICT, Health, …).
+          title: Sector
+        description: Exact sector match (Construction, ICT, Health, …).
+      - name: tender_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Open, Selective, RFP, …
+          title: Tender Type
+        description: Open, Selective, RFP, …
+      - name: province
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Exact Zambian province match.
+          title: Province
+        description: Exact Zambian province match.
+      - name: authenticity_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - unverified
+            - verified
+            - suspicious
+            - fraudulent
+            type: string
+          - type: 'null'
+          description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
+            useful values for public clients are 'verified' and 'unverified'.
+          title: Authenticity Status
+        description: Filter by verification state. RLS already hides suspicious/fraudulent from non-admins, so the practical
+          useful values for public clients are 'verified' and 'unverified'.
+      - name: closing_within_days
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 365
+            minimum: 1
+          - type: 'null'
+          description: Only tenders closing within this many days from now.
+          title: Closing Within Days
+        description: Only tenders closing within this many days from now.
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: Free-text search across title + procuring_entity (ILIKE).
+          title: Q
+        description: Free-text search across title + procuring_entity (ILIKE).
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Admin-only knob; non-admins always see active-only.
+          default: false
+          title: Include Inactive
+        description: Admin-only knob; non-admins always see active-only.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenderListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /tenders/matches:
+    get:
+      tags:
+      - Tenders
+      summary: Get Tender Matches
+      description: Calculate and return AI-matched procurement opportunities for the user's business profile.
+      operationId: get_tender_matches_api_v1_tenders_matches_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: object
+                type: array
+                title: Response Get Tender Matches Api V1 Tenders Matches Get
       security:
       - HTTPBearer: []

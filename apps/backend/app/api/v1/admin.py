@@ -177,9 +177,10 @@ class AdminFunnel(BaseModel):
 
 
 # Activation funnel order (F3). `registered` is derived from users.created_at;
-# the rest come from analytics_events written by /cv/upload and the client
-# apply_click tracker. Keep these event names in sync with the writers.
+# the rest come from analytics_events written by auth verify, /cv/upload, and
+# the client apply_click tracker. Keep these event names in sync with the writers.
 _FUNNEL_EVENT_STEPS: list[tuple[str, str]] = [
+    ("signup_completed", "Completed signup"),
     ("cv_uploaded", "Uploaded CV"),
     ("first_match_shown", "Saw first match"),
     ("apply_click", "Clicked apply"),
@@ -191,7 +192,7 @@ async def get_funnel(
     days: int = Query(14, ge=1, le=90),
     supabase=Depends(get_supabase),
 ):
-    """Activation funnel: registered → cv_uploaded → first_match_shown → apply_click.
+    """Activation funnel: registered → signup_completed → cv_uploaded → first_match_shown → apply_click.
 
     Built from users.created_at + analytics_events. Distinct-user counts are
     deduped in Python (event volume is small); this surfaces exactly the

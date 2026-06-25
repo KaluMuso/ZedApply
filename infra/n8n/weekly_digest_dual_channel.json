@@ -6,7 +6,7 @@
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": { "executionOrder": "v1", "timezone": "Africa/Lusaka" },
   "nodes": [
     {
       "parameters": {
@@ -40,6 +40,10 @@
             { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
             { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
           ]
+        },
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
         }
       },
       "name": "Send Weekly Email Digests",
@@ -58,6 +62,10 @@
             { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
             { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
           ]
+        },
+        "options": {
+          "timeout": 120000,
+          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
         }
       },
       "name": "Send Weekly WhatsApp Digests",
@@ -73,10 +81,11 @@
     "Load cron env": {
       "main": [
         [
-          { "node": "Send Weekly WhatsApp Digests", "type": "main", "index": 0 },
-          { "node": "Send Weekly Email Digests", "type": "main", "index": 0 }
+          { "node": "Send Weekly Email Digests", "type": "main", "index": 0 },
+          { "node": "Send Weekly WhatsApp Digests", "type": "main", "index": 0 }
         ]
       ]
     }
-  }
+  },
+  "active": false
 }

@@ -8,7 +8,7 @@ import {
   buildLinkedInShareUrl,
   buildTwitterShareUrl,
   buildWhatsAppShareUrl,
-  jobPermalink,
+  jobShareUrl,
   trackJobShare,
   type JobShareInput,
 } from "@/lib/job-share";
@@ -35,7 +35,7 @@ export function JobShareButtons({
   variant = "full",
 }: JobShareButtonsProps) {
   const [copying, setCopying] = useState(false);
-  const url = jobPermalink(job.id);
+  const url = jobShareUrl(job.id);
   const text = buildJobShareText(job);
   const canNativeShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
