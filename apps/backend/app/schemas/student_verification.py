@@ -17,7 +17,13 @@ class StudentVerificationSubmit(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
 
-    institution_name: str = Field(..., min_length=2, max_length=200)
+    institution_name: str | None = Field(
+        None,
+        min_length=2,
+        max_length=200,
+        description="Optional override; defaults to the selected university name.",
+    )
+    university_id: str = Field(..., description="FK to public.universities.")
     course_of_study: str | None = Field(None, max_length=200)
     expected_graduation_year: int | None = Field(
         None,
@@ -47,6 +53,7 @@ class StudentVerificationRecord(BaseModel):
 
     id: str
     institution_name: str | None = None
+    university_id: str | None = None
     course_of_study: str | None = None
     expected_graduation_year: int | None = None
     status: StudentVerificationStatus
@@ -82,6 +89,7 @@ class StudentVerificationAdminQueueItem(BaseModel):
     user_full_name: str | None = None
     user_phone: str | None = None
     institution_name: str | None = None
+    university_id: str | None = None
     course_of_study: str | None = None
     expected_graduation_year: int | None = None
     status: StudentVerificationStatus

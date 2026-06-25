@@ -224,6 +224,7 @@ export interface AuthTokens {
   user_id: string;
   device_token?: string | null;
   trusted_device_login?: boolean;
+  newly_created?: boolean;
 }
 
 export type OtpChannel = "email" | "whatsapp";

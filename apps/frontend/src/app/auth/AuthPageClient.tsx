@@ -187,7 +187,10 @@ export default function AuthPageClient() {
         clearStoredReferralRef();
         login(tokens.access_token, tokens.user_id, tokens.refresh_token);
         setStep("success");
-        setTimeout(() => router.push(safeNext), 1400);
+        const destination = tokens.newly_created
+          ? `/onboarding/student?next=${encodeURIComponent(safeNext)}`
+          : safeNext;
+        setTimeout(() => router.push(destination), 1400);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Invalid OTP");
         setLoading(false);

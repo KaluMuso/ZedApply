@@ -199,6 +199,68 @@ components:
           type: boolean
           default: false
           description: True when /auth/login skipped OTP via trusted device.
+        newly_created:
+          type: boolean
+          default: false
+          description: True when OTP verify created a new user account.
+
+    UniversityPublic:
+      type: object
+      required: [id, name, slug, type]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        short_name: { type: string, nullable: true }
+        type: { type: string, enum: [public, private, college, other] }
+        province: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+
+    UniversityListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UniversityPublic' }
+        next_offset: { type: integer, nullable: true }
+        total: { type: integer, nullable: true }
+
+    StudentProfileUniversity:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        short_name: { type: string, nullable: true }
+
+    StudentProfileResponse:
+      type: object
+      required: [is_student, student_onboarding_completed]
+      properties:
+        is_student: { type: boolean }
+        student_verification_status:
+          type: string
+          nullable: true
+          enum: [pending, approved, rejected]
+        student_onboarding_completed: { type: boolean }
+        university_id: { type: string, format: uuid, nullable: true }
+        university: { $ref: '#/components/schemas/StudentProfileUniversity', nullable: true }
+        study_field: { type: string, nullable: true }
+        year_of_study: { type: integer, nullable: true, minimum: 1, maximum: 8 }
+        expected_graduation_date: { type: string, format: date, nullable: true }
+
+    StudentProfileUpdate:
+      type: object
+      required: [is_student]
+      properties:
+        is_student: { type: boolean }
+        student_onboarding_completed: { type: boolean, default: true }
+        university_id: { type: string, format: uuid, nullable: true }
+        study_field: { type: string, nullable: true, maxLength: 200 }
+        year_of_study: { type: integer, nullable: true, minimum: 1, maximum: 8 }
+        expected_graduation_date: { type: string, format: date, nullable: true }
 
     UserProfile:
       type: object
@@ -3313,8 +3375,7 @@ components:
         metadata:
           type: string
           title: Metadata
-          description: JSON-encoded StudentVerificationSubmit payload (institution_name required; course_of_study + expected_graduation_year
-            optional).
+          description: JSON-encoded StudentVerificationSubmit payload (university_id required; institution_name optional override; course_of_study + expected_graduation_year optional).
         photo:
           type: string
           format: binary
@@ -3997,6 +4058,12 @@ components:
           - type: string
           - type: 'null'
           title: Institution Name
+        university_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: University Id
         course_of_study:
           anyOf:
           - type: string
@@ -8023,6 +8090,51 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InternshipListResponse' }
+
+  /universities:
+    get:
+      operationId: listUniversities
+      tags: [Universities]
+      security: []
+      summary: List active Zambian universities for student onboarding
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: province, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 24 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UniversityListResponse' }
+
+  /me/student-profile:
+    get:
+      operationId: getStudentProfile
+      tags: [Student Profile]
+      security: [{ bearerAuth: [] }]
+      summary: Read student onboarding profile for the authenticated user
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentProfileResponse' }
+    patch:
+      operationId: updateStudentProfile
+      tags: [Student Profile]
+      security: [{ bearerAuth: [] }]
+      summary: Save student onboarding answers (student or not)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudentProfileUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentProfileResponse' }
+        '422': { description: Validation failed }
 
   /jobs:
     get:
