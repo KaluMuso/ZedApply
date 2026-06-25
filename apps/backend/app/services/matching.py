@@ -228,11 +228,15 @@ def dedupe_match_rows_by_listing(rows: list[dict[str, Any]]) -> list[dict[str, A
     best_by_key: dict[str, dict[str, Any]] = {}
     for row in rows:
         job = row.get("jobs") if isinstance(row.get("jobs"), dict) else {}
-        
-        company = str(job.get("company") or row.get("job_company") or "").strip().lower()
-        title = str(job.get("title") or row.get("job_title") or "").strip().lower()
-        key = f"{company}::{title}"
-        
+        if not job:
+            job = {
+                "id": row.get("job_id"),
+                "title": row.get("job_title"),
+                "company": row.get("job_company"),
+                "apply_url": row.get("apply_url"),
+                "source_url": row.get("source_url"),
+            }
+        key = listing_dedupe_key(job)
         score = float(row.get("score") or 0)
         prev = best_by_key.get(key)
         if prev is None or score > float(prev.get("score") or 0):

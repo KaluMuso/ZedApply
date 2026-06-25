@@ -124,6 +124,24 @@ async def _move_to_dead_letter(supabase: Client, row: dict[str, Any], error: str
     )
 
 
+STATUS_PROCESSING_STALE_SECONDS = 300
+
+
+async def _claim_queue_item(supabase: Client, queue_id: str) -> dict[str, Any] | None:
+    """Atomically claim a pending/failed row for dispatch."""
+    now = _utcnow()
+    claim = (
+        supabase.table("notification_queue")
+        .update({"status": STATUS_PROCESSING, "updated_at": _iso(now)})
+        .eq("id", queue_id)
+        .in_("status", [STATUS_PENDING, STATUS_FAILED])
+        .execute()
+    )
+    if claim.data:
+        return claim.data[0]
+    return None
+
+
 async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]:
     """Dispatch a single queue item. Idempotent for already-sent rows."""
     fetch = (
@@ -140,11 +158,36 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
         return {"status": "already_sent", "queue_id": queue_id}
     if row["status"] == STATUS_DEAD_LETTER:
         return {"status": "dead_letter", "queue_id": queue_id}
+    if row["status"] == STATUS_PROCESSING:
+        updated = row.get("updated_at")
+        if updated:
+            try:
+                updated_at = datetime.fromisoformat(str(updated).replace("Z", "+00:00"))
+                age = (_utcnow() - updated_at).total_seconds()
+                if age < STATUS_PROCESSING_STALE_SECONDS:
+                    return {"status": "in_flight", "queue_id": queue_id}
+            except ValueError:
+                pass
 
-    now = _utcnow()
-    supabase.table("notification_queue").update(
-        {"status": STATUS_PROCESSING, "updated_at": _iso(now)}
-    ).eq("id", queue_id).execute()
+    claimed = await _claim_queue_item(supabase, queue_id)
+    if not claimed:
+        refetch = (
+            supabase.table("notification_queue")
+            .select("status")
+            .eq("id", queue_id)
+            .limit(1)
+            .execute()
+        )
+        if refetch.data:
+            status = refetch.data[0]["status"]
+            if status == STATUS_SENT:
+                return {"status": "already_sent", "queue_id": queue_id}
+            if status == STATUS_DEAD_LETTER:
+                return {"status": "dead_letter", "queue_id": queue_id}
+            if status == STATUS_PROCESSING:
+                return {"status": "in_flight", "queue_id": queue_id}
+        return {"status": "claim_failed", "queue_id": queue_id}
+    row = claimed
 
     attempt_number = int(row.get("attempt_count") or 0) + 1
     try:
@@ -223,28 +266,47 @@ async def process_pending_notifications(
     limit: int = 50,
 ) -> dict[str, int]:
     """Drain due queue items. Returns counts by outcome."""
-    now = _iso(_utcnow())
+    now = _utcnow()
+    now_iso = _iso(now)
+    stale_cutoff = _iso(now - timedelta(seconds=STATUS_PROCESSING_STALE_SECONDS))
     pending = (
         supabase.table("notification_queue")
         .select("id")
         .in_("status", [STATUS_PENDING, STATUS_FAILED])
-        .lte("next_attempt_at", now)
+        .lte("next_attempt_at", now_iso)
         .order("priority", desc=True)
         .order("next_attempt_at")
         .limit(limit)
         .execute()
     )
+    stale_processing = (
+        supabase.table("notification_queue")
+        .select("id")
+        .eq("status", STATUS_PROCESSING)
+        .lt("updated_at", stale_cutoff)
+        .order("updated_at")
+        .limit(max(0, limit - len(pending.data or [])))
+        .execute()
+    )
+    queue_ids = [item["id"] for item in (pending.data or [])]
+    queue_ids.extend(
+        item["id"]
+        for item in (stale_processing.data or [])
+        if item["id"] not in queue_ids
+    )
     counts = {"sent": 0, "retry_scheduled": 0, "dead_letter": 0, "errors": 0}
-    for item in pending.data or []:
+    for queue_id in queue_ids:
         try:
-            result = await dispatch_queue_item(supabase, item["id"])
+            result = await dispatch_queue_item(supabase, queue_id)
             status = result.get("status", "errors")
             if status in counts:
                 counts[status] += 1
+            elif status in ("already_sent", "in_flight", "claim_failed", "not_found"):
+                pass
             else:
                 counts["errors"] += 1
         except Exception:
-            logger.exception("dispatch_queue_item failed id=%s", item.get("id"))
+            logger.exception("dispatch_queue_item failed id=%s", queue_id)
             counts["errors"] += 1
     return counts
 

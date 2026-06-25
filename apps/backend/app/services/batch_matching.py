@@ -220,12 +220,17 @@ async def run_nightly_batch_match(
 
 
 async def prune_old_batch_matches(supabase: Client, *, days: int = BATCH_PRUNE_DAYS) -> int:
-    """Delete batch-tagged match rows older than ``days`` (analytics window)."""
+    """Delete uncredited batch-tagged match rows older than ``days``.
+
+    Credited rows are retained so monthly delivery quota and user feeds stay
+    consistent across the billing cycle.
+    """
     cutoff = (_utc_now() - timedelta(days=days)).isoformat()
     result = (
         supabase.table("matches")
         .delete()
         .not_.is_("batch_run_id", "null")
+        .is_("credited_at", "null")
         .lt("batch_run_at", cutoff)
         .execute()
     )
