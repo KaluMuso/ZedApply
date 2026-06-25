@@ -15,8 +15,6 @@ export const metadata: Metadata = pageMetadata({
     hub?.description ??
     "Internships and attachments for students and recent graduates across Zambia.",
   path: "/internships",
-  description:
-    "Internship and early-career roles across Zambia — filter by location, upload your CV, and get AI matches on WhatsApp.",
 });
 
 export const dynamic = "force-dynamic";

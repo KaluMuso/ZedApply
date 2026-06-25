@@ -32,26 +32,26 @@ export function generateMetadata({ params }: Props): Metadata {
 }
 
 export default function InternshipCategoryPage({ params }: Props) {
-  const hub = getInternshipCategoryHub(params.category);
-  if (!hub) notFound();
+  const category = getInternshipCategoryHub(params.category);
+  if (!category) notFound();
 
-  const path = `/internships/${hub.slug}`;
+  const hub = {
+    kind: "opportunity" as const,
+    slug: category.slug,
+    title: category.title,
+    description: category.description,
+    keyword: category.title.toLowerCase(),
+    filters: category.searchTerm
+      ? [{ key: "q" as const, value: category.searchTerm }]
+      : [{ key: "employment_type" as const, value: "internship" }],
+  };
 
   return (
-    <SeoHubShell
-      title={hub.title}
-      description={hub.description}
-      path={path}
-      breadcrumbs={[
-        { name: "Home", path: "/" },
-        { name: "Internships", path: "/internships" },
-        { name: hub.title, path },
-      ]}
-    >
+    <SeoHubShell hub={hub}>
       <Suspense fallback={null}>
         <JobsPageClient
           initialEmploymentType="internship"
-          initialSearchQuery={hub.searchTerm}
+          initialSearchQuery={category.searchTerm}
           initialSort="recent"
         />
       </Suspense>

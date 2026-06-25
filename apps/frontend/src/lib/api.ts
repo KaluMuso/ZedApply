@@ -1000,6 +1000,86 @@ export interface AdminEmailHealth {
   domains_listed?: number | null;
 }
 
+// @openapi AdminWhatsAppReceiptsToday
+export interface AdminWhatsAppReceiptsToday {
+  sent: number;
+  delivered: number;
+  failed: number;
+  total: number;
+}
+
+// @openapi AdminWahaHealthSnapshot
+export interface AdminWahaHealthSnapshot {
+  session_name?: string | null;
+  is_healthy: boolean;
+  session_status?: string | null;
+  checked_at?: string | null;
+  dashboard_flag?: boolean;
+  alert_sent_at?: string | null;
+}
+
+export interface AdminWhatsAppDeadLetterRow {
+  id: string;
+  message_type: string;
+  destination: string;
+  last_error: string;
+  moved_at: string;
+}
+
+export interface AdminWhatsAppRetryRow {
+  id: string;
+  message_type: string;
+  destination: string;
+  attempt_count: number;
+  next_attempt_at: string;
+  last_error?: string | null;
+}
+
+// @openapi AdminWhatsAppDashboard
+export interface AdminWhatsAppDashboard {
+  sent_today: number;
+  pending_count: number;
+  retry_queue_count: number;
+  dead_letter_count: number;
+  delivery_rate_pct: number | null;
+  failure_rate_pct: number | null;
+  receipts_today: AdminWhatsAppReceiptsToday;
+  waha_health: AdminWahaHealthSnapshot | null;
+  recent_dead_letters: AdminWhatsAppDeadLetterRow[];
+  recent_retry_queue: AdminWhatsAppRetryRow[];
+}
+
+// @openapi AdminWhatsAppQueueDrainResult
+export interface AdminWhatsAppQueueDrainResult {
+  sent: number;
+  retry_scheduled: number;
+  dead_letter: number;
+  errors: number;
+}
+
+export interface AdminWhatsAppHealthCheckResult {
+  is_healthy: boolean;
+  session_status?: string | null;
+  reachable: boolean;
+  alert_sent: boolean;
+  checked_at: string;
+}
+
+export const adminWhatsApp = {
+  dashboard: (token: string) =>
+    apiFetch<AdminWhatsAppDashboard>("/admin/whatsapp/dashboard", { token }),
+  drainQueue: (token: string, limit = 50) =>
+    apiFetch<AdminWhatsAppQueueDrainResult>(
+      `/admin/whatsapp/queue/drain?limit=${encodeURIComponent(String(limit))}`,
+      { method: "POST", token },
+    ),
+  healthCheck: (token: string) =>
+    apiFetch<AdminWhatsAppHealthCheckResult>("/admin/whatsapp/health/check", {
+      method: "POST",
+      token,
+    }),
+};
+
 export interface GscHealthResponse {
   configured: boolean;
   site_url: string;

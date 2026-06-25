@@ -91,3 +91,26 @@ export const SEO_COMBOS: SeoComboHub[] = COMBO_INDUSTRY_SLUGS.flatMap(
 export function getSeoCombo(slug: string): SeoComboHub | undefined {
   return SEO_COMBOS.find((hub) => hub.slug === slug.toLowerCase());
 }
+
+/** Legacy `/jobs/{location}/{industry}` URL helper. */
+export function getLocationIndustryCombo(
+  locationSlug: string,
+  industrySlug: string,
+): (SeoComboHub & { path: string }) | undefined {
+  const combo = getSeoCombo(`${industrySlug.toLowerCase()}-jobs-${locationSlug.toLowerCase()}`);
+  if (!combo) return undefined;
+  return {
+    ...combo,
+    path: `/jobs/${locationSlug}/${industrySlug}`,
+  };
+}
+
+/** Static params for legacy combo URLs. */
+export function buildLocationIndustryCombos(): Array<
+  SeoComboHub & { path: string }
+> {
+  return SEO_COMBOS.map((combo) => ({
+    ...combo,
+    path: `/jobs/${combo.locationSlug}/${combo.industrySlug}`,
+  }));
+}

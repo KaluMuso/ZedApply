@@ -7,24 +7,10 @@ import { getSeoLocation, SEO_LOCATIONS } from "@/lib/seo/registry";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
+export const revalidate = 60;
+
 interface Props {
   params: { slug: string };
-}
-
-async function fetchLocationJobs(location: string, page = 1): Promise<JobListResponse | null> {
-  try {
-    const query = new URLSearchParams({
-      location,
-      page: String(page),
-      per_page: "20",
-      sort: "recent",
-    });
-    const res = await fetch(`${API_BASE}/jobs?${query}`, { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    return (await res.json()) as JobListResponse;
-  } catch {
-    return null;
-  }
 }
 
 export function generateStaticParams() {
@@ -36,30 +22,11 @@ export function generateMetadata({ params }: Props): Metadata {
   if (!hub) {
     return pageMetadata({ title: "Jobs", description: "Jobs in Zambia" });
   }
-
-  const title = locationPageTitle(landing.label);
-  const description = locationPageDescription(landing);
-  const url = buildCanonicalUrl(`/jobs/location/${landing.slug}`);
-
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: "website",
-      url,
-      title: `${title} - ${SITE_NAME}`,
-      description,
-      siteName: SITE_NAME,
-      images: [{ url: SITE_OG_IMAGE_PATH, width: 1200, height: 630 }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [SITE_OG_IMAGE_PATH],
-    },
-  };
+  return pageMetadata({
+    title: hub.title,
+    description: hub.description,
+    path: `/jobs/location/${hub.slug}`,
+  });
 }
 
 export default function LocationJobsPage({ params }: Props) {
