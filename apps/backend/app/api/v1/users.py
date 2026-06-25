@@ -295,7 +295,7 @@ async def update_auto_match_preferences(
     return await get_auto_match_preferences(user_id, supabase)
 
 
-# ── Consent audit log (privacy settings) ──
+# ΓöÇΓöÇ Consent audit log (privacy settings) ΓöÇΓöÇ
 
 _CONSENT_DEFAULTS: dict[str, bool] = {
     "terms_of_service": True,
@@ -504,4 +504,3 @@ async def delete_saved_search(
     if not res.data:
         raise HTTPException(status_code=404, detail="Saved search not found.")
     return None
-

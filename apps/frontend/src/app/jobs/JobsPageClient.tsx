@@ -83,11 +83,11 @@ const FILTERS_AVAILABLE = {
 
 // Curated chip-row of skills most commonly tagged on Zambian listings.
 // Picking from existing data rather than fetching a /skills/top endpoint
-// keeps this slice contained — chips that resolve to nothing simply
+// keeps this slice contained ΓÇö chips that resolve to nothing simply
 // short-circuit on the backend (already handled in jobs.list filter
 // logic). When we have analytics on which chips actually filter to
 // usable results, replace this with a data-driven list. The backend
-// `skills_aliases` table also covers fuzzy matches like "reactjs" →
+// `skills_aliases` table also covers fuzzy matches like "reactjs" ΓåÆ
 // "react", so a single chip catches several spellings.
 const POPULAR_SKILLS = [
   "accounting",
@@ -144,7 +144,6 @@ interface JobsPageClientProps {
   initialSearchQuery?: string;
   initialEmploymentType?: EmploymentType;
   initialWorkArrangement?: WorkArrangement;
-  initialListPreset?: JobsListPreset;
   initialSort?: "relevance" | "recent" | "closing";
   initialHasSalary?: boolean;
   initialSeniorityLevels?: string[];
@@ -155,7 +154,6 @@ export default function JobsPageClient({
   initialSearchQuery = "",
   initialEmploymentType,
   initialWorkArrangement,
-  initialListPreset = "all",
   initialSort = "recent",
   initialHasSalary = false,
   initialSeniorityLevels = [],
@@ -203,7 +201,7 @@ export default function JobsPageClient({
 
   const syncFiltersToUrl = process.env.VITEST === undefined;
 
-  // Hydrate filter state from URL (preserves shareable /jobs?q=… links).
+  // Hydrate filter state from URL (preserves shareable /jobs?q=ΓÇª links).
   useEffect(() => {
     if (!syncFiltersToUrl || urlHydratedRef.current || !searchParams) return;
     const q = searchParams.get("q") ?? initialSearchQuery;
@@ -260,7 +258,7 @@ export default function JobsPageClient({
     urlHydratedRef.current = true;
   }, [searchParams, syncFiltersToUrl, initialLocation, initialSearchQuery, initialEmploymentType, initialWorkArrangement]);
 
-  // Sync filters → URL.
+  // Sync filters ΓåÆ URL.
   useEffect(() => {
     if (!syncFiltersToUrl || !urlHydratedRef.current) return;
     const sp = new URLSearchParams(searchParams?.toString() ?? "");
@@ -320,7 +318,7 @@ export default function JobsPageClient({
     };
   }, [token]);
 
-  // Debounce searchInput → searchQuery (300ms). Page reset to 1 when the
+  // Debounce searchInput ΓåÆ searchQuery (300ms). Page reset to 1 when the
   // committed query changes so the user doesn't get a confusing "page 5 of
   // 1" state after filtering down.
   useEffect(() => {
@@ -362,10 +360,10 @@ export default function JobsPageClient({
         saved_only: listPreset === "saved" ? true : undefined,
         seniority_level: seniorityLevels.length > 0 ? seniorityLevels : undefined,
         // PR #313: was `closed_only: showClosed` which semantically means
-        // "show me ONLY closed (hide open)" — not what the checkbox label
+        // "show me ONLY closed (hide open)" ΓÇö not what the checkbox label
         // promises. Switch to include_archived which means "show me both
         // open AND closed." The backend default (no flag) is now strictly
-        // open-only — recently_closed grace listings no longer leak onto
+        // open-only ΓÇö recently_closed grace listings no longer leak onto
         // /jobs unless the user explicitly ticks Show closed.
         include_archived: showClosed || undefined,
       });
@@ -397,7 +395,7 @@ export default function JobsPageClient({
     fetchJobs();
   }, [fetchJobs]);
 
-  // Legacy share links used ?j=<id> on /jobs — redirect to the standalone page.
+  // Legacy share links used ?j=<id> on /jobs ΓÇö redirect to the standalone page.
   const legacyDrawerJobId = searchParams?.get("j") ?? null;
   useEffect(() => {
     if (!legacyDrawerJobId || !urlHydratedRef.current) return;
@@ -523,7 +521,7 @@ export default function JobsPageClient({
             {mobileSearchOpen
               ? "Hide search & filters"
               : activeFilterCount > 0
-                ? `Search & filters · ${activeFilterCount} active`
+                ? `Search & filters ┬╖ ${activeFilterCount} active`
                 : "Search & filters"}
           </span>
           <Icon
@@ -535,7 +533,7 @@ export default function JobsPageClient({
         </button>
       </div>
 
-      {/* Filter bar — search is debounced (300ms); no submit button. */}
+      {/* Filter bar ΓÇö search is debounced (300ms); no submit button. */}
       <div
         className={cn(
           "sticky top-12 md:top-[65px] z-30 -mx-5 sm:-mx-6 px-5 sm:px-6 py-4 mb-6 flex-col md:flex-row gap-3 items-stretch md:items-center border-b border-border",
@@ -640,7 +638,7 @@ export default function JobsPageClient({
 
         {/* task #60: employment type + work arrangement filters.
             Hidden today via FILTERS_AVAILABLE because the columns are
-            100% NULL in the active-jobs corpus — selecting anything
+            100% NULL in the active-jobs corpus ΓÇö selecting anything
             here would just give the user a zero-result page. State
             stays at the default empty string, so the API client drops
             the params from the request entirely. */}
@@ -721,7 +719,7 @@ export default function JobsPageClient({
         />
       </div>
 
-      {/* Skills chip row — single-click filter by common Zambian job
+      {/* Skills chip row ΓÇö single-click filter by common Zambian job
           areas. Selected chips are echoed back to the backend's
           `?skills=csv` filter (skill_aliases handles fuzzy spellings).
           A horizontal scroll on mobile keeps the row inline rather
@@ -811,7 +809,7 @@ export default function JobsPageClient({
               description={
                 hasFilterConstraints
                   ? "Try a broader search or remove a filter. New listings arrive throughout the week."
-                  : "Check back soon — new roles are scraped daily across Zambia."
+                  : "Check back soon ΓÇö new roles are scraped daily across Zambia."
               }
               ctaText="Get matches on WhatsApp"
               ctaHref={authPath("/matches")}

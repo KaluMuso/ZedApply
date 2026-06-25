@@ -25,7 +25,7 @@ export function SaveSearchButton({ filters, disabled = false }: Props) {
     setBusy(true);
     try {
       await savedSearches.create(token, { name: name.trim(), filters });
-      notify.custom.success("Search saved — find it in Job preferences");
+      notify.custom.success("Search saved ΓÇö find it in Job preferences");
     } catch (err) {
       notify.error((err as Error).message ?? "Could not save search");
     } finally {
@@ -40,7 +40,7 @@ export function SaveSearchButton({ filters, disabled = false }: Props) {
       disabled={disabled || busy}
       onClick={() => void onSave()}
     >
-      {busy ? "Saving…" : "Save search"}
+      {busy ? "SavingΓÇª" : "Save search"}
     </button>
   );
 }

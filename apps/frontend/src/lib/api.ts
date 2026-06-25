@@ -75,7 +75,7 @@ const MACHINE_CODE_RE = /^[a-z][a-z0-9_]*$/;
 export const API_UNAVAILABLE_MESSAGE =
   "Our servers are temporarily unavailable. Please try again in a few minutes.";
 
-/** Proxy/upstream failures only — not app 503s (OTP delivery, etc.). */
+/** Proxy/upstream failures only ΓÇö not app 503s (OTP delivery, etc.). */
 const GATEWAY_STATUSES = new Set([502, 504]);
 
 function reportApi5xxToSentry(
@@ -211,7 +211,7 @@ function getToken(): string {
   return localStorage.getItem("zed_cv_token") || "";
 }
 
-// ── Auth ──
+// ΓöÇΓöÇ Auth ΓöÇΓöÇ
 export interface OTPResponse {
   message: string;
   tier?: string | null;
@@ -224,6 +224,7 @@ export interface AuthTokens {
   user_id: string;
   device_token?: string | null;
   trusted_device_login?: boolean;
+  newly_created?: boolean;
 }
 
 export type OtpChannel = "email" | "whatsapp";
@@ -254,7 +255,6 @@ export const auth = {
       email?: string;
       rememberDevice?: boolean;
       referralRef?: string | null;
-      inviteToken?: string | null;
       fullName?: string;
     }
   ) =>
@@ -272,9 +272,6 @@ export const auth = {
         ...(options?.referralRef?.trim()
           ? { referral_ref: options.referralRef.trim() }
           : {}),
-        ...(options?.inviteToken?.trim()
-          ? { invite_token: options.inviteToken.trim() }
-          : {}),
         ...(options?.fullName?.trim() ? { full_name: options.fullName.trim() } : {}),
       }),
     }),
@@ -287,7 +284,6 @@ export const auth = {
 };
 
 export const REFERRAL_STORAGE_KEY = "zedapply_referral_ref";
-export const INVITE_STORAGE_KEY = "zedapply_institution_invite";
 
 export function readStoredReferralRef(): string | null {
   if (typeof window === "undefined") return null;
@@ -308,28 +304,9 @@ export function clearStoredReferralRef(): void {
   }
 }
 
-export function readStoredInviteToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const v = sessionStorage.getItem(INVITE_STORAGE_KEY);
-    return v?.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-export function clearStoredInviteToken(): void {
-  if (typeof window === "undefined") return;
-  try {
-    sessionStorage.removeItem(INVITE_STORAGE_KEY);
-  } catch {
-    /* private mode */
-  }
-}
-
-// ── CV structured sections (task #59) ──
+// ΓöÇΓöÇ CV structured sections (task #59) ΓöÇΓöÇ
 // Mirrors apps/backend/app/schemas/cv_sections.py exactly. Keep these in
-// sync — they're the canonical wire shape for cvs.parsed_data.sections.
+// sync ΓÇö they're the canonical wire shape for cvs.parsed_data.sections.
 
 export type LanguageProficiency = "native" | "fluent" | "conversational" | "basic";
 
@@ -431,7 +408,7 @@ export interface CVSections {
   references: Reference[];
 }
 
-// ── Profile ──
+// ΓöÇΓöÇ Profile ΓöÇΓöÇ
 export interface UserProfile {
   id: string;
   phone: string;
@@ -449,9 +426,9 @@ export interface UserProfile {
   referral_code?: string;
   referral_signups_count?: number;
   referral_qualified_count?: number;
-  /** From users.education JSONB — used for profile completeness. */
+  /** From users.education JSONB ΓÇö used for profile completeness. */
   education?: Record<string, unknown>[];
-  /** From users.certifications JSONB — used for profile completeness. */
+  /** From users.certifications JSONB ΓÇö used for profile completeness. */
   certifications?: Record<string, unknown>[];
 }
 
@@ -506,7 +483,7 @@ export interface AutoMatchPreferences {
   notification_channels: NotificationChannels;
 }
 
-// ── Job-search preferences (Phase 2 Initiative #4) ─────────────────
+// ΓöÇΓöÇ Job-search preferences (Phase 2 Initiative #4) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
 // Distinct from NotificationPreferences (/profile/preferences) and
 // UserPreferences (/users/me/preferences). These are job-search prefs and back
 // the rewritten Preferences tab. Both endpoints live; they cover
@@ -550,7 +527,7 @@ export interface JobPreferences {
   extras: Record<string, unknown>;
   auto_populated_at: string | null;
   manually_updated_at: string | null;
-  /** Per-field hint computed by the API — which fields are still
+  /** Per-field hint computed by the API ΓÇö which fields are still
    *  showing values from the CV auto-populate path. Empty once the
    *  user has manually edited the row at all. */
   auto_populated_fields: string[];
@@ -668,7 +645,7 @@ export const autoMatchPreferences = {
     }),
 };
 
-// ── Admin ──
+// ΓöÇΓöÇ Admin ΓöÇΓöÇ
 export interface AdminStats {
   users_total: number;
   users_active_30d: number;
@@ -993,7 +970,7 @@ export interface ScrapingSourceEntry {
   scraped_at: string;
 }
 
-/** POST /admin/jobs body — admin_published is PATCH-only (AdminJobUpdate). */
+/** POST /admin/jobs body ΓÇö admin_published is PATCH-only (AdminJobUpdate). */
 export interface AdminJobCreate {
   title: string;
   company?: string;
@@ -1024,7 +1001,6 @@ export interface AdminEmailHealth {
   domains_listed?: number | null;
 }
 
-// @openapi AdminWhatsAppReceiptsToday
 export interface AdminWhatsAppReceiptsToday {
   sent: number;
   delivered: number;
@@ -1032,7 +1008,6 @@ export interface AdminWhatsAppReceiptsToday {
   total: number;
 }
 
-// @openapi AdminWahaHealthSnapshot
 export interface AdminWahaHealthSnapshot {
   session_name?: string | null;
   is_healthy: boolean;
@@ -1059,7 +1034,6 @@ export interface AdminWhatsAppRetryRow {
   last_error?: string | null;
 }
 
-// @openapi AdminWhatsAppDashboard
 export interface AdminWhatsAppDashboard {
   sent_today: number;
   pending_count: number;
@@ -1073,7 +1047,6 @@ export interface AdminWhatsAppDashboard {
   recent_retry_queue: AdminWhatsAppRetryRow[];
 }
 
-// @openapi AdminWhatsAppQueueDrainResult
 export interface AdminWhatsAppQueueDrainResult {
   sent: number;
   retry_scheduled: number;
@@ -1081,7 +1054,6 @@ export interface AdminWhatsAppQueueDrainResult {
   errors: number;
 }
 
-// @openapi AdminWhatsAppHealthCheckResult
 export interface AdminWhatsAppHealthCheckResult {
   is_healthy: boolean;
   session_status?: string | null;
@@ -1096,7 +1068,7 @@ export const adminWhatsApp = {
   drainQueue: (token: string, limit = 50) =>
     apiFetch<AdminWhatsAppQueueDrainResult>(
       `/admin/whatsapp/queue/drain?limit=${encodeURIComponent(String(limit))}`,
-      { method: "POST", token },
+      { method: "POST", token }
     ),
   healthCheck: (token: string) =>
     apiFetch<AdminWhatsAppHealthCheckResult>("/admin/whatsapp/health/check", {
@@ -1104,54 +1076,6 @@ export const adminWhatsApp = {
       token,
     }),
 };
-
-export interface GscHealthResponse {
-  configured: boolean;
-  site_url: string;
-  status: "ok" | "degraded" | "error" | "not_configured";
-  message: string;
-  verified_sites?: string[];
-  sitemaps?: Array<{
-    path: string;
-    submitted?: number | null;
-    indexed?: number | null;
-    warnings?: number | null;
-    errors?: number | null;
-  }>;
-}
-
-export interface IndexationOrphan {
-  path: string;
-  reason: string;
-  impressions_28d?: number | null;
-  http_status?: number | null;
-}
-
-export interface IndexationAuditResponse {
-  site_url: string;
-  audited_at: string;
-  gsc_configured: boolean;
-  sitemap_hub_count: number;
-  footer_linked_count: number;
-  unlinked_hub_count: number;
-  impressions_total_28d?: number | null;
-  clicks_total_28d?: number | null;
-  pages_with_impressions?: number | null;
-  orphans: IndexationOrphan[];
-  sitemap_unreachable?: string[];
-  errors?: string[];
-}
-
-export interface GscSnapshotResponse {
-  id: string;
-  captured_at: string;
-  site_url: string;
-  configured: boolean;
-  impressions?: number | null;
-  clicks?: number | null;
-  orphan_count: number;
-  coverage: Record<string, unknown>;
-}
 
 export const admin = {
   scrapeTargets: {
@@ -1189,22 +1113,6 @@ export const admin = {
   },
   emailHealth: (token: string) =>
     apiFetch<AdminEmailHealth>("/admin/email/health", { token }),
-  seo: {
-    gscHealth: (token: string) =>
-      apiFetch<GscHealthResponse>("/admin/seo/gsc-health", { token }),
-    indexationAudit: (token: string) =>
-      apiFetch<IndexationAuditResponse>("/admin/seo/indexation-audit", { token }),
-    snapshots: (token: string, limit = 12) =>
-      apiFetch<{ snapshots: GscSnapshotResponse[] }>(
-        `/admin/seo/snapshots?limit=${limit}`,
-        { token },
-      ),
-    captureSnapshot: (token: string) =>
-      apiFetch<GscSnapshotResponse>("/admin/seo/snapshots", {
-        method: "POST",
-        token,
-      }),
-  },
   stats: (token: string) => apiFetch<AdminStats>("/admin/stats", { token }),
   funnel: (token: string, days = 14) =>
     apiFetch<AdminFunnel>(
@@ -1220,7 +1128,7 @@ export const admin = {
       { token }
     );
   },
-  /** GET /admin/export/companies.csv — authenticated CSV download */
+  /** GET /admin/export/companies.csv ΓÇö authenticated CSV download */
   exportCompaniesCsv: async (token: string): Promise<void> => {
     const res = await fetch(`${API_BASE}/admin/export/companies.csv`, {
       method: "GET",
@@ -1570,7 +1478,7 @@ export const adminTierConfig = {
     }),
 };
 
-/** Admin tier config — GET list + PATCH per tier (superadmin JWT). */
+/** Admin tier config ΓÇö GET list + PATCH per tier (superadmin JWT). */
 export const adminTiers = {
   list: (token: string) => apiFetch<TierConfigList>("/admin/tiers", { token }),
   patch: (token: string, tierName: string, data: TierConfigPatch, billingPeriodDays: number = 30) =>
@@ -1706,7 +1614,7 @@ export const publicFaqs = {
   list: () => apiFetch<FaqList>("/faqs"),
 };
 
-// ── CV ──
+// ΓöÇΓöÇ CV ΓöÇΓöÇ
 // @openapi TopMatchPreview
 export interface TopMatchPreview {
   match_id?: string | null;
@@ -1720,7 +1628,7 @@ export interface TopMatchPreview {
 
 // @openapi CVUploadResult
 export interface CVUploadResult {
-  // Sync path (200 OK) — present when LLM parse succeeds inline:
+  // Sync path (200 OK) ΓÇö present when LLM parse succeeds inline:
   cv_id?: string;
   parsed_skills?: string[];
   experience_summary?: string;
@@ -1729,7 +1637,7 @@ export interface CVUploadResult {
    *  reveal. Empty when quota is exhausted or matching was deferred. */
   top_matches?: TopMatchPreview[];
 
-  // Queue path (202 Accepted) — present when parse is deferred:
+  // Queue path (202 Accepted) ΓÇö present when parse is deferred:
   queued?: boolean;
   queue_id?: string;
   message?: string;
@@ -1902,10 +1810,10 @@ export interface MatchTailorCvResult {
   completion_tokens?: number | null;
 }
 
-// ── Jobs ──
+// ΓöÇΓöÇ Jobs ΓöÇΓöÇ
 
 // Mirrors apps/backend/app/schemas/jobs.py::EmploymentType / WorkArrangement.
-// Keep this in sync — they're the canonical wire-shape strings used by
+// Keep this in sync ΓÇö they're the canonical wire-shape strings used by
 // the filter query params and stored in jobs.employment_type / jobs.work_arrangement.
 export type EmploymentType =
   | "full_time"
@@ -1958,7 +1866,7 @@ export interface Job {
   admin_published?: boolean | null;
   scraping_sources?: ScrapingSourceEntry[] | null;
 
-  // ── task #60: richer job ad shape ───────────────────────────────────
+  // ΓöÇΓöÇ task #60: richer job ad shape ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
   // All optional + nullable so legacy rows (pre-migration 016) still
   // satisfy the type. Frontend renders fields only when truthy / non-empty.
   employment_type?: EmploymentType | null;
@@ -2153,7 +2061,7 @@ export const savedSearches = {
     }),
 };
 
-// ── Matches ──
+// ΓöÇΓöÇ Matches ΓöÇΓöÇ
 export interface MatchData {
   id: string;
   /** When this match row was created / last refreshed for the user. */
@@ -2164,7 +2072,7 @@ export interface MatchData {
   bonus_score: number;
   semantic_score?: number;
   skills_score?: number;
-  /** Experience fit component (0–15 under v2 scoring). */
+  /** Experience fit component (0ΓÇô15 under v2 scoring). */
   experience_score?: number | null;
   location_score?: number | null;
   recency_score?: number | null;
@@ -2179,7 +2087,7 @@ export interface MatchData {
     closing_date: string | null;
     salary_min?: number | null;
     salary_max?: number | null;
-    // Backend's Job pydantic model includes these — frontend type was
+    // Backend's Job pydantic model includes these ΓÇö frontend type was
     // truncated, leaving the /matches Apply button dead. Restored here.
     apply_url?: string | null;
     apply_email?: string | null;
@@ -2214,10 +2122,10 @@ export interface MatchListResponse {
   from_cache?: boolean;
 }
 
-/** POST /matches/refresh — MatchList plus optional onboarding message. */
+/** POST /matches/refresh ΓÇö MatchList plus optional onboarding message. */
 export interface MatchRefreshResponse extends MatchListResponse {
   message?: string | null;
-  /** True during first-time on-demand matching — show progress until next refresh. */
+  /** True during first-time on-demand matching ΓÇö show progress until next refresh. */
   refresh_computing?: boolean;
 }
 
@@ -2244,7 +2152,7 @@ export const matches = {
       // Use a null check, not truthiness: callers pass minScore=0 to fetch
       // every stored match and filter client-side. A truthy check dropped
       // the param for 0, letting the backend fall back to min_score=50 and
-      // silently hiding matches scored 35–49 after a refresh.
+      // silently hiding matches scored 35ΓÇô49 after a refresh.
       `/matches/refresh${minScore != null ? `?min_score=${minScore}` : ""}`,
       { method: "POST", token }
     ),
@@ -2296,7 +2204,7 @@ export const push = {
     }),
 };
 
-// ── Subscription ──
+// ΓöÇΓöÇ Subscription ΓöÇΓöÇ
 export interface Subscription {
   tier: string;
   matches_used: number;
@@ -2393,12 +2301,12 @@ export const subscription = {
     }),
 };
 
-// ── Health ──
+// ΓöÇΓöÇ Health ΓöÇΓöÇ
 export const health = {
   check: () => apiFetch<{ status: string }>("/health"),
 };
 
-// ── Data rights / consent (privacy settings) ──
+// ΓöÇΓöÇ Data rights / consent (privacy settings) ΓöÇΓöÇ
 export type ConsentType =
   | "terms_of_service"
   | "privacy_policy"
@@ -2430,7 +2338,7 @@ export const dataRights = {
     }),
 };
 
-// ── Cover letter ──
+// ΓöÇΓöÇ Cover letter ΓöÇΓöÇ
 export interface CoverLetterVersionDetail {
   id: string;
   version_number: number;
@@ -2503,7 +2411,7 @@ export const coverLetter = {
     ),
 };
 
-// ── Interview prep ──
+// ΓöÇΓöÇ Interview prep ΓöÇΓöÇ
 export interface InterviewPrepResult {
   content: string;
   word_count: number;
@@ -2521,7 +2429,7 @@ export const interviewPrep = {
     }),
 };
 
-// ── Bwana Interview (mock + aptitude) ──
+// ΓöÇΓöÇ Bwana Interview (mock + aptitude) ΓöÇΓöÇ
 export type AptitudePack = "numerical" | "verbal" | "abstract";
 
 export interface MockInterviewStartResult {
@@ -2619,7 +2527,7 @@ export const bwanaInterview = {
     apiFetch<InterviewHistoryResult>("/interview/history", { token }),
 };
 
-// ── Data-subject rights (task #63) ──
+// ΓöÇΓöÇ Data-subject rights (task #63) ΓöÇΓöÇ
 // @openapi AccountDeletionResult
 export interface AccountDeletionResult {
   deleted: boolean;
@@ -2630,7 +2538,7 @@ export interface AccountDeletionResult {
 export const me = {
   /**
    * Triggers /api/v1/me/export. Bypasses the JSON helper because the
-   * server streams an attachment — we want to surface it to the user
+   * server streams an attachment ΓÇö we want to surface it to the user
    * as a download rather than reading it into JS memory and stringifying
    * a second time. Uses the same auth + base URL as the rest of the
    * client.
@@ -2664,7 +2572,7 @@ export const me = {
 
   /**
    * DELETE /api/v1/me with a phone confirmation in the body. The phone
-   * is sent verbatim — the backend does a byte-exact compare against
+   * is sent verbatim ΓÇö the backend does a byte-exact compare against
    * the stored phone, so any whitespace or case difference is rejected.
    */
   deleteAccount: (token: string, confirmPhone: string) =>
@@ -2675,7 +2583,7 @@ export const me = {
     }),
 };
 
-// ── Bwana chat assistant ──
+// ΓöÇΓöÇ Bwana chat assistant ΓöÇΓöÇ
 export type BwanaChatSource = "faq" | "llm" | "escalated";
 
 export interface BwanaChatResponse {
@@ -2848,7 +2756,7 @@ export const adminBwana = {
   },
 };
 
-// ── Contact form (task #65) ──
+// ΓöÇΓöÇ Contact form (task #65) ΓöÇΓöÇ
 export interface ContactSubmission {
   name: string;
   email: string;
@@ -2869,7 +2777,7 @@ export const contact = {
     }),
 };
 
-// ── Public stats (home-page social proof) ──
+// ΓöÇΓöÇ Public stats (home-page social proof) ΓöÇΓöÇ
 // @openapi PublicStats
 export interface PublicStats {
   jobs_active: number;
@@ -2881,7 +2789,7 @@ export const publicStats = {
   get: () => apiFetch<PublicStats>("/stats/public"),
 };
 
-// ── Legal docs (task #62) ──
+// ΓöÇΓöÇ Legal docs (task #62) ΓöÇΓöÇ
 export type LegalSlug = "privacy" | "terms" | "cookies" | "refund";
 
 export interface AdminLegalDoc {
@@ -2908,7 +2816,7 @@ export const adminLegal = {
     }),
 };
 
-// ── Employer portal (B2B) ──
+// ΓöÇΓöÇ Employer portal (B2B) ΓöÇΓöÇ
 export type EmployerTier = "lite" | "pro";
 export type EmployerRole = "owner" | "admin" | "recruiter" | "viewer";
 
@@ -3201,7 +3109,33 @@ export const employer = {
     ),
 };
 
-// ── Training institutions (skills pipeline) ──
+// ΓöÇΓöÇ Boosters ΓöÇΓöÇ
+export interface BoosterEntitlement {
+  id: string;
+  user_id: string;
+  booster_sku: string;
+  status: "pending" | "paid" | "consumed";
+  payment_id: string;
+  consumed_at?: string;
+}
+
+export const boosters = {
+  list: (token: string) => apiFetch<BoosterEntitlement[]>("/boosters", { token }),
+  purchase: (token: string, sku: string) =>
+    apiFetch<{ message: string; transaction_id: string; reference: string; amount_ngwee: number }>(
+      "/boosters/purchase",
+      { method: "POST", token, body: JSON.stringify({ sku }) },
+    ),
+  consume: (token: string, id: string, target_id?: string) =>
+    apiFetch<{ message: string }>("/boosters/" + id + "/consume", {
+      method: "POST",
+      token,
+      body: JSON.stringify({ target_id }),
+    }),
+};
+
+// ΓöÇΓöÇ Institutions (TVET / employer-facing institution portal) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
 export interface InstitutionSummary {
   id: string;
   name: string;
@@ -3251,33 +3185,6 @@ export const institution = {
     apiFetch<CohortAnalytics>(`/institutions/cohorts/${cohortId}/analytics`, { token }),
 };
 
-// ── Boosters ──
-export interface BoosterEntitlement {
-  id: string;
-  user_id: string;
-  booster_sku: string;
-  status: "pending" | "paid" | "consumed";
-  payment_id: string;
-  consumed_at?: string;
-}
-
-export const boosters = {
-  list: (token: string) => apiFetch<BoosterEntitlement[]>("/boosters", { token }),
-  purchase: (token: string, sku: string) =>
-    apiFetch<{ message: string; transaction_id: string; reference: string; amount_ngwee: number }>(
-      "/boosters/purchase",
-      { method: "POST", token, body: JSON.stringify({ sku }) },
-    ),
-  consume: (token: string, id: string, target_id?: string) =>
-    apiFetch<{ message: string }>("/boosters/" + id + "/consume", {
-      method: "POST",
-      token,
-      body: JSON.stringify({ target_id }),
-    }),
-};
-
-// ── Government Skills Pipeline (Institutions & Cohorts) ──
-
 export type InstitutionType =
   | "teveta"
   | "technical_college"
@@ -3309,17 +3216,6 @@ export interface InstitutionDashboardStats {
   avg_time_to_placement_days?: number | null;
   top_trades: Array<{ name: string; count: number }>;
   sector_demand: Array<{ name: string; count: number }>;
-}
-
-export interface InstitutionCohort {
-  id: string;
-  institution_id: string;
-  name: string;
-  program_name?: string | null;
-  graduation_year?: number | null;
-  expected_size?: number | null;
-  status: string;
-  member_count: number;
 }
 
 export interface CohortImportResult {
@@ -3377,6 +3273,8 @@ export const institutionsApi = {
     ),
 };
 
+// ΓöÇΓöÇ Apprenticeships ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
 export const apprenticeshipsApi = {
   list: (params?: { location?: string; employment_type?: string; offset?: number; limit?: number }) => {
     const q = new URLSearchParams();
@@ -3390,4 +3288,3 @@ export const apprenticeshipsApi = {
     );
   },
 };
-

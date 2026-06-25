@@ -29,12 +29,7 @@ class OTPVerify(BaseModel):
     referral_ref: str | None = Field(
         None,
         max_length=64,
-        description="Invite ref from link (?ref=) — user id or referral_code.",
-    )
-    invite_token: str | None = Field(
-        None,
-        max_length=128,
-        description="Institution cohort invite token from link (?invite=).",
+        description="Invite ref from link (?ref=) ΓÇö user id or referral_code.",
     )
     full_name: str | None = Field(
         None,
@@ -55,6 +50,7 @@ class AuthTokens(BaseModel):
         description="Present when remember_device was true on verify; store in localStorage",
     )
     trusted_device_login: bool = False
+    newly_created: bool = False
 
 class OTPRequestResponse(BaseModel):
     message: str

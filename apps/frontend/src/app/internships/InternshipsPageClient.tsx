@@ -95,7 +95,7 @@ export default function InternshipsPageClient() {
           href="/auth?utm_source=internships"
           className="mt-4 inline-block text-sm font-medium underline underline-offset-4"
         >
-          Sign up free for internship matches →
+          Sign up free for internship matches ΓåÆ
         </Link>
       </header>
 

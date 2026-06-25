@@ -1,4 +1,4 @@
-/** Curated SEO landing pages — location and skill/category hubs. */
+/** Curated SEO landing pages ΓÇö location and skill/category hubs. */
 
 export type SeoLocationLanding = {
   slug: string;
@@ -21,13 +21,13 @@ export const SEO_LOCATION_LANDINGS: SeoLocationLanding[] = [
     slug: "lusaka",
     label: "Lusaka",
     query: "Lusaka",
-    description: "Open roles in Lusaka — finance, NGO, mining suppliers, and corporate HQs.",
+    description: "Open roles in Lusaka ΓÇö finance, NGO, mining suppliers, and corporate HQs.",
   },
   {
     slug: "kitwe",
     label: "Kitwe",
     query: "Kitwe",
-    description: "Jobs in Kitwe and the Copperbelt — mining, logistics, and retail.",
+    description: "Jobs in Kitwe and the Copperbelt ΓÇö mining, logistics, and retail.",
   },
   {
     slug: "ndola",
@@ -45,25 +45,25 @@ export const SEO_LOCATION_LANDINGS: SeoLocationLanding[] = [
     slug: "kabwe",
     label: "Kabwe",
     query: "Kabwe",
-    description: "Central Province openings in Kabwe — public sector, retail, and trades.",
+    description: "Central Province openings in Kabwe ΓÇö public sector, retail, and trades.",
   },
   {
     slug: "chipata",
     label: "Chipata",
     query: "Chipata",
-    description: "Eastern Province jobs in Chipata — agriculture, NGO, and admin roles.",
+    description: "Eastern Province jobs in Chipata ΓÇö agriculture, NGO, and admin roles.",
   },
   {
     slug: "solwezi",
     label: "Solwezi",
     query: "Solwezi",
-    description: "North-Western Province roles in Solwezi — mining support and services.",
+    description: "North-Western Province roles in Solwezi ΓÇö mining support and services.",
   },
   {
     slug: "kasama",
     label: "Kasama",
     query: "Kasama",
-    description: "Northern Province jobs in Kasama — NGO, health, and public sector.",
+    description: "Northern Province jobs in Kasama ΓÇö NGO, health, and public sector.",
   },
   {
     slug: "remote",
@@ -102,7 +102,7 @@ export const SEO_CATEGORY_LANDINGS: SeoCategoryLanding[] = [
     slug: "engineering",
     label: "Engineering",
     skill: "engineering",
-    description: "Engineering vacancies — civil, mechanical, electrical, and more.",
+    description: "Engineering vacancies ΓÇö civil, mechanical, electrical, and more.",
   },
   {
     slug: "it",

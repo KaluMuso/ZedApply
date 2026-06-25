@@ -114,72 +114,6 @@ components:
         dead_letter: { type: integer }
         errors: { type: integer }
 
-    GscSitemapStat:
-      type: object
-      properties:
-        path: { type: string }
-        type: { type: string, nullable: true }
-        submitted: { type: integer, nullable: true }
-        indexed: { type: integer, nullable: true }
-        warnings: { type: integer, nullable: true }
-        errors: { type: integer, nullable: true }
-        last_downloaded: { type: string, nullable: true }
-
-    GscHealthResponse:
-      type: object
-      required: [configured, site_url, status, message]
-      properties:
-        configured: { type: boolean }
-        site_url: { type: string }
-        status: { type: string, enum: [ok, degraded, error, not_configured] }
-        message: { type: string }
-        verified_sites: { type: array, items: { type: string } }
-        sitemaps: { type: array, items: { $ref: '#/components/schemas/GscSitemapStat' } }
-
-    IndexationOrphan:
-      type: object
-      required: [path, reason]
-      properties:
-        path: { type: string }
-        reason: { type: string }
-        impressions_28d: { type: integer, nullable: true }
-        http_status: { type: integer, nullable: true }
-
-    IndexationAuditResponse:
-      type: object
-      required: [site_url, audited_at, gsc_configured, sitemap_hub_count, footer_linked_count]
-      properties:
-        site_url: { type: string }
-        audited_at: { type: string, format: date-time }
-        gsc_configured: { type: boolean }
-        sitemap_hub_count: { type: integer }
-        footer_linked_count: { type: integer }
-        unlinked_hub_count: { type: integer }
-        impressions_total_28d: { type: integer, nullable: true }
-        clicks_total_28d: { type: integer, nullable: true }
-        pages_with_impressions: { type: integer, nullable: true }
-        orphans: { type: array, items: { $ref: '#/components/schemas/IndexationOrphan' } }
-        sitemap_unreachable: { type: array, items: { type: string } }
-        errors: { type: array, items: { type: string } }
-
-    GscSnapshotResponse:
-      type: object
-      required: [id, captured_at, site_url, configured, orphan_count, coverage]
-      properties:
-        id: { type: string }
-        captured_at: { type: string, format: date-time }
-        site_url: { type: string }
-        configured: { type: boolean }
-        impressions: { type: integer, nullable: true }
-        clicks: { type: integer, nullable: true }
-        orphan_count: { type: integer }
-        coverage: { type: object, additionalProperties: true }
-
-    GscSnapshotListResponse:
-      type: object
-      properties:
-        snapshots: { type: array, items: { $ref: '#/components/schemas/GscSnapshotResponse' } }
-
     PushSubscriptionKeys:
       type: object
       required: [p256dh, auth]
@@ -289,11 +223,7 @@ components:
         referral_ref:
           type: string
           maxLength: 64
-          description: Invite ref from shared link (?ref=) — referrer user id or referral_code.
-        invite_token:
-          type: string
-          maxLength: 128
-          description: Institution cohort invite token from link (?invite=).
+          description: Invite ref from shared link (?ref=) ΓÇö referrer user id or referral_code.
 
     LoginRequest:
       type: object
@@ -328,6 +258,68 @@ components:
           type: boolean
           default: false
           description: True when /auth/login skipped OTP via trusted device.
+        newly_created:
+          type: boolean
+          default: false
+          description: True when OTP verify created a new user account.
+
+    UniversityPublic:
+      type: object
+      required: [id, name, slug, type]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        short_name: { type: string, nullable: true }
+        type: { type: string, enum: [public, private, college, other] }
+        province: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+
+    UniversityListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UniversityPublic' }
+        next_offset: { type: integer, nullable: true }
+        total: { type: integer, nullable: true }
+
+    StudentProfileUniversity:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        short_name: { type: string, nullable: true }
+
+    StudentProfileResponse:
+      type: object
+      required: [is_student, student_onboarding_completed]
+      properties:
+        is_student: { type: boolean }
+        student_verification_status:
+          type: string
+          nullable: true
+          enum: [pending, approved, rejected]
+        student_onboarding_completed: { type: boolean }
+        university_id: { type: string, format: uuid, nullable: true }
+        university: { $ref: '#/components/schemas/StudentProfileUniversity', nullable: true }
+        study_field: { type: string, nullable: true }
+        year_of_study: { type: integer, nullable: true, minimum: 1, maximum: 8 }
+        expected_graduation_date: { type: string, format: date, nullable: true }
+
+    StudentProfileUpdate:
+      type: object
+      required: [is_student]
+      properties:
+        is_student: { type: boolean }
+        student_onboarding_completed: { type: boolean, default: true }
+        university_id: { type: string, format: uuid, nullable: true }
+        study_field: { type: string, nullable: true, maxLength: 200 }
+        year_of_study: { type: integer, nullable: true, minimum: 1, maximum: 8 }
+        expected_graduation_date: { type: string, format: date, nullable: true }
 
     UserProfile:
       type: object
@@ -583,7 +575,7 @@ components:
           type: object
           additionalProperties: { type: string, format: date-time }
 
-    # Phase 2 Initiative #4 — job-search preferences. Backs
+    # Phase 2 Initiative #4 ΓÇö job-search preferences. Backs
     # /api/v1/preferences (distinct from /profile/preferences, which is
     # notification prefs). Shape mirrors
     # apps/backend/app/schemas/preferences.py and
@@ -669,7 +661,7 @@ components:
       type: object
       description: |
         Partial-update body for PATCH /api/v1/preferences. Every field is
-        optional — clients send only what changed. salary_min must be <=
+        optional ΓÇö clients send only what changed. salary_min must be <=
         salary_max when both are present; the API returns 422 otherwise.
       properties:
         target_roles: { type: array, items: { type: string }, maxItems: 10 }
@@ -840,7 +832,7 @@ components:
           type: number
           format: float
           nullable: true
-          description: users / previous step's users (0–1). Null for the first step.
+          description: users / previous step's users (0ΓÇô1). Null for the first step.
 
     AdminFunnel:
       type: object
@@ -928,7 +920,7 @@ components:
         apply_welcome:
           type: boolean
           default: true
-          description: Free tier — set 7 welcome matches and extend window if missing/expired.
+          description: Free tier ΓÇö set 7 welcome matches and extend window if missing/expired.
 
     AdminRepairDeliveryResponse:
       type: object
@@ -1166,7 +1158,7 @@ components:
 
     CVUploadResult:
       description: |
-        POST /cv/upload response union — 200 (CVUploadResponse) or 202
+        POST /cv/upload response union ΓÇö 200 (CVUploadResponse) or 202
         (CVUploadQueuedResponse). Frontend client types use this merged shape.
       oneOf:
         - $ref: '#/components/schemas/CVUploadResponse'
@@ -1197,7 +1189,7 @@ components:
           enum: [image_scanned_pdf]
         user_message:
           type: string
-          example: "We couldn't read text from this PDF — it looks like a scanned image."
+          example: "We couldn't read text from this PDF ΓÇö it looks like a scanned image."
 
     CVAnalysisResponse:
       type: object
@@ -1243,7 +1235,7 @@ components:
         parent_version_id: { type: string, format: uuid, nullable: true }
         generated_by: { type: string, enum: [ai, user_edit] }
         created_at: { type: string, format: date-time }
-        label: { type: string, example: "v2 — 2026-05-27 14:32 (edited)" }
+        label: { type: string, example: "v2 ΓÇö 2026-05-27 14:32 (edited)" }
 
     CoverLetterVersionDetail:
       allOf:
@@ -1768,7 +1760,7 @@ components:
         # task #60: richer job ad shape (migration 016). All nullable.
         employment_type:
           type: string
-          enum: [full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary]
+          enum: [full_time, part_time, contract, freelance, internship, temporary]
           nullable: true
         work_arrangement:
           type: string
@@ -1919,7 +1911,7 @@ components:
 
         `requirements` carries free-text qualification bullets (stored as-is on
         the jobs.requirements text[] column). `skills_required` carries skill
-        names that flow through the Wave-2 resolver and populate job_skills —
+        names that flow through the Wave-2 resolver and populate job_skills ΓÇö
         the two fields are NOT interchangeable. `skills_required` is input-only
         (not stored on the jobs row).
       required: [title, description]
@@ -1948,7 +1940,7 @@ components:
         source_url: { type: string, format: uri }
         closing_date: { type: string, format: date }
         posted_at: { type: string, format: date }
-        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary] }
+        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, temporary] }
         work_arrangement: { type: string, enum: [remote, hybrid, on_site] }
         hybrid_days_per_week: { type: integer, minimum: 1, maximum: 5 }
         benefits: { type: array, items: { type: string } }
@@ -1970,7 +1962,7 @@ components:
       type: object
       description: |
         PATCH /admin/jobs/{job_id} payload. Every field optional; only fields
-        explicitly set in the request body are written. `extra='forbid'` —
+        explicitly set in the request body are written. `extra='forbid'` ΓÇö
         unknown keys 422. Empty body 422.
       additionalProperties: false
       properties:
@@ -1988,7 +1980,7 @@ components:
         source_url: { type: string, format: uri }
         closing_date: { type: string, format: date }
         posted_at: { type: string, format: date }
-        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, apprenticeship, industrial_attachment, temporary] }
+        employment_type: { type: string, enum: [full_time, part_time, contract, freelance, internship, temporary] }
         work_arrangement: { type: string, enum: [remote, hybrid, on_site] }
         hybrid_days_per_week: { type: integer, minimum: 1, maximum: 5 }
         benefits: { type: array, items: { type: string } }
@@ -2398,44 +2390,44 @@ components:
           maximum: 100
           description: >
             Match component points. For match_jobs_for_user (migration 060+) this is the
-            pre-weighted semantic bucket (0–50). Legacy stored rows may use raw 0–100 similarity.
+            pre-weighted semantic bucket (0ΓÇô50). Legacy stored rows may use raw 0ΓÇô100 similarity.
         skills_score:
           type: number
           minimum: 0
           maximum: 100
-          description: Skills bucket 0–20 (RPC 060+) or raw overlap 0–100 (legacy).
+          description: Skills bucket 0ΓÇô20 (RPC 060+) or raw overlap 0ΓÇô100 (legacy).
         experience_score:
           type: number
           minimum: 0
           maximum: 100
-          description: Experience bucket 0–15 (RPC 060+) or raw fit 0–100 (legacy).
+          description: Experience bucket 0ΓÇô15 (RPC 060+) or raw fit 0ΓÇô100 (legacy).
         location_score:
           type: number
           minimum: 0
           maximum: 100
-          description: Location bucket 0–10 (RPC 060+) or raw fit 0–100 (legacy).
+          description: Location bucket 0ΓÇô10 (RPC 060+) or raw fit 0ΓÇô100 (legacy).
         recency_score:
           type: number
           minimum: 0
           maximum: 100
-          description: Recency bucket 0–5 (RPC 060+) or raw score 0–100 (legacy).
+          description: Recency bucket 0ΓÇô5 (RPC 060+) or raw score 0ΓÇô100 (legacy).
         weighted_semantic_contribution:
           type: number
           description: >
             Presentation alias for semantic contribution. Equals semantic_score for RPC 060
-            buckets; legacy raw rows use semantic_score × 0.5.
+            buckets; legacy raw rows use semantic_score ├ù 0.5.
         weighted_skills_contribution:
           type: number
-          description: Equals skills_score for RPC 060 buckets; legacy uses skills_score × 0.2.
+          description: Equals skills_score for RPC 060 buckets; legacy uses skills_score ├ù 0.2.
         weighted_experience_contribution:
           type: number
-          description: Equals experience_score for RPC 060 buckets; legacy uses experience_score × 0.15.
+          description: Equals experience_score for RPC 060 buckets; legacy uses experience_score ├ù 0.15.
         weighted_location_contribution:
           type: number
-          description: Equals location_score for RPC 060 buckets; legacy uses location_score × 0.1.
+          description: Equals location_score for RPC 060 buckets; legacy uses location_score ├ù 0.1.
         weighted_recency_contribution:
           type: number
-          description: Equals recency_score for RPC 060 buckets; legacy uses recency_score × 0.05.
+          description: Equals recency_score for RPC 060 buckets; legacy uses recency_score ├ù 0.05.
         vector_score:
           type: number
           minimum: 0
@@ -2591,162 +2583,6 @@ components:
         employer: { $ref: '#/components/schemas/EmployerSummary' }
         seats: { type: array, items: { $ref: '#/components/schemas/EmployerSeat' } }
         my_role: { type: string, enum: [owner, admin, recruiter, viewer] }
-
-    InstitutionCreate:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, minLength: 2, maxLength: 256 }
-        institution_type:
-          type: string
-          enum: [university, tvet, trades_college, vocational_centre, youth_resource_centre, government_agency, ngo, other]
-          default: tvet
-        province: { type: string, nullable: true }
-        district: { type: string, nullable: true }
-        contact_email: { type: string, format: email, nullable: true }
-        contact_phone: { type: string, pattern: '^\+260[0-9]{9}$', nullable: true }
-        website: { type: string, nullable: true }
-        partner_program: { type: string, nullable: true }
-
-    InstitutionPublic:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-        slug: { type: string }
-        institution_type: { type: string }
-        province: { type: string, nullable: true }
-        district: { type: string, nullable: true }
-        is_active: { type: boolean }
-        partner_program: { type: string, nullable: true }
-
-    InstitutionListResponse:
-      type: object
-      properties:
-        items: { type: array, items: { $ref: '#/components/schemas/InstitutionPublic' } }
-        total: { type: integer, nullable: true }
-
-    InstitutionUpdate:
-      type: object
-      properties:
-        name: { type: string, minLength: 2, maxLength: 256, nullable: true }
-        institution_type:
-          type: string
-          enum: [university, tvet, trades_college, vocational_centre, youth_resource_centre, government_agency, ngo, other]
-          nullable: true
-        province: { type: string, nullable: true }
-        district: { type: string, nullable: true }
-        contact_email: { type: string, format: email, nullable: true }
-        contact_phone: { type: string, pattern: '^\+260[0-9]{9}$', nullable: true }
-        website: { type: string, nullable: true }
-        partner_program: { type: string, nullable: true }
-        is_active: { type: boolean, nullable: true }
-
-    CohortCreate:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, minLength: 2, maxLength: 128 }
-        label: { type: string, nullable: true }
-        program_type: { type: string, nullable: true }
-        graduation_date: { type: string, format: date, nullable: true }
-        expected_headcount: { type: integer, minimum: 1, maximum: 10000, nullable: true }
-        status:
-          type: string
-          enum: [draft, active, graduated, archived]
-          default: active
-
-    CohortPublic:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        institution_id: { type: string, format: uuid }
-        name: { type: string }
-        label: { type: string, nullable: true }
-        program_type: { type: string, nullable: true }
-        graduation_date: { type: string, format: date, nullable: true }
-        status: { type: string }
-        expected_headcount: { type: integer, nullable: true }
-        created_at: { type: string, format: date-time, nullable: true }
-
-    InstitutionMemberPublic:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        user_id: { type: string, format: uuid }
-        institution_id: { type: string, format: uuid }
-        cohort_id: { type: string, format: uuid, nullable: true }
-        role: { type: string, enum: [student, counselor, admin] }
-        status: { type: string, enum: [invited, active, graduated, withdrawn] }
-        joined_at: { type: string, format: date-time, nullable: true }
-        full_name: { type: string, nullable: true }
-        phone: { type: string, nullable: true }
-
-    BatchMatchCohortResponse:
-      type: object
-      properties:
-        cohort_id: { type: string, format: uuid }
-        users_processed: { type: integer }
-        matches_created: { type: integer }
-        error_count: { type: integer }
-
-    AssignCounselorBody:
-      type: object
-      required: [user_id]
-      properties:
-        user_id: { type: string, format: uuid }
-        role:
-          type: string
-          enum: [student, counselor, admin]
-          default: counselor
-
-    AdminWhatsAppHealthCheckResult:
-      type: object
-      properties:
-        is_healthy: { type: boolean }
-        session_status: { type: string, nullable: true }
-        reachable: { type: boolean }
-        alert_sent: { type: boolean }
-        checked_at: { type: string, format: date-time }
-
-    InstitutionMeResponse:
-      type: object
-      properties:
-        institution: { $ref: '#/components/schemas/InstitutionPublic' }
-        my_role: { type: string, enum: [student, counselor, admin] }
-        cohorts:
-          type: array
-          items:
-            type: object
-            properties:
-              id: { type: string, format: uuid }
-              name: { type: string }
-              status: { type: string }
-
-    CohortAnalytics:
-      type: object
-      properties:
-        cohort_id: { type: string, format: uuid }
-        cohort_name: { type: string }
-        total_students: { type: integer }
-        active_students: { type: integer }
-        graduated_students: { type: integer }
-        invited_students: { type: integer }
-        cv_uploaded: { type: integer }
-        first_match: { type: integer }
-        applied: { type: integer }
-        placed: { type: integer }
-        placement_rate: { type: number, nullable: true }
-        apprenticeship_placed: { type: integer }
-        internship_placed: { type: integer }
-
-    CohortImportResponse:
-      type: object
-      properties:
-        invites_created: { type: integer }
-        members_linked: { type: integer }
-        skipped: { type: integer }
-        errors: { type: array, items: { type: string } }
 
     EmployerInviteBody:
       type: object
@@ -2984,7 +2820,7 @@ components:
       type: object
       description: |
         Shape of GET /subscription. Mirrors apps/backend/app/schemas/subscription.py::Subscription
-        (the API response model — distinct from the wider DB row, which carries id,
+        (the API response model ΓÇö distinct from the wider DB row, which carries id,
         status, and current_period_*). `active` is true when status='active'.
       properties:
         tier: { type: string, enum: [free, starter, professional, super_standard] }
@@ -3665,13 +3501,12 @@ components:
         metadata:
           type: string
           title: Metadata
-          description: JSON-encoded StudentVerificationSubmit payload (institution_name required; course_of_study + expected_graduation_year
-            optional).
+          description: JSON-encoded StudentVerificationSubmit payload (university_id required; institution_name optional override; course_of_study + expected_graduation_year optional).
         photo:
           type: string
           format: binary
           title: Photo
-          description: Student ID photo — JPEG/PNG/WebP, max 5 MB.
+          description: Student ID photo ΓÇö JPEG/PNG/WebP, max 5 MB.
       type: object
       required:
       - metadata
@@ -3811,7 +3646,7 @@ components:
       description: 'Payload for PUT /business-profile when a row already exists.
 
 
-        Every field optional — partial updates allowed. `extra=''forbid''` so
+        Every field optional ΓÇö partial updates allowed. `extra=''forbid''` so
 
         typos surface as 422 rather than silent no-ops.'
     ConsumeBoosterRequest:
@@ -4338,7 +4173,7 @@ components:
       additionalProperties: false
       type: object
       title: StudentVerificationApproveRequest
-      description: Admin approve payload — optional overrides for self-reported fields.
+      description: Admin approve payload ΓÇö optional overrides for self-reported fields.
     StudentVerificationRecord:
       properties:
         id:
@@ -4349,6 +4184,12 @@ components:
           - type: string
           - type: 'null'
           title: Institution Name
+        university_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: University Id
         course_of_study:
           anyOf:
           - type: string
@@ -4411,7 +4252,7 @@ components:
       required:
       - rejection_reason
       title: StudentVerificationRejectRequest
-      description: Admin reject payload — rejection_reason is shown to the user.
+      description: Admin reject payload ΓÇö rejection_reason is shown to the user.
     StudentVerificationStatusResponse:
       properties:
         is_student:
@@ -4443,62 +4284,6 @@ components:
         represents the most recent attempt (so a user who was rejected and
 
         re-submitted sees the new pending row, not the old rejection).'
-    TrainingInstitutionRow:
-      type: object
-      required: [id, name, slug, institution_type, is_verified]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-        slug: { type: string }
-        institution_type:
-          type: string
-          enum: [teveta, technical_college, trade_school, youth_resource_centre, government_program, nap_apprenticeship]
-        province: { type: string, nullable: true }
-        district: { type: string, nullable: true }
-        programs:
-          type: array
-          items: { type: string }
-        is_verified: { type: boolean }
-    InstitutionDashboardStats:
-      type: object
-      required: [institution_id, institution_name, total_students, placement_rate_pct]
-      properties:
-        institution_id: { type: string, format: uuid }
-        institution_name: { type: string }
-        total_students: { type: integer }
-        placement_rate_pct: { type: number }
-        matched_count: { type: integer }
-        placed_count: { type: integer }
-        employed_count: { type: integer }
-        pending_count: { type: integer }
-        avg_time_to_placement_days: { type: number, nullable: true }
-        top_trades:
-          type: array
-          items:
-            type: object
-            properties:
-              name: { type: string }
-              count: { type: integer }
-        sector_demand:
-          type: array
-          items:
-            type: object
-            properties:
-              name: { type: string }
-              count: { type: integer }
-    CohortImportResult:
-      type: object
-      required: [import_id, cohort_id, status, row_count, processed_count, error_count]
-      properties:
-        import_id: { type: string }
-        cohort_id: { type: string, format: uuid }
-        status: { type: string, enum: [pending, processing, completed, failed] }
-        row_count: { type: integer }
-        processed_count: { type: integer }
-        error_count: { type: integer }
-        errors:
-          type: array
-          items: { type: string }
     TenderIngestPdfRequest:
       properties:
         pdf_url:
@@ -4674,7 +4459,7 @@ components:
 
         the caller has reached the end. total is an estimate (Supabase head
 
-        count); may be omitted if the count call fails — clients should
+        count); may be omitted if the count call fails ΓÇö clients should
 
         treat None as "unknown".'
     TenderResponse:
@@ -5462,69 +5247,42 @@ paths:
         '401': { description: Unauthorized }
         '403': { description: Admin only }
 
-  /admin/seo/gsc-health:
-    get:
-      operationId: adminSeoGscHealth
-      summary: Google Search Console connectivity and indexation health
-      tags: [Admin SEO]
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/GscHealthResponse' }
-        '403': { description: Admin only }
-
-  /admin/seo/indexation-audit:
-    get:
-      operationId: adminSeoIndexationAudit
-      summary: Hub sitemap vs GSC impressions and crawl health
-      tags: [Admin SEO]
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/IndexationAuditResponse' }
-        '403': { description: Admin only }
-
-  /admin/seo/snapshots:
-    get:
-      operationId: adminSeoSnapshotsList
-      summary: Recent GSC indexation snapshots
-      tags: [Admin SEO]
-      security: [{ bearerAuth: [] }]
+  /admin/whatsapp/queue/drain:
+    post:
+      operationId: adminWhatsAppQueueDrain
+      summary: Process due notification_queue items
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
       parameters:
         - name: limit
           in: query
-          schema: { type: integer, default: 12, maximum: 52 }
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
       responses:
         '200':
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GscSnapshotListResponse' }
-    post:
-      operationId: adminSeoSnapshotCapture
-      summary: Run indexation audit and store snapshot (admin UI)
-      tags: [Admin SEO]
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/GscSnapshotResponse' }
+              schema: { $ref: '#/components/schemas/AdminWhatsAppQueueDrainResult' }
+        '401': { description: Unauthorized }
 
-  /admin/seo/gsc-snapshot:
+  /admin/whatsapp/health/check:
     post:
-      operationId: adminSeoGscSnapshotCron
-      summary: Weekly cron — run audit and store snapshot
-      tags: [Admin SEO]
-      security: [{ cronApiKey: [] }]
+      operationId: adminWhatsAppHealthCheck
+      summary: Run WAHA health check immediately
+      tags: [Admin WhatsApp]
+      security: [{ bearerAuth: [] }, { ingestApiKey: [] }]
       responses:
         '200':
+          description: Health check result
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AdminWhatsAppHealthCheckResult' }
+              schema:
+                type: object
+                properties:
+                  is_healthy: { type: boolean }
+                  session_status: { type: string, nullable: true }
+                  reachable: { type: boolean }
+                  alert_sent: { type: boolean }
+                  checked_at: { type: string, format: date-time }
 
   /admin/stats:
     get:
@@ -5542,7 +5300,7 @@ paths:
     get:
       operationId: adminFunnel
       tags: [Admin]
-      summary: Activation funnel (registered → cv_uploaded → first_match_shown → apply_click)
+      summary: Activation funnel (registered ΓåÆ cv_uploaded ΓåÆ first_match_shown ΓåÆ apply_click)
       security: [{ bearerAuth: [] }]
       parameters:
         - name: days
@@ -5580,7 +5338,7 @@ paths:
       description: |
         Daily WhatsApp classifier outcomes from ai_cache.metadata
         (classifier_decision: accepted_as_job | rejected_as_promo | rejected_as_other),
-        plus deep-link parser telemetry (parser → attempted / found_email /
+        plus deep-link parser telemetry (parser ΓåÆ attempted / found_email /
         found_phone / failed) from ai_cache cache_type deep_link_parser.
       parameters:
         - name: days
@@ -5831,7 +5589,7 @@ paths:
             type: string
             enum: [active_no_deadline]
           description: |
-            `active_no_deadline` — is_active=true, review_reason=no_deadline, apply path present.
+            `active_no_deadline` ΓÇö is_active=true, review_reason=no_deadline, apply path present.
             Not eligible for safe bulk dismiss; see docs/admin_job_review_cleanup.md.
       responses:
         '200':
@@ -5997,17 +5755,17 @@ paths:
       security: [{ bearerAuth: [] }]
       description: |
         Partial update. Only fields in the request body are written
-        (computed via `model_dump(exclude_unset=True)` — field absent vs
+        (computed via `model_dump(exclude_unset=True)` ΓÇö field absent vs
         explicit empty list are distinct).
 
         Embedding regenerates when title/description/requirements/tools_tech_stack
         change. Fingerprint regenerates when title/company/description
-        change — if the new fingerprint collides with another ACTIVE
+        change ΓÇö if the new fingerprint collides with another ACTIVE
         job, the update is still allowed (warn-only) and an
         `admin_job_fingerprint_collision` analytics event is emitted.
 
         job_skills rebuilds wholesale when EITHER `requirements` or
-        `skills_required` is explicitly sent — including an empty list,
+        `skills_required` is explicitly sent ΓÇö including an empty list,
         which clears every job_skills row. Omitting both fields leaves
         existing job_skills untouched. When both are sent,
         `skills_required` (the more specific field) takes precedence.
@@ -6037,7 +5795,7 @@ paths:
       security: [{ bearerAuth: [] }]
       description: |
         Soft-delete a job. Sets `is_active = false` and records
-        `updated_by_user_id`. Hard-delete is intentionally not supported —
+        `updated_by_user_id`. Hard-delete is intentionally not supported ΓÇö
         match history and analytics events reference the row. To
         re-activate a soft-deleted job, PATCH `is_active = true`.
       parameters:
@@ -6130,7 +5888,7 @@ paths:
       tags: [Admin]
       security: [{ bearerAuth: [] }]
       description: |
-        MRR from SUM(tier_config.price_ngwee) for active subscriptions (÷ 100 → ZMW).
+        MRR from SUM(tier_config.price_ngwee) for active subscriptions (├╖ 100 ΓåÆ ZMW).
         Churn = cancelled_this_month / active_at_month_start.
       responses:
         '200':
@@ -6822,7 +6580,7 @@ paths:
         - name: closed_only
           in: query
           schema: { type: boolean, default: false }
-          description: When true, only recently closed and archived jobs (jobs page “Show closed” filter).
+          description: When true, only recently closed and archived jobs (jobs page ΓÇ£Show closedΓÇ¥ filter).
         - name: seniority_level
           in: query
           schema: { type: string }
@@ -6946,7 +6704,7 @@ paths:
       summary: Generate tailored cover letter for a job
       description: |
         Uses the authenticated user's primary CV and the job description to
-        produce a 200–250 word cover letter via OpenRouter (Claude/Gemini). Persists to
+        produce a 200ΓÇô250 word cover letter via OpenRouter (Claude/Gemini). Persists to
         generated_documents for dashboard history. Requires Professional
         tier or higher (superadmin bypass).
       tags: [Jobs]
@@ -7015,7 +6773,7 @@ paths:
       description: >
         Returns credited deliveries for the current Africa/Lusaka calendar month.
         Quota fields (`matches_used`, `remaining_quota`, etc.) use `matches.credited_at`
-        — see docs/MATCH_QUOTA.md. Prefer this over GET /matches/{user_id}.
+        ΓÇö see docs/MATCH_QUOTA.md. Prefer this over GET /matches/{user_id}.
       tags: [Matching]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -7078,7 +6836,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MatchTailorCvResponse' }
         '403':
-          description: Tier gate — Professional or Super Standard required
+          description: Tier gate ΓÇö Professional or Super Standard required
         '404':
           description: Match or job not found
         '422':
@@ -7155,7 +6913,7 @@ paths:
     get:
       operationId: getMatchesForUser
       deprecated: true
-      summary: Live hybrid RPC scores (deprecated — use GET /matches)
+      summary: Live hybrid RPC scores (deprecated ΓÇö use GET /matches)
       description: >
         Deprecated. Live `match_jobs_for_user` scores (50% semantic / 20% skills /
         15% experience / 10% location / 5% recency). Quota enforcement and response
@@ -7183,7 +6941,7 @@ paths:
     get:
       operationId: adminFunnel
       tags: [Admin]
-      summary: Activation funnel (registered → cv_uploaded → first_match_shown → apply_click)
+      summary: Activation funnel (registered ΓåÆ cv_uploaded ΓåÆ first_match_shown ΓåÆ apply_click)
       security: [{ bearerAuth: [] }]
       parameters:
         - name: days
@@ -7347,7 +7105,7 @@ paths:
   /admin/notifications/dispatch:
     post:
       operationId: dispatchScheduledAdminNotifications
-      summary: Cron — deliver admin notifications whose scheduled_at is due
+      summary: Cron ΓÇö deliver admin notifications whose scheduled_at is due
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7364,7 +7122,7 @@ paths:
   /admin/batch-match:
     post:
       operationId: batchMatchNightly
-      summary: Cron — precompute matches for all active users (02:00 CAT)
+      summary: Cron ΓÇö precompute matches for all active users (02:00 CAT)
       tags: [Admin Cron]
       parameters:
         - { name: INGEST_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7379,7 +7137,7 @@ paths:
   /admin/check-review-queue:
     post:
       operationId: checkReviewQueueAlert
-      summary: Cron — WhatsApp alert when review backlog crosses 10/25/50/100
+      summary: Cron ΓÇö WhatsApp alert when review backlog crosses 10/25/50/100
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7396,7 +7154,7 @@ paths:
   /admin/trigger-daily-digest-email:
     post:
       operationId: triggerDailyDigestEmail
-      summary: Cron — send daily match digests via Resend (email channel)
+      summary: Cron ΓÇö send daily match digests via Resend (email channel)
       description: |
         Sends HTML digests for users with preferred_notification_channel email or both,
         alert_frequency=daily, and a verified email address. Uses the Resend template
@@ -7417,7 +7175,7 @@ paths:
   /admin/trigger-daily-digest-whatsapp:
     post:
       operationId: triggerDailyDigestWhatsapp
-      summary: Cron — send daily match digests via WAHA (Starter+ WhatsApp channel)
+      summary: Cron ΓÇö send daily match digests via WAHA (Starter+ WhatsApp channel)
       description: |
         Sends WhatsApp digests for paid users with preferred_notification_channel
         whatsapp or both, whatsapp_verified=true, and alert_frequency=daily.
@@ -7437,7 +7195,7 @@ paths:
   /admin/growth/insights:
     get:
       operationId: getGrowthInsights
-      summary: Cron — behavior-based market insights for content automation
+      summary: Cron ΓÇö behavior-based market insights for content automation
       description: |
         Returns anonymized job-market signals for n8n social content workflows.
       tags: [Admin Growth]
@@ -7456,7 +7214,7 @@ paths:
   /admin/growth/trigger-weekly-digest-email:
     post:
       operationId: triggerWeeklyDigestEmail
-      summary: Cron — weekly email digests (Mondays)
+      summary: Cron ΓÇö weekly email digests (Mondays)
       tags: [Admin Growth]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7473,7 +7231,7 @@ paths:
   /admin/growth/trigger-weekly-digest-whatsapp:
     post:
       operationId: triggerWeeklyDigestWhatsapp
-      summary: Cron — send weekly match digests via WAHA (Starter+ WhatsApp channel)
+      summary: Cron ΓÇö send weekly match digests via WAHA (Starter+ WhatsApp channel)
       description: |
         Sends WhatsApp digests for paid users with preferred_notification_channel
         whatsapp or both, whatsapp_verified=true, and alert_frequency=weekly.
@@ -7493,7 +7251,7 @@ paths:
   /admin/growth/trigger-retention:
     post:
       operationId: triggerRetentionCampaign
-      summary: Cron — re-engage inactive users
+      summary: Cron ΓÇö re-engage inactive users
       tags: [Admin Growth]
       parameters:
         - name: tier
@@ -7514,7 +7272,7 @@ paths:
   /admin/growth/trigger-referral-weekly:
     post:
       operationId: triggerReferralWeekly
-      summary: Cron — weekly referral nudge
+      summary: Cron ΓÇö weekly referral nudge
       tags: [Admin Growth]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7531,7 +7289,7 @@ paths:
   /admin/automation/status:
     get:
       operationId: adminAutomationStatus
-      summary: Automation health — infra, delivery ledger, cron catalog
+      summary: Automation health ΓÇö infra, delivery ledger, cron catalog
       description: |
         Returns channel health (WAHA, Resend, VAPID), user_notifications delivery
         counts by channel (24h/7d), latest match_batch_run, and documented automation
@@ -7562,7 +7320,7 @@ paths:
   /admin/trigger-renewal-reminders:
     post:
       operationId: triggerRenewalReminders
-      summary: Cron — email renewal reminders before billing period ends
+      summary: Cron ΓÇö email renewal reminders before billing period ends
       description: |
         Emails paid users whose active subscription ends in SUBSCRIPTION_RENEWAL_REMINDER_DAYS
         (default 3). Skips cancelled subscriptions. Dedupes via billing_email_log.
@@ -7582,7 +7340,7 @@ paths:
   /admin/trigger-weekly-digest-email:
     post:
       operationId: triggerWeeklyDigestEmail
-      summary: Cron — weekly email roundup (alert_frequency=weekly)
+      summary: Cron ΓÇö weekly email roundup (alert_frequency=weekly)
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7599,7 +7357,7 @@ paths:
   /admin/trigger-weekly-digest-whatsapp:
     post:
       operationId: triggerWeeklyDigestWhatsapp
-      summary: Cron — weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
+      summary: Cron ΓÇö weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -7638,7 +7396,7 @@ paths:
   /admin/trigger-daily-digest:
     get:
       operationId: triggerDailyDigest
-      summary: Cron (legacy) — build WhatsApp digest payloads without sending
+      summary: Cron (legacy) ΓÇö build WhatsApp digest payloads without sending
       description: |
         Prefer POST /admin/trigger-daily-digest-email and POST /admin/trigger-daily-digest-whatsapp.
         Legacy endpoint returns payloads for n8n+WAHA loops; new crons send from the backend.
@@ -7986,7 +7744,7 @@ paths:
     post:
       operationId: initiatePayment
       deprecated: true
-      summary: Deprecated — use Lenco widget + verify-payment
+      summary: Deprecated ΓÇö use Lenco widget + verify-payment
       tags: [Subscription]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -8321,13 +8079,13 @@ paths:
       description: |
         F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
         inbound WhatsApp document, resolves the matching existing user by
-        phone/email, runs the parse → embed → store → match pipeline, and
+        phone/email, runs the parse ΓåÆ embed ΓåÆ store ΓåÆ match pipeline, and
         fires the immediate "your matches are in" WhatsApp congratulations.
 
         Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
         (same service credential as the scraper ingest path).
 
-        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        Unknown senders are not auto-registered (deliberate v1 limit) ΓÇö the
         response `status` is `not_registered` so the caller can reply with a
         sign-up link.
       tags: [Intake]
@@ -8425,7 +8183,7 @@ paths:
 
         Auth: shared secret in body (`api_key`). Each job is processed
 
-        independently — a single bad row never fails the batch. Returns
+        independently ΓÇö a single bad row never fails the batch. Returns
 
         `{ingested, duplicates, errors}` so the operator can triage from
 
@@ -8438,7 +8196,7 @@ paths:
 
         when the URL exposes one (PR F). Skills are linked through `skills`
 
-        then `skill_aliases` (fuzzy matches silently dropped — the AI parser
+        then `skill_aliases` (fuzzy matches silently dropped ΓÇö the AI parser
 
         can emit noisy strings, and that''s preferable to 500-ing the row).'
       operationId: ingest_jobs_api_v1_jobs_ingest_post
@@ -8545,297 +8303,9 @@ paths:
         '200':
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /placements/apprenticeships:
-    get:
-      tags: [Placements]
-      summary: List apprenticeships
-      description: Public apprenticeship feed (employment_type=apprenticeship). No auth required.
-      operationId: list_apprenticeships
-      parameters:
-        - name: location
-          in: query
-          schema: { type: string, nullable: true }
-        - name: q
-          in: query
-          schema: { type: string, maxLength: 200, nullable: true }
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-        - name: offset
-          in: query
-          schema: { type: integer, minimum: 0, default: 0 }
-      responses:
-        '200': { description: Successful Response }
-  /placements/internships:
-    get:
-      tags: [Placements]
-      summary: List placement internships
-      description: Public internship feed under placements namespace.
-      operationId: list_placement_internships
-      parameters:
-        - name: location
-          in: query
-          schema: { type: string, nullable: true }
-        - name: q
-          in: query
-          schema: { type: string, maxLength: 200, nullable: true }
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-        - name: offset
-          in: query
-          schema: { type: integer, minimum: 0, default: 0 }
-      responses:
-        '200': { description: Successful Response }
-  /placements/industrial-attachments:
-    get:
-      tags: [Placements]
-      summary: List industrial attachments
-      operationId: list_industrial_attachments
-      parameters:
-        - name: location
-          in: query
-          schema: { type: string, nullable: true }
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-        - name: offset
-          in: query
-          schema: { type: integer, minimum: 0, default: 0 }
-      responses:
-        '200': { description: Successful Response }
-  /institutions/me:
-    get:
-      tags: [Institutions]
-      summary: Institution staff profile
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          description: Institution context for counselor/admin
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InstitutionMeResponse' }
-        '404': { description: No active institution membership }
-  /institutions/cohorts/{cohort_id}/analytics:
-    get:
-      tags: [Institutions]
-      summary: Cohort placement analytics
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CohortAnalytics' }
-  /institutions/cohorts/{cohort_id}/members:
-    get:
-      tags: [Institutions]
-      summary: List cohort members (counselor portal)
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/InstitutionMemberPublic' }
-        '404': { description: Cohort not found }
-  /admin/institutions:
-    get:
-      tags: [Admin Institutions]
-      summary: List institutions
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InstitutionListResponse' }
-    post:
-      tags: [Admin Institutions]
-      summary: Create institution
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/InstitutionCreate' }
-      responses:
-        '201':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InstitutionPublic' }
-  /admin/institutions/{institution_id}:
-    get:
-      tags: [Admin Institutions]
-      summary: Get institution by ID
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InstitutionPublic' }
-        '404': { description: Not found }
-    patch:
-      tags: [Admin Institutions]
-      summary: Update institution
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/InstitutionUpdate' }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InstitutionPublic' }
-  /admin/institutions/{institution_id}/admins/{target_user_id}:
-    post:
-      tags: [Admin Institutions]
-      summary: Assign institution admin role to user
-      security: [{ bearerAuth: [] }]
-      operationId: assign_institution_admin
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-        - name: target_user_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-        - name: role
-          in: query
-          schema:
-            type: string
-            enum: [owner, admin, coordinator, viewer]
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { type: object }
-  /admin/institutions/{institution_id}/verify:
-    post:
-      tags: [Admin Institutions]
-      summary: Mark training institution as verified
-      security: [{ bearerAuth: [] }]
-      operationId: verify_institution
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { type: object }
-  /admin/institutions/{institution_id}/cohorts:
-    post:
-      tags: [Admin Institutions]
-      summary: Create cohort for institution
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CohortCreate' }
-      responses:
-        '201':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CohortPublic' }
-  /admin/institutions/{institution_id}/cohorts/{cohort_id}/batch-match:
-    post:
-      tags: [Admin Institutions]
-      summary: Batch-match all active students in a cohort
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/BatchMatchCohortResponse' }
-  /admin/institutions/{institution_id}/staff:
-    post:
-      tags: [Admin Institutions]
-      summary: Assign counselor or admin staff to institution
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AssignCounselorBody' }
-      responses:
-        '201': { description: Staff member assigned }
-  /admin/institutions/{institution_id}/cohorts/{cohort_id}/import-csv:
-    post:
-      tags: [Admin Institutions]
-      summary: Bulk import cohort students (CSV)
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file]
-              properties:
-                file: { type: string, format: binary }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CohortImportResponse' }
-  /tenders:
+              schema: { $ref: '#/components/schemas/JobSitemapResponse' }
+
+  /tenders/{tender_id}/public:
     get:
       operationId: getTenderPublicPreview
       tags: [Tenders]
@@ -8889,7 +8359,52 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InternshipListResponse' }
 
-  /tenders/matches:
+  /universities:
+    get:
+      operationId: listUniversities
+      tags: [Universities]
+      security: []
+      summary: List active Zambian universities for student onboarding
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: province, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 24 } }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UniversityListResponse' }
+
+  /me/student-profile:
+    get:
+      operationId: getStudentProfile
+      tags: [Student Profile]
+      security: [{ bearerAuth: [] }]
+      summary: Read student onboarding profile for the authenticated user
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentProfileResponse' }
+    patch:
+      operationId: updateStudentProfile
+      tags: [Student Profile]
+      security: [{ bearerAuth: [] }]
+      summary: Save student onboarding answers (student or not)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudentProfileUpdate' }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentProfileResponse' }
+        '422': { description: Validation failed }
+
+  /jobs:
     get:
       tags:
       - Tenders
@@ -9018,7 +8533,7 @@ paths:
       description: 'Read the authenticated user''s business profile.
 
 
-        404 if the user hasn''t created one yet — the frontend uses this to
+        404 if the user hasn''t created one yet ΓÇö the frontend uses this to
 
         decide whether to show the setup wizard vs the dashboard.'
       operationId: get_business_profile_api_v1_business_profile_get
@@ -9072,7 +8587,7 @@ paths:
       description: 'Clear the authenticated user''s business profile.
 
 
-        Hard delete — RLS keeps users from deleting anyone else''s. Used when a
+        Hard delete ΓÇö RLS keeps users from deleting anyone else''s. Used when a
 
         user switches from B2B back to B2C usage and wants to remove the
 
@@ -9212,7 +8727,7 @@ paths:
       tags:
       - Admin Student Verifications
       summary: Approve Attempt
-      description: Approve a verification attempt. Idempotent — re-approving is a no-op.
+      description: Approve a verification attempt. Idempotent ΓÇö re-approving is a no-op.
       operationId: approve_attempt_api_v1_admin_student_verifications__verification_id__approve_post
       security:
       - HTTPBearer: []
@@ -9279,316 +8794,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /institutions:
-    get:
-      tags: [Institutions]
-      summary: List training institutions
-      description: TEVETA colleges, trade schools, youth centres, and NAP programs.
-      operationId: list_institutions
-      parameters:
-        - name: institution_type
-          in: query
-          schema:
-            type: string
-            enum: [teveta, technical_college, trade_school, youth_resource_centre, government_program, nap_apprenticeship]
-        - name: province
-          in: query
-          schema: { type: string }
-        - name: verified_only
-          in: query
-          schema: { type: boolean, default: false }
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0 }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 50, maximum: 100 }
-      responses:
-        '200':
-          description: Institution list
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TrainingInstitutionRow'
-                  total: { type: integer }
-  /institutions/{institution_id}:
-    get:
-      tags: [Institutions]
-      summary: Get training institution by ID
-      operationId: get_training_institution
-      parameters:
-        - name: institution_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TrainingInstitutionRow' }
-        '404': { description: Institution not found }
-  /institutions/me/dashboard:
-    get:
-      tags: [Institution Portal]
-      summary: Institution placement dashboard
-      security: [{ bearerAuth: [] }]
-      operationId: get_institution_dashboard
-      responses:
-        '200':
-          description: Placement analytics
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InstitutionDashboardStats'
-        '403':
-          description: Not an institution admin
-  /institutions/me/demand-gaps:
-    get:
-      tags: [Institution Portal]
-      summary: Employer demand gaps for institution programs
-      security: [{ bearerAuth: [] }]
-      operationId: get_institution_demand_gaps
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items: { type: array, items: { type: object } }
-  /institutions/me/cohorts:
-    get:
-      tags: [Institution Portal]
-      summary: List institution cohorts
-      security: [{ bearerAuth: [] }]
-      operationId: list_institution_portal_cohorts
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/InstitutionCohortRow' }
-    post:
-      tags: [Institution Portal]
-      summary: Create institution cohort
-      security: [{ bearerAuth: [] }]
-      operationId: create_institution_portal_cohort
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CohortCreateBody' }
-      responses:
-        '201':
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InstitutionCohortRow' }
-  /institutions/me/cohorts/{cohort_id}/members:
-    get:
-      tags: [Institution Portal]
-      summary: List cohort members (institution portal)
-      security: [{ bearerAuth: [] }]
-      operationId: list_institution_portal_cohort_members
-      parameters:
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/CohortMemberRow' }
-        '404': { description: Cohort not found }
-  /institutions/me/cohorts/{cohort_id}/import:
-    post:
-      tags: [Institution Portal]
-      summary: Bulk CSV student import
-      description: Upload cohort CSV (full_name, phone required; program, trade, skills optional).
-      security: [{ bearerAuth: [] }]
-      operationId: import_cohort_csv
-      parameters:
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file]
-              properties:
-                file:
-                  type: string
-                  format: binary
-      responses:
-        '200':
-          description: Import result
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CohortImportResult'
-  /institutions/me/cohorts/{cohort_id}/onboard:
-    post:
-      tags: [Institution Portal]
-      summary: Trigger cohort onboarding automation
-      description: Create profiles, run matching, send WhatsApp for pending members.
-      security: [{ bearerAuth: [] }]
-      operationId: trigger_cohort_onboarding
-      parameters:
-        - name: cohort_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          description: Onboarding batch result
-  /apprenticeships:
-    get:
-      tags: [Apprenticeships]
-      summary: List apprenticeship and placement jobs
-      operationId: list_apprenticeships
-      parameters:
-        - name: location
-          in: query
-          schema: { type: string }
-        - name: employment_type
-          in: query
-          schema:
-            type: string
-            enum: [apprenticeship, internship, industrial_attachment, graduate_placement]
-        - name: offset
-          in: query
-          schema: { type: integer, default: 0 }
-        - name: limit
-          in: query
-          schema: { type: integer, default: 20, maximum: 100 }
-      responses:
-        '200':
-          description: Apprenticeship feed
-  /employers/cohorts/requests:
-    get:
-      tags: [Employer Cohorts]
-      summary: List employer cohort requests
-      security: [{ bearerAuth: [] }]
-      operationId: list_employer_cohort_requests
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items: { type: array, items: { type: object } }
-    post:
-      tags: [Employer Cohorts]
-      summary: Request a student cohort
-      security: [{ bearerAuth: [] }]
-      operationId: request_employer_cohort
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [program_trade, headcount, placement_type]
-              properties:
-                institution_id: { type: string, format: uuid, nullable: true }
-                program_trade: { type: string }
-                headcount: { type: integer, minimum: 1 }
-                placement_type:
-                  type: string
-                  enum: [apprenticeship, internship, industrial_attachment, graduate_placement]
-                message: { type: string, nullable: true }
-      responses:
-        '201':
-          description: Request created
-  /employers/cohorts/shortlist:
-    get:
-      tags: [Employer Cohorts]
-      summary: List employer talent shortlist
-      security: [{ bearerAuth: [] }]
-      operationId: list_employer_cohort_shortlist
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items: { type: array, items: { type: object } }
-    post:
-      tags: [Employer Cohorts]
-      summary: Add cohort student to employer shortlist
-      security: [{ bearerAuth: [] }]
-      operationId: shortlist_cohort_student
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EmployerShortlistBody' }
-      responses:
-        '201':
-          description: Shortlisted
-  /employers/cohorts/talent-pools:
-    get:
-      tags: [Employer Cohorts]
-      summary: Browse anonymised cohort talent pools
-      security: [{ bearerAuth: [] }]
-      operationId: browse_employer_talent_pools
-      parameters:
-        - name: trade
-          in: query
-          schema: { type: string, nullable: true }
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items: { type: array, items: { type: object } }
-                  total: { type: integer }
-  /admin/institutions:
-    post:
-      tags: [Admin Institutions]
-      summary: Create training institution
-      security: [{ bearerAuth: [] }]
-      operationId: admin_create_institution
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, slug, institution_type]
-              properties:
-                name: { type: string }
-                slug: { type: string, pattern: '^[a-z0-9-]+$' }
-                institution_type:
-                  type: string
-                  enum: [teveta, technical_college, trade_school, youth_resource_centre, government_program, nap_apprenticeship]
-                province: { type: string, nullable: true }
-                programs:
-                  type: array
-                  items: { type: string }
-      responses:
-        '201':
-          description: Institution created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TrainingInstitutionRow'
   /procurement-sources:
     get:
       tags:
@@ -10116,7 +9321,7 @@ paths:
   /admin/trigger-weekly-digest-email:
     post:
       operationId: triggerWeeklyDigestEmail
-      summary: Cron — weekly email roundup (alert_frequency=weekly)
+      summary: Cron ΓÇö weekly email roundup (alert_frequency=weekly)
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -10133,7 +9338,7 @@ paths:
   /admin/trigger-weekly-digest-whatsapp:
     post:
       operationId: triggerWeeklyDigestWhatsapp
-      summary: Cron — weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
+      summary: Cron ΓÇö weekly WhatsApp roundup (Starter+, alert_frequency=weekly)
       tags: [Admin Cron]
       parameters:
         - { name: ADMIN_API_KEY, in: header, required: false, schema: { type: string } }
@@ -10410,7 +9615,7 @@ paths:
       tags:
       - Admin
       summary: Drain Cv Queue
-      description: 'Drain the cv_upload_queue — process rows that were queued when
+      description: 'Drain the cv_upload_queue ΓÇö process rows that were queued when
 
         /cv/upload hit Gemini''s rate cap.
 
@@ -10426,7 +9631,7 @@ paths:
         retrying so the queue doesn''t grow forever on a stuck row.
 
 
-        Returns per-row status. Errors don''t fail the batch — each row''s
+        Returns per-row status. Errors don''t fail the batch ΓÇö each row''s
 
         failure is captured in its own row''s error_message.'
       operationId: drain_cv_queue_api_v1_admin_cv_queue_drain_post
@@ -10475,7 +9680,7 @@ paths:
         the backend.
 
 
-        Returns `{ok: bool, session: str}`. Safe to call any time — the
+        Returns `{ok: bool, session: str}`. Safe to call any time ΓÇö the
 
         underlying function is idempotent (no-op if session is already
 
@@ -10603,7 +9808,7 @@ paths:
       summary: Hard Delete Job
       description: 'Permanently delete a job and ALL referencing rows (matches, saved_jobs, etc).
 
-        Destructive — admin only. Use sparingly; prefer soft-deactivate via is_active=false.'
+        Destructive ΓÇö admin only. Use sparingly; prefer soft-deactivate via is_active=false.'
       operationId: hard_delete_job_api_v1_admin_jobs__job_id__hard_delete_delete
       security:
       - HTTPBearer: []
@@ -10647,7 +9852,7 @@ paths:
         so every row lives in the same space.
 
 
-        Safe to run multiple times — it just overwrites. Idempotent within
+        Safe to run multiple times ΓÇö it just overwrites. Idempotent within
 
         a single embedding model. Rate-limited by Gemini''s free tier at
 
@@ -10698,7 +9903,7 @@ paths:
         \ The frontend can render these\nas traffic-light bars and alert when any goes crit. Sentry alerting\ncan be wired to\
         \ log a structured event when pct >= 85.\n\nToday this is a snapshot endpoint; the long-term play is a Prometheus\n\
         /metrics endpoint (see task #45 in the queue) but JSON is enough for\nthe admin dashboard. All counts come from cheap\
-        \ queries — no scans."
+        \ queries ΓÇö no scans."
       operationId: get_capacity_api_v1_admin_capacity_get
       responses:
         '200':
@@ -10786,13 +9991,13 @@ paths:
       description: 'Resolve a batch of skill names through the production resolver.
 
 
-        Returns one row per input — the canonical `skills.id` it mapped to
+        Returns one row per input ΓÇö the canonical `skills.id` it mapped to
 
         (or null if the input normalized to an empty string). When the
 
         resolver hits Pass 4 (auto-insert), a new row IS created in
 
-        `skills` and the analytics event fires — so this endpoint has
+        `skills` and the analytics event fires ΓÇö so this endpoint has
 
         side effects. Use against duplicates you want to merge, not against
 
@@ -11282,13 +10487,13 @@ paths:
       description: |
         F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
         inbound WhatsApp document, resolves the matching existing user by
-        phone/email, runs the parse → embed → store → match pipeline, and
+        phone/email, runs the parse ΓåÆ embed ΓåÆ store ΓåÆ match pipeline, and
         fires the immediate "your matches are in" WhatsApp congratulations.
 
         Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
         (same service credential as the scraper ingest path).
 
-        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        Unknown senders are not auto-registered (deliberate v1 limit) ΓÇö the
         response `status` is `not_registered` so the caller can reply with a
         sign-up link.
       tags: [Intake]
@@ -11406,13 +10611,13 @@ paths:
       description: |
         F6: accepts a CV file forwarded by n8n from a dedicated inbox or an
         inbound WhatsApp document, resolves the matching existing user by
-        phone/email, runs the parse → embed → store → match pipeline, and
+        phone/email, runs the parse ΓåÆ embed ΓåÆ store ΓåÆ match pipeline, and
         fires the immediate "your matches are in" WhatsApp congratulations.
 
         Auth: admin Bearer JWT or `INGEST_API_KEY` / `X-INGEST-API-KEY` header
         (same service credential as the scraper ingest path).
 
-        Unknown senders are not auto-registered (deliberate v1 limit) — the
+        Unknown senders are not auto-registered (deliberate v1 limit) ΓÇö the
         response `status` is `not_registered` so the caller can reply with a
         sign-up link.
       tags: [Intake]
@@ -12149,9 +11354,9 @@ paths:
           anyOf:
           - type: string
           - type: 'null'
-          description: Exact sector match (Construction, ICT, Health, …).
+          description: Exact sector match (Construction, ICT, Health, ΓÇª).
           title: Sector
-        description: Exact sector match (Construction, ICT, Health, …).
+        description: Exact sector match (Construction, ICT, Health, ΓÇª).
       - name: tender_type
         in: query
         required: false
@@ -12159,9 +11364,9 @@ paths:
           anyOf:
           - type: string
           - type: 'null'
-          description: Open, Selective, RFP, …
+          description: Open, Selective, RFP, ΓÇª
           title: Tender Type
-        description: Open, Selective, RFP, …
+        description: Open, Selective, RFP, ΓÇª
       - name: province
         in: query
         required: false

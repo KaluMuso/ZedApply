@@ -32,7 +32,7 @@ def _resolve_digest_reply_job(supabase, user_id: str, idx: int) -> dict | None:
     Resolves against user_notifications (the actual jobs the user was
     shown in the most recent whatsapp_auto_match digest), score-ordered
     so it matches the rendering done by send_match_digest. Returns
-    None if there is no recent digest to map against — caller falls
+    None if there is no recent digest to map against ΓÇö caller falls
     back to top-by-score for graceful degradation.
     """
     cutoff = (
@@ -51,7 +51,7 @@ def _resolve_digest_reply_job(supabase, user_id: str, idx: int) -> dict | None:
     if not job_ids:
         return None
     # Re-join to matches+jobs and sort by score DESC to mirror the
-    # digest's render order. Limit defensively — the digest cap is
+    # digest's render order. Limit defensively ΓÇö the digest cap is
     # 3 WhatsApp items, but a user could have layered notifications
     # across runs.
     matches = (
@@ -74,7 +74,7 @@ async def _handle_channel_message(payload: dict, supabase, settings) -> dict:
 
     Returns a status dict (WAHA logs the webhook response, so the ops
     team can read "ingested" / "duplicate" / "not_a_job" counts from
-    the webhook tail). Never raises — channel messages aren't user
+    the webhook tail). Never raises ΓÇö channel messages aren't user
     requests, and a 500 here would have WAHA back off the entire
     webhook URL, breaking real user commands too.
     """
@@ -89,13 +89,13 @@ async def _handle_channel_message(payload: dict, supabase, settings) -> dict:
     try:
         extracted = await extract_job_from_message(raw_body, supabase)
     except ValueError as e:
-        # Hard infra failure (auth, rate limit) — log and let WAHA retry.
+        # Hard infra failure (auth, rate limit) ΓÇö log and let WAHA retry.
         logger.error("Slice F: extractor infrastructure failure: %s", e)
         return {"status": "extract_unavailable", "detail": str(e)[:120]}
 
     if extracted is None:
         # Below confidence floor, too short to be a job, or model said
-        # "not a job". Quiet ignore — channel traffic is mostly non-job.
+        # "not a job". Quiet ignore ΓÇö channel traffic is mostly non-job.
         return {"status": "not_a_job"}
 
     source_url = f"whatsapp://channel/{settings.whatsapp_channel_jobs_id}/{msg_id}"
@@ -112,7 +112,7 @@ async def _handle_channel_message(payload: dict, supabase, settings) -> dict:
             source=JobSource.scraper,
             source_url=source_url,
             # task #60: pass the new structured fields through. Pydantic
-            # enum coercion handles string → EmploymentType / WorkArrangement
+            # enum coercion handles string ΓåÆ EmploymentType / WorkArrangement
             # if the extractor returns a known value; an unknown value is
             # rejected here and the whole row falls into the ValidationError
             # branch below (safer than silently ingesting bad enum values).
@@ -144,7 +144,7 @@ async def _handle_channel_message(payload: dict, supabase, settings) -> dict:
     blacklist = _build_aggregator_blacklist(settings)
     result, detail = await _ingest_one_job(supabase, job_create, blacklist)
     logger.info(
-        "Slice F: channel msg %s → %s (title=%r)",
+        "Slice F: channel msg %s ΓåÆ %s (title=%r)",
         msg_id, result, extracted.title,
     )
     return {
@@ -162,7 +162,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
     # Shared-secret auth. WAHA pins X-Webhook-Token via its customHeaders
     # config; we reject anything that doesn't match. Without this any
     # public caller could forge digest sends, enumerate phones, and (with
-    # channel ingest on) inject jobs. Empty secret means dev/test only —
+    # channel ingest on) inject jobs. Empty secret means dev/test only ΓÇö
     # the warning is loud so the gap is obvious in logs.
     if settings.waha_webhook_secret:
         provided = request.headers.get("x-webhook-token", "")
@@ -171,7 +171,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
             raise HTTPException(status_code=401, detail="Invalid webhook token")
     else:
         logger.warning(
-            "WhatsApp webhook: WAHA_WEBHOOK_SECRET unset — accepting "
+            "WhatsApp webhook: WAHA_WEBHOOK_SECRET unset ΓÇö accepting "
             "unauthenticated delivery (must be set in production)"
         )
 
@@ -198,7 +198,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
     # PR Z3: NOWEB engine sometimes fires `message` for the bot's own
     # outgoing messages. Without this filter the handler treats those
     # as user input, looks up the bot's number (no user found), and
-    # sends "haven't signed up" replies back to the bot itself — a
+    # sends "haven't signed up" replies back to the bot itself ΓÇö a
     # silent self-loop that's only visible in the bot's "Message
     # yourself" chat. Belt-and-braces drop-on-fromMe.
     if payload.get("fromMe") is True:
@@ -206,7 +206,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
     # Slice F: WhatsApp channel ingest branch. When the configured jobs
     # channel posts a message AND the feature flag is on, route to the
-    # structured-output extractor → _ingest_one_job pipeline instead of
+    # structured-output extractor ΓåÆ _ingest_one_job pipeline instead of
     # the user-command handler. Channel chatIds end in `@newsletter`,
     # not `@c.us`, so they would otherwise fall through to the
     # "I didn't understand that" reply at the bottom of this handler.
@@ -225,7 +225,7 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
     phone = f"+{from_number}"
 
-    # Employer contact consent (YES / NO) — must run before generic commands.
+    # Employer contact consent (YES / NO) ΓÇö must run before generic commands.
     if message_body in ("yes", "no"):
         from app.services.employer_contact import resolve_consent_reply
 
@@ -316,20 +316,20 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
 @router.post("/dpo")
 async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
-    """Process DPO Pay webhook — verify payment and upgrade subscription.
+    """Process DPO Pay webhook ΓÇö verify payment and upgrade subscription.
 
-    Authenticity verification (task #75) — two layers:
+    Authenticity verification (task #75) ΓÇö two layers:
       1. CompanyToken in the XML body must match settings.dpo_pay_company_token
          (shared secret; an attacker without it can't forge a payload).
-      2. verify_payment() callback to DPO's verifyToken API — DPO only
+      2. verify_payment() callback to DPO's verifyToken API ΓÇö DPO only
          returns "paid" for transactions it actually processed.
 
     Plus optional layer 3: if settings.dpo_pay_webhook_secret is set AND
     DPO ever starts emitting a signature header, verify HMAC-SHA256.
     Currently DPO doesn't sign webhooks, so this layer is opt-in.
 
-    Mismatched CompanyToken → 401. The route purposely does not echo
-    parse details on auth failure — minimises information leak to a
+    Mismatched CompanyToken ΓåÆ 401. The route purposely does not echo
+    parse details on auth failure ΓÇö minimises information leak to a
     probing attacker.
     """
     from fastapi import HTTPException
@@ -344,7 +344,7 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
     raw_body = await request.body()
     parsed = parse_dpo_webhook_xml(raw_body)
     token_preview = (
-        f"{parsed.get('transaction_token', '')[:8]}…"
+        f"{parsed.get('transaction_token', '')[:8]}ΓÇª"
         if parsed and parsed.get("transaction_token")
         else "none"
     )
@@ -360,12 +360,12 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
 
     # Layer 1: CompanyToken verification. Required when we have a
     # configured token (which we always do in any environment running
-    # paid flows). Empty configured token would be a misconfiguration —
+    # paid flows). Empty configured token would be a misconfiguration ΓÇö
     # log + reject so we fail loud rather than silently accepting
     # everything.
     if not settings.dpo_pay_company_token:
         logging.error(
-            "DPO webhook: dpo_pay_company_token not configured — "
+            "DPO webhook: dpo_pay_company_token not configured ΓÇö "
             "rejecting all webhooks until env is set"
         )
         raise HTTPException(status_code=503, detail="DPO not configured")
@@ -374,13 +374,13 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
         settings.dpo_pay_company_token,
     ):
         logging.warning(
-            "DPO webhook: CompanyToken mismatch — possible forgery, rejecting"
+            "DPO webhook: CompanyToken mismatch ΓÇö possible forgery, rejecting"
         )
         raise HTTPException(status_code=401, detail="Invalid CompanyToken")
 
     # Layer 1b (optional): HMAC signature header. Only verified when
     # settings.dpo_pay_webhook_secret is set AND DPO emits a signature.
-    # When the secret is set but the header is missing → still reject
+    # When the secret is set but the header is missing ΓåÆ still reject
     # (deliberate: opting into HMAC means demanding it).
     if settings.dpo_pay_webhook_secret:
         provided_sig = request.headers.get("x-dpo-signature", "")
@@ -389,12 +389,12 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
         ):
             logging.warning(
                 "DPO webhook: HMAC signature verification failed despite "
-                "secret being configured — rejecting"
+                "secret being configured ΓÇö rejecting"
             )
             raise HTTPException(status_code=401, detail="Invalid Lenco signature")
 
     # Layer 2: Callback to DPO's verifyToken API. This is the strongest
-    # check — only transactions DPO actually processed return "paid".
+    # check ΓÇö only transactions DPO actually processed return "paid".
     try:
         verification = await verify_payment(parsed["transaction_token"])
     except ValueError as e:
@@ -410,7 +410,7 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
         .execute()
     )
 
-    # Legacy DPO rows used payment UUID as company_ref — never cast widget refs.
+    # Legacy DPO rows used payment UUID as company_ref ΓÇö never cast widget refs.
     if not payment_result.data and parsed.get("company_ref"):
         from app.services.lenco_payment_ref import is_uuid_string
 
@@ -442,7 +442,7 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
         from datetime import datetime, timezone
 
         # Determine tier from payment amount (ngwee). Reverse-lookup against
-        # the canonical TIER_PRICES dict — exact-match wins, otherwise fall
+        # the canonical TIER_PRICES dict ΓÇö exact-match wins, otherwise fall
         # back defensively to the highest paid tier whose price <= amount and
         # mark the payment as needing review. Done BEFORE the claim UPDATE
         # so the audit-trail flags land in the same write.
@@ -475,7 +475,7 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
             )
             if inexact:
                 logging.warning(
-                    "DPO webhook: inexact amount %s ngwee for payment %s → tier %s",
+                    "DPO webhook: inexact amount %s ngwee for payment %s ΓåÆ tier %s",
                     amount_ngwee,
                     payment_id,
                     new_tier,
@@ -487,7 +487,7 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
         # Atomic idempotency: only complete the payment if it's still pending.
         # The SELECT-time check above handles the easy case (replay arrives
         # well after first completion). This conditional UPDATE handles the
-        # hard case — two webhooks delivered within milliseconds both see
+        # hard case ΓÇö two webhooks delivered within milliseconds both see
         # status='pending' at SELECT, both proceed; whichever loses the
         # race here matches 0 rows and bails out without re-upgrading the
         # subscription or re-stacking the period_end.
@@ -656,7 +656,7 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
             raise HTTPException(status_code=401, detail="Invalid signature")
     else:
         logging.warning(
-            "Lenco webhook: LENCO_VERIFY_SIGNATURES=false — accepting "
+            "Lenco webhook: LENCO_VERIFY_SIGNATURES=false ΓÇö accepting "
             "unauthenticated delivery (sandbox/dev only)"
         )
 
@@ -687,7 +687,7 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
 
     company_ref = fields.get("company_ref")
     if not company_ref:
-        # No company_ref — can't match to a payment row. Acknowledge so
+        # No company_ref ΓÇö can't match to a payment row. Acknowledge so
         # Lenco stops retrying.
         return {"status": "no_company_ref"}
 
@@ -771,12 +771,12 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
             )
             if inexact:
                 logging.warning(
-                    "Lenco webhook: inexact amount %s ngwee for payment %s → tier %s",
+                    "Lenco webhook: inexact amount %s ngwee for payment %s ΓåÆ tier %s",
                     amount_ngwee,
                     payment_id,
                     new_tier,
                 )
-        # Atomic idempotency — see DPO handler for the full reasoning. The
+        # Atomic idempotency ΓÇö see DPO handler for the full reasoning. The
         # SELECT-time check above catches the easy replay case; this
         # conditional UPDATE handles concurrent deliveries that both saw
         # status='pending' at SELECT.
@@ -815,7 +815,7 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
                 now=now,
             )
 
-        # Notify on WhatsApp + email — best-effort, never fail the webhook.
+        # Notify on WhatsApp + email ΓÇö best-effort, never fail the webhook.
         user = supabase.table("users").select("phone, first_payment_at, referred_by_user_id").eq("id", user_id).single().execute()
         
         user_row = user.data[0] if isinstance(user.data, list) and user.data else user.data
@@ -866,7 +866,7 @@ async def lenco_webhook(request: Request, supabase=Depends(get_supabase)):
         logging.info("Lenco payment failed: user=%s", user_id)
         return {"status": "failed"}
 
-    # Pending / unrecognised status — store the webhook for audit but don't
+    # Pending / unrecognised status ΓÇö store the webhook for audit but don't
     # change the payment yet.
     supabase.table("payments").update({
         "webhook_data": payload,

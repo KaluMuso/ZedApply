@@ -1,4 +1,4 @@
-"""Auth routes — OTP via email/WhatsApp and trusted-device login."""
+"""Auth routes ΓÇö OTP via email/WhatsApp and trusted-device login."""
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -68,7 +68,7 @@ def _client_ip(request: Request) -> str | None:
 
 def _device_label(request: Request) -> str | None:
     ua = request.headers.get("user-agent", "")
-    return (ua[:120] + "…") if len(ua) > 120 else (ua or None)
+    return (ua[:120] + "ΓÇª") if len(ua) > 120 else (ua or None)
 
 
 def _issue_tokens(user_id: str, phone: str, settings: Settings) -> tuple[str, str]:
@@ -157,7 +157,7 @@ async def refresh_access_token(
     too. Frontend MUST overwrite the stored value. This shrinks the
     useful window of a leaked refresh_token to one round-trip.
 
-    Rate limit: 30/min per IP — high enough that no human normal flow
+    Rate limit: 30/min per IP ΓÇö high enough that no human normal flow
     will hit it, but low enough to slow down a refresh-token enumeration
     attack against a leaked secret.
     """
@@ -174,7 +174,7 @@ async def refresh_access_token(
         )
 
     # The refresh token MUST carry type="refresh". A leaked access_token
-    # used here would otherwise grant a new access_token — catastrophic.
+    # used here would otherwise grant a new access_token ΓÇö catastrophic.
     if payload.get("type") != "refresh":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -284,7 +284,7 @@ async def request_otp(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             code=exc.code,
             user_message=(
-                "Email delivery is temporarily unavailable — please try WhatsApp instead."
+                "Email delivery is temporarily unavailable ΓÇö please try WhatsApp instead."
             ),
         ) from exc
     except Exception as exc:
@@ -386,7 +386,7 @@ async def verify_otp(
             supabase.table("users").update({"email": str(body.email)}).eq("id", user_id).execute()
             user_row["email"] = str(body.email)
 
-        # PR #315: belt-and-braces — if an existing user has never had their
+        # PR #315: belt-and-braces ΓÇö if an existing user has never had their
         # WhatsApp eligibility flipped on (whatsapp_number IS NULL on the
         # users row), set it now using the phone they just OTP-verified.
         # This catches anyone who signed up after the 2026-06-10 SQL backfill
@@ -432,7 +432,7 @@ async def verify_otp(
             # PR #315: complete WhatsApp eligibility at signup so the
             # daily digest sends to every new user from day one. Without
             # these two fields, 0 of 4 prod users were eligible despite
-            # whatsapp_alerts=true on every row — see the 2026-06-10
+            # whatsapp_alerts=true on every row ΓÇö see the 2026-06-10
             # WhatsApp-digest investigation. In Zambia, phone == WhatsApp
             # universally and completing OTP (default channel = WhatsApp
             # on free tier per resolve_otp_channel) IS the verification.
@@ -505,11 +505,11 @@ async def verify_otp(
                 status_code=exc.status_code,
                 detail=exc.message,
             ) from exc
-
     access, refresh = _issue_tokens(user_id, body.phone, settings)
     return AuthTokens(
         access_token=access,
         refresh_token=refresh,
         user_id=user_id,
         device_token=device_token,
+        newly_created=newly_created,
     )

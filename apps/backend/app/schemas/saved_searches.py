@@ -1,4 +1,4 @@
-"""Saved job search presets — GET/POST/PATCH/DELETE /users/me/saved-searches."""
+"""Saved job search presets ΓÇö GET/POST/PATCH/DELETE /users/me/saved-searches."""
 from __future__ import annotations
 
 from datetime import datetime

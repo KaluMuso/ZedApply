@@ -1,9 +1,9 @@
 """User-facing student verification endpoints (PR U1).
 
 Routes:
-  POST   /me/student-verification        — upload student ID + metadata
-  GET    /me/student-verification        — read own status + latest attempt
-  DELETE /me/student-verification        — clear own pending attempt (cancels)
+  POST   /me/student-verification        ΓÇö upload student ID + metadata
+  GET    /me/student-verification        ΓÇö read own status + latest attempt
+  DELETE /me/student-verification        ΓÇö clear own pending attempt (cancels)
 
 The photo is stored in the 'student-ids' Supabase Storage bucket. Bucket
 must be created and configured private (admin-only signed URL access).
@@ -39,14 +39,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/me/student-verification", tags=["Student Verification"])
 
-# Bucket name for storing student ID photos. Private — only signed URLs.
+# Bucket name for storing student ID photos. Private ΓÇö only signed URLs.
 _STUDENT_ID_BUCKET = "student-ids"
 
 # Photo upload constraints. 5 MB ceiling because student IDs are usually
 # ~300 KB and we don't want 10 MB phone photos eating storage.
 _MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
-# Accepted content types for the photo. Kept narrow on purpose — admin
+# Accepted content types for the photo. Kept narrow on purpose ΓÇö admin
 # reviewers should not be asked to look at weird file formats.
 _ACCEPTED_PHOTO_CONTENT_TYPES = frozenset({
     "image/jpeg", "image/jpg", "image/png", "image/webp",
@@ -82,7 +82,7 @@ async def submit_student_verification(
     ),
     photo: UploadFile = File(
         ...,
-        description="Student ID photo — JPEG/PNG/WebP, max 5 MB.",
+        description="Student ID photo ΓÇö JPEG/PNG/WebP, max 5 MB.",
     ),
     current_user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase),
@@ -107,6 +107,21 @@ async def submit_student_verification(
             detail=f"Invalid metadata JSON: {exc}",
         ) from exc
 
+    uni_res = (
+        supabase.table("universities")
+        .select("id, name, is_active")
+        .eq("id", parsed.university_id)
+        .limit(1)
+        .execute()
+    )
+    if not uni_res.data or not uni_res.data[0].get("is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unknown or inactive university.",
+        )
+    university = uni_res.data[0]
+    institution_name = parsed.institution_name or university.get("name")
+
     # Photo size + content-type checks.
     if photo.content_type not in _ACCEPTED_PHOTO_CONTENT_TYPES:
         raise HTTPException(
@@ -123,7 +138,7 @@ async def submit_student_verification(
         )
 
     # Storage path: users/{user_id}/{random}.{ext}. Random suffix means a
-    # re-upload doesn't clobber the previous attempt's file — admin can
+    # re-upload doesn't clobber the previous attempt's file ΓÇö admin can
     # still re-check rejected uploads. Extension inferred from MIME type
     # so weird file extensions in the user's filename don't propagate.
     ext_by_type = {
@@ -154,7 +169,8 @@ async def submit_student_verification(
     # Insert row.
     insert_payload = {
         "user_id": current_user_id,
-        "institution_name": parsed.institution_name,
+        "university_id": parsed.university_id,
+        "institution_name": institution_name,
         "course_of_study": parsed.course_of_study,
         "expected_graduation_year": parsed.expected_graduation_year,
         "photo_storage_path": storage_path,
@@ -163,7 +179,7 @@ async def submit_student_verification(
     try:
         ins = supabase.table("student_verifications").insert(insert_payload).execute()
     except Exception as exc:
-        # Roll back the storage upload — leaving an orphan file is messy
+        # Roll back the storage upload ΓÇö leaving an orphan file is messy
         # for admin storage audits.
         try:
             supabase.storage.from_(_STUDENT_ID_BUCKET).remove([storage_path])
@@ -183,10 +199,17 @@ async def submit_student_verification(
 
     # Flip the user-level flag so other endpoints don't have to join.
     try:
-        supabase.table("users").update({
+        user_patch: dict = {
             "is_student": True,
             "student_verification_status": "pending",
-        }).eq("id", current_user_id).execute()
+            "student_onboarding_completed": True,
+            "university_id": parsed.university_id,
+        }
+        if parsed.course_of_study:
+            user_patch["study_field"] = parsed.course_of_study
+        if parsed.expected_graduation_year:
+            user_patch["expected_graduation_date"] = f"{parsed.expected_graduation_year}-12-31"
+        supabase.table("users").update(user_patch).eq("id", current_user_id).execute()
     except Exception:
         # Soft-fail: the verifications row is the source of truth. Worst case
         # the admin approves and the users.is_student stays False; the
@@ -227,7 +250,7 @@ async def get_student_verification_status(
     try:
         v = (
             supabase.table("student_verifications")
-            .select("id, institution_name, course_of_study, expected_graduation_year, "
+            .select("id, institution_name, university_id, course_of_study, expected_graduation_year, "
                     "status, rejection_reason, photo_storage_path, created_at, reviewed_at")
             .eq("user_id", current_user_id)
             .order("created_at", desc=True)
@@ -250,6 +273,7 @@ async def get_student_verification_status(
         latest = StudentVerificationRecord(
             id=row["id"],
             institution_name=row.get("institution_name"),
+            university_id=row.get("university_id"),
             course_of_study=row.get("course_of_study"),
             expected_graduation_year=row.get("expected_graduation_year"),
             status=row["status"],

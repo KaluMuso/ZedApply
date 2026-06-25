@@ -111,7 +111,7 @@ export function NotificationBell({ className }: { className?: string }) {
             </div>
             <div className="max-h-80 overflow-y-auto">
               {loading && items.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>
+                <p className="px-4 py-6 text-sm text-muted-foreground">LoadingΓÇª</p>
               ) : items.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-muted-foreground">
                   No notifications yet.

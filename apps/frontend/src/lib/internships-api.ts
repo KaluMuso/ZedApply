@@ -1,5 +1,5 @@
 /**
- * Internships API client — mirrors apps/backend/app/api/v1/internships.py.
+ * Internships API client ΓÇö mirrors apps/backend/app/api/v1/internships.py.
  */
 
 import { apiFetch } from "./api";
