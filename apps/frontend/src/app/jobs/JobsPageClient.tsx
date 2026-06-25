@@ -144,6 +144,7 @@ interface JobsPageClientProps {
   initialSearchQuery?: string;
   initialEmploymentType?: EmploymentType;
   initialWorkArrangement?: WorkArrangement;
+  initialListPreset?: JobsListPreset;
   initialSort?: "relevance" | "recent" | "closing";
   initialHasSalary?: boolean;
   initialSeniorityLevels?: string[];
@@ -154,6 +155,7 @@ export default function JobsPageClient({
   initialSearchQuery = "",
   initialEmploymentType,
   initialWorkArrangement,
+  initialListPreset = "all",
   initialSort = "recent",
   initialHasSalary = false,
   initialSeniorityLevels = [],

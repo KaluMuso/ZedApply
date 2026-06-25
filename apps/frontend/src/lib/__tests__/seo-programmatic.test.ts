@@ -4,11 +4,9 @@ import {
   buildCollectionPageJsonLd,
   buildFaqJsonLd,
 } from "@/lib/seo-jsonld";
-import { getAllHubSitemapEntries } from "@/lib/seo/sitemap-urls";
 import { hubPath } from "@/lib/seo/hub-filters";
-import {
-  getSeoCombo,
-} from "@/lib/seo/registry";
+import { getSeoCombo } from "@/lib/seo/registry";
+import { getAllHubSitemapEntries } from "@/lib/seo/sitemap-urls";
 import { isJobIdSlug } from "@/lib/job-slug";
 
 describe("seo programmatic hubs", () => {

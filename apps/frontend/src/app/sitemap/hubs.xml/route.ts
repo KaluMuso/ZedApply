@@ -4,11 +4,10 @@ import { getAllHubSitemapEntries } from "@/lib/seo/sitemap-urls";
 export const revalidate = 3600;
 
 export async function GET() {
-  const now = new Date().toISOString();
+  const entries = getAllHubSitemapEntries();
   const xml = buildSitemapXml(
     getAllHubSitemapEntries().map((entry) => ({
       url: entry.url,
-      lastmod: now,
       changefreq: entry.changeFrequency,
       priority: entry.priority,
     })),

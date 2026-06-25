@@ -6,6 +6,7 @@ import {
   getInternshipCategoryHub,
   INTERNSHIP_CATEGORY_HUBS,
 } from "@/lib/seo/internships";
+import type { SeoOpportunityHub } from "@/lib/seo/types";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../jobs/JobsPageClient";
 
@@ -13,6 +14,22 @@ export const revalidate = 60;
 
 interface Props {
   params: { category: string };
+}
+
+function toOpportunityHub(
+  hub: NonNullable<ReturnType<typeof getInternshipCategoryHub>>,
+): SeoOpportunityHub {
+  return {
+    kind: "opportunity",
+    slug: hub.slug,
+    title: hub.title,
+    description: hub.description,
+    keyword: hub.searchTerm ?? hub.slug,
+    filters: [
+      { key: "employment_type", value: "internship" },
+      ...(hub.searchTerm ? [{ key: "q" as const, value: hub.searchTerm }] : []),
+    ],
+  };
 }
 
 export function generateStaticParams() {
@@ -35,19 +52,17 @@ export default function InternshipCategoryPage({ params }: Props) {
   const category = getInternshipCategoryHub(params.category);
   if (!category) notFound();
 
-  const hub = {
-    kind: "opportunity" as const,
-    slug: category.slug,
-    title: category.title,
-    description: category.description,
-    keyword: category.title.toLowerCase(),
-    filters: category.searchTerm
-      ? [{ key: "q" as const, value: category.searchTerm }]
-      : [{ key: "employment_type" as const, value: "internship" }],
-  };
+  const shellHub = toOpportunityHub(category);
 
   return (
-    <SeoHubShell hub={hub}>
+    <SeoHubShell
+      hub={shellHub}
+      breadcrumbs={[
+        { name: "Home", path: "/" },
+        { name: "Internships", path: "/internships" },
+        { name: category.title, path: `/internships/${category.slug}` },
+      ]}
+    >
       <Suspense fallback={null}>
         <JobsPageClient
           initialEmploymentType="internship"
