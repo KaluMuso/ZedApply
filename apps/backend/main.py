@@ -36,6 +36,11 @@ from app.api.v1 import (
     business_profile,
     student_verification,
     admin_student_verifications,
+    institutions,
+    institution_portal,
+    admin_institutions,
+    apprenticeships,
+    employer_cohorts,
     internships,
     companies,
     procurement_sources,
@@ -121,6 +126,11 @@ def create_app() -> FastAPI:
     application.include_router(business_profile.router, prefix="/api/v1")
     application.include_router(student_verification.router, prefix="/api/v1")
     application.include_router(admin_student_verifications.router, prefix="/api/v1")
+    application.include_router(institutions.router, prefix="/api/v1")
+    application.include_router(institution_portal.router, prefix="/api/v1")
+    application.include_router(admin_institutions.router, prefix="/api/v1")
+    application.include_router(apprenticeships.router, prefix="/api/v1")
+    application.include_router(employer_cohorts.router, prefix="/api/v1")
     application.include_router(companies.router, prefix="/api/v1")
     application.include_router(procurement_sources.router, prefix="/api/v1")
     application.include_router(admin_companies.router, prefix="/api/v1")

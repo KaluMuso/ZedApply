@@ -16,7 +16,8 @@ import {
   dataRights,
   employer,
   health,
-  institution,
+  institutionsApi,
+  apprenticeshipsApi,
   jobs,
   matches,
   preferencesApi,
@@ -897,6 +898,137 @@ describe("employer API", () => {
     expect(fetch).toHaveBeenCalledWith(
       `${API_BASE}/institutions/cohorts/c1/analytics`,
       expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+});
+
+describe("institutions API", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("institutionsApi.list builds query params", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ items: [], total: 0 }));
+    await institutionsApi.list({
+      institution_type: "tvet",
+      province: "Lusaka",
+      verified_only: true,
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions?institution_type=tvet&province=Lusaka&verified_only=true`,
+      expect.any(Object),
+    );
+  });
+
+  it("institutionsApi.dashboard fetches stats", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        institution_id: "i1",
+        institution_name: "Zambia TVET",
+        total_students: 10,
+        placement_rate_pct: 50,
+        matched_count: 5,
+        placed_count: 3,
+        employed_count: 2,
+        pending_count: 2,
+        top_trades: [],
+        sector_demand: [],
+      }),
+    );
+    const data = await institutionsApi.dashboard("tok");
+    expect(data.institution_id).toBe("i1");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/me/dashboard`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it("institutionsApi.cohorts lists cohorts", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse([]));
+    await institutionsApi.cohorts("tok");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/me/cohorts`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it("institutionsApi.createCohort posts a cohort", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        id: "c1",
+        institution_id: "i1",
+        name: "2026 Cohort",
+        status: "draft",
+        member_count: 0,
+      }),
+    );
+    await institutionsApi.createCohort("tok", { name: "2026 Cohort", graduation_year: 2026 });
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/me/cohorts`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ name: "2026 Cohort", graduation_year: 2026 }),
+      }),
+    );
+  });
+
+  it("institutionsApi.importCohortCsv uploads a file", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        import_id: "imp1",
+        cohort_id: "c1",
+        status: "queued",
+        row_count: 1,
+        processed_count: 0,
+        error_count: 0,
+        errors: [],
+      }),
+    );
+    const file = new File(["name,phone\nJane,+260971234567"], "cohort.csv", { type: "text/csv" });
+    await institutionsApi.importCohortCsv("tok", "c1", file);
+    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/me/cohorts/c1/import`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("institutionsApi.onboardCohort triggers onboarding", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ processed: 3, errors: [] }));
+    await institutionsApi.onboardCohort("tok", "c1");
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/institutions/me/cohorts/c1/onboard`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+});
+
+describe("apprenticeships API", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("apprenticeshipsApi.list builds query params", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ items: [], total: 0 }));
+    await apprenticeshipsApi.list({
+      location: "Lusaka",
+      employment_type: "apprenticeship",
+      offset: 0,
+      limit: 20,
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      `${API_BASE}/apprenticeships?location=Lusaka&employment_type=apprenticeship&offset=0&limit=20`,
+      expect.any(Object),
     );
   });
 });

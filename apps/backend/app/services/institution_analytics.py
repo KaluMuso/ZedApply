@@ -1,127 +1,154 @@
-"""Cohort placement analytics for institution dashboards."""
+"""Placement analytics for institution dashboards."""
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from supabase import Client
 
-from app.schemas.institutions import CohortAnalytics
-
-_PLACED_STATUSES = frozenset({"placed", "confirmed", "closed_won"})
-_APPLIED_STATUSES = frozenset({"applied", "interviewing", "offered", "placed", "confirmed", "closed_won"})
+from app.schemas.institutions import InstitutionDashboardStats
 
 
-def _distinct_users(rows: list[dict[str, Any]], key: str = "user_id") -> set[str]:
-    return {str(r[key]) for r in rows if r.get(key)}
+def _count_by_key(rows: list[dict[str, Any]], key: str) -> list[dict[str, int]]:
+    counter: Counter[str] = Counter()
+    for row in rows:
+        val = row.get(key)
+        if val:
+            counter[str(val)] += 1
+    return [{"name": k, "count": v} for k, v in counter.most_common(10)]
 
 
-async def compute_cohort_analytics(
-    cohort_id: str,
-    institution_id: str,
+async def compute_institution_dashboard(
     supabase: Client,
-) -> CohortAnalytics:
-    cohort_res = (
-        supabase.table("cohorts")
-        .select("id, name")
-        .eq("id", cohort_id)
+    *,
+    institution_id: str,
+    institution_name: str,
+) -> InstitutionDashboardStats:
+    """Aggregate placement metrics for an institution."""
+    cohorts = (
+        supabase.table("institution_cohorts")
+        .select("id")
         .eq("institution_id", institution_id)
-        .limit(1)
         .execute()
     )
-    if not cohort_res.data:
-        raise ValueError("Cohort not found")
-    cohort_name = cohort_res.data[0]["name"]
+    cohort_ids = [str(c["id"]) for c in (cohorts.data or [])]
+    if not cohort_ids:
+        return InstitutionDashboardStats(
+            institution_id=institution_id,
+            institution_name=institution_name,
+            total_students=0,
+            placement_rate_pct=0.0,
+            matched_count=0,
+            placed_count=0,
+            employed_count=0,
+            pending_count=0,
+        )
 
     members_res = (
-        supabase.table("institution_members")
-        .select("user_id, status, role")
-        .eq("cohort_id", cohort_id)
-        .eq("role", "student")
+        supabase.table("cohort_members")
+        .select("id, placement_status, trade, placed_at, created_at")
+        .in_("cohort_id", cohort_ids)
         .execute()
     )
     members = members_res.data or []
-    user_ids = [str(m["user_id"]) for m in members if m.get("user_id")]
     total = len(members)
-    active = sum(1 for m in members if m.get("status") == "active")
-    graduated = sum(1 for m in members if m.get("status") == "graduated")
-    invited = sum(1 for m in members if m.get("status") == "invited")
 
-    cv_uploaded = 0
-    first_match = 0
-    applied = 0
-    placed = 0
-    apprenticeship_placed = 0
-    internship_placed = 0
+    status_counts = Counter(m.get("placement_status", "pending") for m in members)
+    matched = status_counts.get("matched", 0)
+    placed = status_counts.get("placed", 0)
+    employed = status_counts.get("employed", 0)
+    pending = status_counts.get("pending", 0)
 
-    if user_ids:
-        cvs_res = (
-            supabase.table("cvs")
-            .select("user_id")
-            .in_("user_id", user_ids)
-            .eq("is_primary", True)
-            .execute()
-        )
-        cv_uploaded = len(_distinct_users(cvs_res.data or []))
+    placed_total = placed + employed
+    rate = round((placed_total / total) * 100, 1) if total else 0.0
 
-        events_res = (
-            supabase.table("analytics_events")
-            .select("user_id, event")
-            .in_("user_id", user_ids)
-            .in_("event", ["first_match_shown", "apply_click", "cv_uploaded"])
-            .limit(50000)
-            .execute()
-        )
-        events = events_res.data or []
-        first_match = len(
-            _distinct_users([e for e in events if e.get("event") == "first_match_shown"])
-        )
-
-        saved_res = (
-            supabase.table("saved_jobs")
-            .select("user_id, application_status")
-            .in_("user_id", user_ids)
-            .execute()
-        )
-        saved_rows = saved_res.data or []
-        applied = len(
-            _distinct_users(
-                [r for r in saved_rows if r.get("application_status") in _APPLIED_STATUSES]
-            )
-        )
-        placed = len(
-            _distinct_users(
-                [r for r in saved_rows if r.get("application_status") in _PLACED_STATUSES]
-            )
-        )
-
-        placement_res = (
+    member_ids = [str(m["id"]) for m in members]
+    outcomes: list[dict[str, Any]] = []
+    if member_ids:
+        out_res = (
             supabase.table("placement_outcomes")
-            .select("user_id, placement_type, status")
-            .eq("cohort_id", cohort_id)
-            .in_("status", ["placed", "confirmed"])
+            .select("sector, province, time_to_placement_days, status")
+            .in_("cohort_member_id", member_ids)
             .execute()
         )
-        for row in placement_res.data or []:
-            ptype = row.get("placement_type")
-            if ptype == "apprenticeship":
-                apprenticeship_placed += 1
-            elif ptype == "internship":
-                internship_placed += 1
+        outcomes = out_res.data or []
 
-    placement_rate = (placed / total) if total > 0 else None
+    ttp_values = [
+        o["time_to_placement_days"]
+        for o in outcomes
+        if o.get("time_to_placement_days") is not None
+    ]
+    avg_ttp = round(sum(ttp_values) / len(ttp_values), 1) if ttp_values else None
 
-    return CohortAnalytics(
-        cohort_id=cohort_id,
-        cohort_name=cohort_name,
+    return InstitutionDashboardStats(
+        institution_id=institution_id,
+        institution_name=institution_name,
         total_students=total,
-        active_students=active,
-        graduated_students=graduated,
-        invited_students=invited,
-        cv_uploaded=cv_uploaded,
-        first_match=first_match,
-        applied=applied,
-        placed=placed,
-        placement_rate=round(placement_rate, 4) if placement_rate is not None else None,
-        apprenticeship_placed=apprenticeship_placed,
-        internship_placed=internship_placed,
+        placement_rate_pct=rate,
+        matched_count=matched,
+        placed_count=placed,
+        employed_count=employed,
+        pending_count=pending,
+        avg_time_to_placement_days=avg_ttp,
+        top_trades=_count_by_key(members, "trade"),
+        sector_demand=_count_by_key(outcomes, "sector"),
+        geographic_distribution=_count_by_key(outcomes, "province"),
     )
+
+
+async def compute_employer_demand_gaps(
+    supabase: Client,
+    *,
+    institution_id: str,
+) -> list[dict[str, Any]]:
+    """Top trades with open apprenticeship/internship jobs vs cohort supply."""
+    cohorts = (
+        supabase.table("institution_cohorts")
+        .select("id")
+        .eq("institution_id", institution_id)
+        .execute()
+    )
+    cohort_ids = [str(c["id"]) for c in (cohorts.data or [])]
+
+    supply: Counter[str] = Counter()
+    if cohort_ids:
+        mem = (
+            supabase.table("cohort_members")
+            .select("trade")
+            .in_("cohort_id", cohort_ids)
+            .execute()
+        )
+        for row in mem.data or []:
+            if row.get("trade"):
+                supply[row["trade"]] += 1
+
+    jobs = (
+        supabase.table("jobs")
+        .select("title, employment_type")
+        .eq("is_active", True)
+        .in_("employment_type", [
+            "internship", "apprenticeship", "industrial_attachment", "graduate_placement",
+        ])
+        .limit(500)
+        .execute()
+    )
+    demand: Counter[str] = Counter()
+    for job in jobs.data or []:
+        title = (job.get("title") or "").lower()
+        for trade in supply:
+            if trade.lower() in title:
+                demand[trade] += 1
+
+    gaps: list[dict[str, Any]] = []
+    all_trades = set(supply) | set(demand)
+    for trade in sorted(all_trades):
+        s = supply.get(trade, 0)
+        d = demand.get(trade, 0)
+        gaps.append({
+            "trade": trade,
+            "student_supply": s,
+            "job_demand": d,
+            "gap": d - s,
+        })
+    gaps.sort(key=lambda x: abs(x["gap"]), reverse=True)
+    return gaps[:20]
