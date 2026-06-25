@@ -276,7 +276,17 @@ async def _match_and_credit_user(user_id: str, cv_id: str, supabase) -> int:
     return len(newly_credited_job_ids)
 
 
+def _auto_match_digest_allowed(user: dict) -> bool:
+    """Mid-day auto-match digests honour alert_frequency."""
+    freq = (user.get("alert_frequency") or "daily").strip().lower()
+    if freq in ("muted", "weekly"):
+        return False
+    return True
+
+
 async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
+    if not _auto_match_digest_allowed(user):
+        return False
     if not alerts_not_muted(user):
         return False
     if not _notification_due(user, now):

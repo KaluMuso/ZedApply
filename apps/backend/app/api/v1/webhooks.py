@@ -524,6 +524,25 @@ async def dpo_webhook(request: Request, supabase=Depends(get_supabase)):
                 now=now,
             )
 
+            user_payment = (
+                supabase.table("users")
+                .select("first_payment_at, referred_by_user_id")
+                .eq("id", user_id)
+                .limit(1)
+                .execute()
+            )
+            if user_payment.data:
+                user_row = user_payment.data[0]
+                if not user_row.get("first_payment_at"):
+                    supabase.table("users").update(
+                        {"first_payment_at": now.isoformat()}
+                    ).eq("id", user_id).execute()
+                    referrer_id = user_row.get("referred_by_user_id")
+                    if referrer_id:
+                        from app.services.referral import evaluate_referral_milestones
+
+                        evaluate_referral_milestones(str(referrer_id), supabase)
+
         # Send WhatsApp + email confirmation
         user = supabase.table("users").select("phone").eq("id", user_id).single().execute()
         if user.data:
