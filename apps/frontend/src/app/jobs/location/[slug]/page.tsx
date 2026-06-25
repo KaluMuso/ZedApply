@@ -33,20 +33,8 @@ export default function LocationJobsPage({ params }: Props) {
   const hub = getSeoLocation(params.slug);
   if (!hub) notFound();
 
-  const path = `/jobs/location/${hub.slug}`;
-
   return (
-    <SeoHubShell
-      title={hub.title}
-      description={hub.description}
-      path={path}
-      locationSlug={hub.slug}
-      breadcrumbs={[
-        { name: "Home", path: "/" },
-        { name: "Jobs", path: "/jobs" },
-        { name: hub.title, path },
-      ]}
-    >
+    <SeoHubShell hub={hub}>
       <Suspense fallback={null}>
         <JobsPageClient {...hubFiltersToJobsState(hub.filters)} />
       </Suspense>

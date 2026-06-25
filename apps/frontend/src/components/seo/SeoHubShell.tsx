@@ -71,45 +71,17 @@ export function SeoHubShell({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="mx-auto max-w-6xl px-4 pt-6">
-        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-muted-foreground">
-          <ol className="flex flex-wrap items-center gap-1">
-            {breadcrumbs.map((crumb, i) => (
-              <li key={crumb.path} className="flex items-center gap-1">
-                {i > 0 && <span aria-hidden>/</span>}
-                {i < breadcrumbs.length - 1 ? (
-                  <a href={crumb.path} className="hover:underline">
-                    {crumb.name}
-                  </a>
-                ) : (
-                  <span aria-current="page">{crumb.name}</span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p>
+      <SeoBreadcrumbs items={crumbs} />
+      <div className="mx-auto max-w-6xl px-4 pt-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{hub.title}</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          {hub.description}
+        </p>
       </div>
       {children}
-      <SeoConversionCta />
-      <SeoInternalLinks
-        locationSlug={locationSlug}
-        industrySlug={industrySlug}
-      />
-      {showFaq && (
-        <section className="mx-auto max-w-6xl px-4 pb-12" aria-label="FAQ">
-          <h2 className="text-lg font-semibold">Frequently asked questions</h2>
-          <dl className="mt-4 space-y-4">
-            {faqs.map((faq) => (
-              <div key={faq.question}>
-                <dt className="text-sm font-medium">{faq.question}</dt>
-                <dd className="mt-1 text-sm text-muted-foreground">{faq.answer}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      <SeoLeadCapture hubTitle={hub.title} />
+      <SeoFaqSection items={faqs} />
+      <SeoHubLinks currentHub={hub} path={path} />
     </>
   );
 }
