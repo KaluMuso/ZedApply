@@ -4,7 +4,7 @@ const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   "https://www.zedapply.com";
 
-// robots.txt ΓÇö explicitly blocks the authenticated/internal surfaces so
+// robots.txt — explicitly blocks the authenticated/internal surfaces so
 // crawlers don't index admin tools, signed-in profile views, or API
 // responses (which would also waste crawl budget). The Sitemap entry
 // points search engines at the dynamic sitemap.xml so they discover
@@ -19,7 +19,6 @@ export default function robots(): MetadataRoute.Robots {
           "/admin/",
           "/profile/",
           "/auth/",
-          "/onboarding/",
           "/api/",
           "/dashboard/",
           "/matches/",
@@ -37,6 +36,7 @@ export default function robots(): MetadataRoute.Robots {
       `${BASE_URL}/sitemap/companies.xml`,
       `${BASE_URL}/sitemap/tenders.xml`,
       `${BASE_URL}/sitemap/internships.xml`,
+      `${BASE_URL}/sitemap/hubs.xml`,
     ],
     host: BASE_URL,
   };

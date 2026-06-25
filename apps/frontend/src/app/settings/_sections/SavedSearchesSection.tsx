@@ -31,7 +31,7 @@ function filterSummary(filters: SavedSearchFilters): string {
   if (filters.skills?.length) parts.push(filters.skills.join(", "));
   if (filters.employment_type) parts.push(filters.employment_type.replace("_", " "));
   if (filters.work_arrangement) parts.push(filters.work_arrangement);
-  return parts.length > 0 ? parts.join(" ┬╖ ") : "All jobs";
+  return parts.length > 0 ? parts.join(" · ") : "All jobs";
 }
 
 export function SavedSearchesSection() {
@@ -84,7 +84,7 @@ export function SavedSearchesSection() {
       />
       <SettingsCard>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading saved searchesΓÇª</p>
+          <p className="text-sm text-muted-foreground">Loading saved searches…</p>
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No saved searches yet. Use &ldquo;Save search&rdquo; on the{" "}
@@ -119,7 +119,7 @@ export function SavedSearchesSection() {
                     disabled={removingId === search.id}
                     onClick={() => void onRemove(search)}
                   >
-                    {removingId === search.id ? "RemovingΓÇª" : "Remove"}
+                    {removingId === search.id ? "Removing…" : "Remove"}
                   </button>
                 </div>
               </li>

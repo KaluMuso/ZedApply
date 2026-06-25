@@ -21,8 +21,8 @@ export function jobShareUrl(jobId: string): string {
 
 /** Plain-text blurb for WhatsApp / native share sheets. */
 export function buildJobShareText(job: JobShareInput): string {
-  const where = [job.company, job.location].filter(Boolean).join(" ┬╖ ");
-  const headline = where ? `${job.title} ΓÇö ${where}` : job.title;
+  const where = [job.company, job.location].filter(Boolean).join(" · ");
+  const headline = where ? `${job.title} — ${where}` : job.title;
   return `${headline}\n\nView on ZedApply: ${jobShareUrl(job.id)}`;
 }
 

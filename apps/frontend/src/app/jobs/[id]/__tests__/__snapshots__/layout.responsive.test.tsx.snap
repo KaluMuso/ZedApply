@@ -211,7 +211,7 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
             <span
               class="opacity-80"
             >
-              ┬╖ 
+              · 
               Professional
             </span>
             <span
@@ -248,7 +248,7 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
             <span
               class="opacity-80"
             >
-              ┬╖ 
+              · 
               Professional
             </span>
             <span
@@ -823,7 +823,7 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
             <span
               class="opacity-80"
             >
-              ┬╖ 
+              · 
               Professional
             </span>
             <span
@@ -860,7 +860,7 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
             <span
               class="opacity-80"
             >
-              ┬╖ 
+              · 
               Professional
             </span>
             <span

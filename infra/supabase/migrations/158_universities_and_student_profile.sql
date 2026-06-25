@@ -1,4 +1,4 @@
--- Migration: 154_universities_and_student_profile.sql
+-- Migration: 158_universities_and_student_profile.sql
 -- Description: Normalized Zambian university registry + student profile
 -- fields on users. Wires student_verifications to universities (PR U2).
 -- Roadmap: docs/ROADMAP_2026_Q3.md ┬º4

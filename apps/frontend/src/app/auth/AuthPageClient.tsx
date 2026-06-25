@@ -7,6 +7,9 @@ import {
   clearStoredReferralRef,
   DEVICE_TOKEN_KEY,
   readStoredReferralRef,
+  readStoredInviteToken,
+  clearStoredInviteToken,
+  INVITE_STORAGE_KEY,
   REFERRAL_STORAGE_KEY,
   type OtpChannel,
   ApiError,
@@ -73,6 +76,17 @@ export default function AuthPageClient() {
     if (!ref) return;
     try {
       sessionStorage.setItem(REFERRAL_STORAGE_KEY, ref);
+    } catch {
+      /* private mode */
+    }
+  }, [searchParams]);
+
+  // Institution cohort invite (?invite=token) — links student to training org.
+  useEffect(() => {
+    const invite = searchParams?.get("invite")?.trim();
+    if (!invite) return;
+    try {
+      sessionStorage.setItem(INVITE_STORAGE_KEY, invite);
     } catch {
       /* private mode */
     }
@@ -179,18 +193,17 @@ export default function AuthPageClient() {
           email: email.trim(),
           rememberDevice,
           referralRef: readStoredReferralRef(),
+          inviteToken: readStoredInviteToken(),
           fullName: fullName.trim(),
         });
         if (tokens.device_token) {
           localStorage.setItem(DEVICE_TOKEN_KEY, tokens.device_token);
         }
         clearStoredReferralRef();
+        clearStoredInviteToken();
         login(tokens.access_token, tokens.user_id, tokens.refresh_token);
         setStep("success");
-        const destination = tokens.newly_created
-          ? `/onboarding/student?next=${encodeURIComponent(safeNext)}`
-          : safeNext;
-        setTimeout(() => router.push(destination), 1400);
+        setTimeout(() => router.push(safeNext), 1400);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Invalid OTP");
         setLoading(false);
@@ -206,7 +219,7 @@ export default function AuthPageClient() {
 
   return (
     <main className="auth-grid w-full max-w-7xl mx-auto">
-      {/* LEFT ΓÇö brand panel */}
+      {/* LEFT — brand panel */}
       <aside
         className="auth-aside relative overflow-hidden flex flex-col justify-between"
         style={{
@@ -264,13 +277,13 @@ export default function AuthPageClient() {
             style={{ opacity: 0.85 }}
           >
             Sign in with your Zambian phone number. We send a one-time code to
-            your WhatsApp ΓÇö no email, no password to forget.
+            your WhatsApp — no email, no password to forget.
           </p>
 
           <div className="mt-10 flex flex-col gap-4">
             {[
               ["shield", "End-to-end encrypted"],
-              ["whatsapp", "WhatsApp verified ΓÇö no SMS spam"],
+              ["whatsapp", "WhatsApp verified — no SMS spam"],
               ["zap", "Average sign-in: 12 seconds"],
             ].map(([icon, text]) => (
               <div
@@ -301,7 +314,7 @@ export default function AuthPageClient() {
         </div>
       </aside>
 
-      {/* RIGHT ΓÇö form */}
+      {/* RIGHT — form */}
       <section
         className="auth-form-panel flex items-center justify-center"
         style={{ background: "var(--bg)" }}
@@ -371,7 +384,7 @@ export default function AuthPageClient() {
               </h2>
               <p className="text-sm" style={{ color: "var(--muted)" }}>
                 {trustedLogin
-                  ? "Signed in on this trusted device ΓÇö no code needed."
+                  ? "Signed in on this trusted device — no code needed."
                   : "Loading your matches..."}
               </p>
             </div>

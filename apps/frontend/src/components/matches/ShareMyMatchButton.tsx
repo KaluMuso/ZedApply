@@ -50,7 +50,7 @@ function buildShareMessage(
       : jobTitle
         ? `Check out this job match I found on ZedApply: ${jobTitle}.`
         : `Check out this job match I found on ZedApply.`;
-  return `${intro}\n\nGet your own AI-powered job matches free ΓÇö ${url}`;
+  return `${intro}\n\nGet your own AI-powered job matches free — ${url}`;
 }
 
 function openWhatsAppShare(text: string): void {
@@ -172,7 +172,7 @@ export function ShareMyMatchButton({
       data-plausible-event-name="match_share_my_match"
     >
       <Icon name="whatsapp" size={16} aria-hidden />
-      {busy ? "SharingΓÇª" : "Share my match"}
+      {busy ? "Sharing…" : "Share my match"}
     </button>
   );
 }

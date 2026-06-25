@@ -22,7 +22,7 @@ export function JobPreferencesSection() {
   }, [token]);
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading preferencesΓÇª</p>;
+    return <p className="text-sm text-muted-foreground">Loading preferences…</p>;
   }
 
   if (!profile) {

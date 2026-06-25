@@ -1,4 +1,4 @@
-"""Daily match digest batching ΓÇö email (Resend) and WhatsApp (Starter+)."""
+"""Daily match digest batching — email (Resend) and WhatsApp (Starter+)."""
 from __future__ import annotations
 
 import logging
@@ -70,7 +70,7 @@ def format_daily_digest_message(
             title = item.get("job_title") or "Role"
             company = item.get("job_company") or "Company"
             when = item.get("interview_date") or "soon"
-            lines.append(f"ΓÇó {title} at {company} ΓÇö {when}")
+            lines.append(f"• {title} at {company} — {when}")
 
     if matches:
         lines.append(f"\nHere are your {len(matches)} new matches for today:\n")
@@ -281,7 +281,7 @@ def format_weekly_digest_message(
             title = item.get("job_title") or "Role"
             company = item.get("job_company") or "Company"
             when = item.get("interview_date") or "soon"
-            lines.append(f"ΓÇó {title} at {company} ΓÇö {when}")
+            lines.append(f"• {title} at {company} — {when}")
 
     if matches:
         lines.append(f"\nTop {len(matches)} matches this week:\n")

@@ -1,4 +1,4 @@
-"""Admin routes ΓÇö superadmin only.
+"""Admin routes — superadmin only.
 
 All endpoints require role = 'superadmin'. The frontend's AdminGuard
 mirrors this check, but the API enforces it as the source of truth.
@@ -78,7 +78,7 @@ def _emit_analytics_event(
 
     Mirrors the inline pattern from skill_resolver._log_auto_insert
     (PR #27). Column is `event` (singular). Failures are logged at
-    debug ΓÇö analytics must never block the user-facing write.
+    debug — analytics must never block the user-facing write.
     """
     try:
         supabase.table("analytics_events").insert(
@@ -166,7 +166,7 @@ class AdminFunnelStep(BaseModel):
     events: int = Field(0, description="Raw event count (>= users; users may repeat).")
     conversion_from_prev: float | None = Field(
         None,
-        description="users / previous step's users, as a 0ΓÇô1 fraction. Null for the first step.",
+        description="users / previous step's users, as a 0–1 fraction. Null for the first step.",
     )
 
 
@@ -192,7 +192,7 @@ async def get_funnel(
     days: int = Query(14, ge=1, le=90),
     supabase=Depends(get_supabase),
 ):
-    """Activation funnel: registered ΓåÆ signup_completed ΓåÆ cv_uploaded ΓåÆ first_match_shown ΓåÆ apply_click.
+    """Activation funnel: registered → signup_completed → cv_uploaded → first_match_shown → apply_click.
 
     Built from users.created_at + analytics_events. Distinct-user counts are
     deduped in Python (event volume is small); this surfaces exactly the
@@ -469,7 +469,7 @@ async def drain_cv_queue(
     limit: int = Query(20, ge=1, le=100, description="Max queue rows to drain in this call"),
     supabase=Depends(get_supabase),
 ):
-    """Drain the cv_upload_queue ΓÇö process rows that were queued when
+    """Drain the cv_upload_queue — process rows that were queued when
     /cv/upload hit Gemini's rate cap.
 
     Called manually after a quota reset OR scheduled via n8n cron at
@@ -478,7 +478,7 @@ async def drain_cv_queue(
     `attempts` counter; after attempts >= 5 we mark 'failed' and stop
     retrying so the queue doesn't grow forever on a stuck row.
 
-    Returns per-row status. Errors don't fail the batch ΓÇö each row's
+    Returns per-row status. Errors don't fail the batch — each row's
     failure is captured in its own row's error_message.
     """
     from app.services.cv_parser import parse_cv_with_llm
@@ -511,7 +511,7 @@ async def drain_cv_queue(
         file_type = row["file_type"]
 
         # Mark processing + bump attempts upfront. If we crash mid-flight,
-        # the row stays in 'processing' until manually nudged ΓÇö that's
+        # the row stays in 'processing' until manually nudged — that's
         # intentional, manual is safer than auto-retry-storm.
         # All queue-status writes validated via the enum (migration 013
         # dropped the SQL CHECK; QueueStatus is now the source of truth).
@@ -541,7 +541,7 @@ async def drain_cv_queue(
             }).execute()
             new_cv_id = cv_row.data[0]["id"] if cv_row.data else None
 
-            # Skills linkage ΓÇö same shape as /cv/upload.
+            # Skills linkage — same shape as /cv/upload.
             for skill_name in parsed.get("skills", []):
                 sk = supabase.table("skills").select("id").eq("name", skill_name.lower()).limit(1).execute()
                 skill_id = sk.data[0]["id"] if sk.data else None
@@ -587,7 +587,7 @@ async def drain_cv_queue(
 
 @router.get("/email/health")
 async def email_health(settings: Settings = Depends(get_settings)):
-    """Resend connectivity check (domains list) ΓÇö no email is sent."""
+    """Resend connectivity check (domains list) — no email is sent."""
     from app.services.email_delivery import check_resend_health
 
     report = check_resend_health(
@@ -639,7 +639,7 @@ async def bootstrap_waha_session_endpoint(
     503s. This endpoint lets admin re-run the bootstrap without restarting
     the backend.
 
-    Returns `{ok: bool, session: str}`. Safe to call any time ΓÇö the
+    Returns `{ok: bool, session: str}`. Safe to call any time — the
     underlying function is idempotent (no-op if session is already
     WORKING).
     """
@@ -680,7 +680,7 @@ async def backfill_jobs_html_strip(
     # Fetch jobs whose description still looks HTML-ish. The `like` filter
     # cuts the scan to actually-affected rows; we still cap with `limit`
     # so a runaway scan can't drown a Supabase free-tier instance.
-    # title + company are required to recompute the dedup fingerprint ΓÇö
+    # title + company are required to recompute the dedup fingerprint —
     # see the comment by the update below.
     res = (
         supabase.table("jobs")
@@ -728,7 +728,7 @@ async def backfill_jobs_html_strip(
         "errors": errors[:20],
         "dry_run": dry_run,
         # Hint for the operator: if scanned == limit, there might be more
-        # rows to clean ΓÇö run again until scanned < limit.
+        # rows to clean — run again until scanned < limit.
         "more_likely": scanned == limit,
     }
 
@@ -750,7 +750,7 @@ async def hard_delete_job(
     current_user: dict = Depends(require_superadmin),
 ):
     """Permanently delete a job and ALL referencing rows (matches, saved_jobs, etc).
-    Destructive ΓÇö admin only. Use sparingly; prefer soft-deactivate via is_active=false.
+    Destructive — admin only. Use sparingly; prefer soft-deactivate via is_active=false.
     """
     # CASCADE via FK constraints should handle child rows; if FKs are missing,
     # the DELETE will fail loudly and the admin can investigate.
@@ -779,7 +779,7 @@ async def re_embed_all(
     using the model that's currently configured (settings.embedding_model),
     so every row lives in the same space.
 
-    Safe to run multiple times ΓÇö it just overwrites. Idempotent within
+    Safe to run multiple times — it just overwrites. Idempotent within
     a single embedding model. Rate-limited by Gemini's free tier at
     1500 req/min, so a typical 100-row pass takes ~5 seconds.
     """
@@ -792,7 +792,7 @@ async def re_embed_all(
 
     if target in ("jobs", "all"):
         # Use title + company + first chunk of description as the embedding
-        # text ΓÇö same shape as the ingest path so re-embeds match what
+        # text — same shape as the ingest path so re-embeds match what
         # new rows look like.
         rows = (
             supabase.table("jobs")
@@ -808,7 +808,7 @@ async def re_embed_all(
                 supabase.table("jobs").update({"embedding": emb}).eq("id", row["id"]).execute()
                 out["jobs"]["updated"] += 1
             except Exception as exc:
-                # Don't poison the batch ΓÇö record the failure and keep going.
+                # Don't poison the batch — record the failure and keep going.
                 out["jobs"]["errors"].append({"id": row.get("id"), "reason": f"{type(exc).__name__}"})
 
     if target in ("cvs", "all"):
@@ -845,7 +845,7 @@ async def get_capacity(supabase=Depends(get_supabase)):
 
     Today this is a snapshot endpoint; the long-term play is a Prometheus
     /metrics endpoint (see task #45 in the queue) but JSON is enough for
-    the admin dashboard. All counts come from cheap queries ΓÇö no scans.
+    the admin dashboard. All counts come from cheap queries — no scans.
     """
     # Pull catalog + user counts via the existing admin_stats RPC so we
     # don't double-query. Falls back to direct counts when the RPC is
@@ -867,7 +867,7 @@ async def get_capacity(supabase=Depends(get_supabase)):
         except Exception:
             logger.warning("capacity: cvs count failed", exc_info=True)
 
-    # Ceilings ΓÇö chosen from the realistic-bottleneck table in our
+    # Ceilings — chosen from the realistic-bottleneck table in our
     # capacity audit. Bump these as paid-tier upgrades happen.
     JOBS_CEILING = 50_000          # Supabase free disk + HNSW comfort
     USERS_CEILING = 50_000         # Supabase free MAU
@@ -938,7 +938,7 @@ async def list_users(
         # Use `*` as the ilike wildcard (PostgREST-equivalent of `%`) so
         # the URL doesn't carry literal `%` characters into the upstream
         # Cloudflare Worker, which 1101's on malformed percent-encoding
-        # ΓÇö same vector as the /jobs filter fix.
+        # — same vector as the /jobs filter fix.
         query = query.or_(
             f"phone.ilike.*{search}*,full_name.ilike.*{search}*,email.ilike.*{search}*"
         )
@@ -1554,7 +1554,7 @@ async def update_user_role(
     return {"id": user_id, "role": role}
 
 
-# ΓöÇΓöÇ Manual job entry (Wave 4) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+# ── Manual job entry (Wave 4) ───────────────────────────────────────
 # POST/PATCH/DELETE wired through the same embedding, fingerprint and
 # resolver pipeline the scraper uses, so manually-added jobs land in
 # the matching engine the same way scraper-fed rows do. Audit column
@@ -1575,7 +1575,7 @@ async def create_admin_job(
 
     body.description = _strip_html(body.description)
 
-    # Salary text ΓåÆ ngwee fallback (consistency with the ingest path).
+    # Salary text → ngwee fallback (consistency with the ingest path).
     if (
         body.salary_min is None
         and body.salary_max is None
@@ -1689,11 +1689,11 @@ async def update_admin_job(
         raise HTTPException(status_code=404, detail="Job not found")
     existing = existing_res.data[0]
 
-    # exclude_unset ΓåÆ only fields the client actually sent. This keeps
+    # exclude_unset → only fields the client actually sent. This keeps
     # the field-absent vs explicitly-empty-list distinction the owner
     # addendum relies on (a sent `requirements: []` clears job_skills;
     # an omitted `requirements` leaves them alone). exclude_none would
-    # collapse the two ΓÇö never substitute.
+    # collapse the two — never substitute.
     update_payload = body.model_dump(exclude_unset=True, mode="json")
 
     # Pull input-only fields out before the diff/write.
@@ -1722,7 +1722,7 @@ async def update_admin_job(
     embedding_regen = bool(changed_set & _EMBEDDING_TRIGGER_FIELDS)
     fingerprint_regen = bool(changed_set & _FINGERPRINT_TRIGGER_FIELDS)
 
-    # Either `requirements` or `skills_required` (when EXPLICITLY sent ΓÇö
+    # Either `requirements` or `skills_required` (when EXPLICITLY sent —
     # absence vs `[]` matters) drives a job_skills rebuild. Owner
     # addendum #2 treats `requirements` as the skill list; the codebase
     # also accepts `skills_required` for compatibility. The more
@@ -1812,7 +1812,7 @@ async def update_admin_job(
         # the code shape simple and the row counts are small (<50 per
         # job by validator). An empty `skill_names_new` (admin sent
         # `requirements: []` or `skills_required: []`) deletes all rows
-        # and inserts none ΓÇö clears job_skills, as the owner addendum
+        # and inserts none — clears job_skills, as the owner addendum
         # specifies.
         supabase.table("job_skills").delete().eq("job_id", job_id).execute()
         for sid in resolved_ids:
@@ -1988,7 +1988,7 @@ async def list_matches(
             user_id=m["user_id"],
             user_phone=phone_map.get(m["user_id"]),
             job_id=m["job_id"],
-            job_title=(job_map.get(m["job_id"], {}).get("title") or "ΓÇö"),
+            job_title=(job_map.get(m["job_id"], {}).get("title") or "—"),
             job_company=job_map.get(m["job_id"], {}).get("company"),
             score=float(m.get("score") or 0),
             status=m.get("status"),
@@ -2007,7 +2007,7 @@ async def list_subscriptions(
     status: str | None = Query(None, pattern="^(active|expired|cancelled|past_due)$"),
     supabase=Depends(get_supabase),
 ):
-    # Tier breakdown over active subs ΓÇö small enough to do in a single round trip.
+    # Tier breakdown over active subs — small enough to do in a single round trip.
     breakdown_res = (
         supabase.table("subscriptions")
         .select("tier")
@@ -2194,9 +2194,9 @@ async def update_subscription(
     )
 
 
-# ΓöÇΓöÇ Skill canonicalization (Phase 2 Initiative #1) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+# ── Skill canonicalization (Phase 2 Initiative #1) ──────────────────
 # Ad-hoc admin endpoint to run the resolver against a list of raw skill
-# names ΓÇö useful for testing the resolver against suspected duplicates
+# names — useful for testing the resolver against suspected duplicates
 # before triggering the full job_skills backfill, or for previewing what
 # canonical id a brand-new name would map to.
 #
@@ -2223,10 +2223,10 @@ async def canonicalize_skills(
 ):
     """Resolve a batch of skill names through the production resolver.
 
-    Returns one row per input ΓÇö the canonical `skills.id` it mapped to
+    Returns one row per input — the canonical `skills.id` it mapped to
     (or null if the input normalized to an empty string). When the
     resolver hits Pass 4 (auto-insert), a new row IS created in
-    `skills` and the analytics event fires ΓÇö so this endpoint has
+    `skills` and the analytics event fires — so this endpoint has
     side effects. Use against duplicates you want to merge, not against
     arbitrary user-typed input.
 
@@ -2274,14 +2274,14 @@ async def admin_scrape_link(
     if status >= 400 or not html:
         raise HTTPException(status_code=400, detail=f"HTTP {status} fetching URL.")
 
-    # Detect form-gated pages (Google Forms, Typeform, etc.) ΓÇö these rarely
+    # Detect form-gated pages (Google Forms, Typeform, etc.) — these rarely
     # contain extractable job-description text.
     if is_form_gated_page(url, html):
         raise HTTPException(
             status_code=422,
             detail=(
                 "This URL appears to be a form-only page (e.g. Google Forms, Typeform). "
-                "These cannot be scraped automatically ΓÇö the job description lives on the "
+                "These cannot be scraped automatically — the job description lives on the "
                 "page that *links* to this form. Please paste the source job posting URL instead."
             ),
         )

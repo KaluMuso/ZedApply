@@ -45,7 +45,7 @@ import { btnClass, surfaceCardClass, tagClass } from "@/lib/cn-ui";
 import { cn } from "@/lib/utils";
 import { MATCHES_FETCH_LIMIT } from "@/lib/matchConstants";
 
-// Human-friendly tier label. Free ΓåÆ "Free", super_standard ΓåÆ "Super",
+// Human-friendly tier label. Free → "Free", super_standard → "Super",
 // etc. Falls back to the raw key if we don't recognize it so we don't
 // hide unknown tiers entirely.
 const MATCHES_CACHE_KEY = "zedapply_matches_cache_v3";
@@ -182,7 +182,7 @@ export default function MatchesPageClient() {
       if (refreshed.refresh_computing) {
         notify.custom.message(
           refreshed.message ??
-            "Your first matches are computing ΓÇö check back in a moment.",
+            "Your first matches are computing — check back in a moment.",
         );
       } else if (refreshed.message) {
         notify.custom.message(refreshed.message);
@@ -196,7 +196,7 @@ export default function MatchesPageClient() {
         if (e.status === 403) notify.error("Monthly match quota used up.");
         else if (e.status === 422) notify.error("Upload a CV first before matching.");
         else if (e.status === 429)
-          notify.error("Too many refreshes ΓÇö try again in a minute.");
+          notify.error("Too many refreshes — try again in a minute.");
         else
           notify.error(e.detail || "Couldn't refresh matches. Try again in a moment.");
       } else {
@@ -295,7 +295,7 @@ export default function MatchesPageClient() {
             // minScore 0: fetch every stored match (>=35) and let the
             // client-side score filter control visibility, matching the
             // initial loadMatches() call. Passing nothing here would let
-            // the backend default to 50 and hide 35ΓÇô49 matches.
+            // the backend default to 50 and hide 35–49 matches.
             const refreshed = await matchesApi.refresh(token, 0);
             setData(refreshed);
             setAutoTriggering(Boolean(refreshed.refresh_computing));
@@ -312,7 +312,7 @@ export default function MatchesPageClient() {
     try {
       sessionStorage.setItem(MATCHES_CACHE_KEY, JSON.stringify(data));
     } catch {
-      /* quota exceeded ΓÇö non-fatal */
+      /* quota exceeded — non-fatal */
     }
   }, [data]);
 
@@ -321,7 +321,7 @@ export default function MatchesPageClient() {
   if (showInitialSkeleton) {
     // Skeleton mirrors the real layout: header headline + quota card,
     // filter/sort row, then 3 match cards with the auto/1fr/auto grid
-    // (circular score badge ┬╖ title+meta ┬╖ button stack). Same outer
+    // (circular score badge · title+meta · button stack). Same outer
     // padding as the loaded page so there's no layout shift on resolve.
     return (
       <div className="max-w-[1280px] mx-auto px-5 sm:px-6 py-8 md:py-12">
@@ -433,7 +433,7 @@ export default function MatchesPageClient() {
     );
   }
 
-  // Apply filters + sort. "Closing soon" must sort by closing_date ΓÇö without
+  // Apply filters + sort. "Closing soon" must sort by closing_date — without
   // this branch the UI button is a no-op (regression from quota work, 2026-05).
   const closingKey = (iso: string | null | undefined): number => {
     if (!iso) return Number.POSITIVE_INFINITY;
@@ -487,7 +487,7 @@ export default function MatchesPageClient() {
     data?.message ??
     (lastBatchLabel
       ? `Last refreshed ${lastBatchLabel}. Matches update nightly at 02:00.`
-      : "Your first matches are computing ΓÇö check back in a moment. After that, matches refresh nightly at 02:00.");
+      : "Your first matches are computing — check back in a moment. After that, matches refresh nightly at 02:00.");
 
   return (
     <div className="max-w-[1280px] mx-auto px-5 sm:px-6 py-8 md:py-12">
@@ -554,7 +554,7 @@ export default function MatchesPageClient() {
                         className="text-lg ml-2"
                         style={{ color: "var(--muted)" }}
                       >
-                        ┬╖ Unlimited
+                        · Unlimited
                       </span>
                     </>
                   ) : (
@@ -578,7 +578,7 @@ export default function MatchesPageClient() {
                 style={{ color: "var(--muted)" }}
               >
                 {quotaUnlimited && matchesUsed === 0
-                  ? "Unlimited plan ΓÇö deliveries appear here as they arrive"
+                  ? "Unlimited plan — deliveries appear here as they arrive"
                   : "matches delivered"}
               </div>
             </div>
@@ -606,7 +606,7 @@ export default function MatchesPageClient() {
           >
             <span>Resets next month</span>
             {/* Hide the upgrade link for users who are already on the top
-                paid tiers ΓÇö showing "Upgrade for K125/mo" to a Super
+                paid tiers — showing "Upgrade for K125/mo" to a Super
                 Standard user (K500/mo, unlimited matches) is both wrong
                 and corrosive to trust. */}
             {sub?.tier !== "professional" && sub?.tier !== "super_standard" && (
@@ -642,7 +642,7 @@ export default function MatchesPageClient() {
       </div>
 
       {/*
-        Empty-preferences hint. Phase 2 Initiative #4 ΓÇö conversion UX.
+        Empty-preferences hint. Phase 2 Initiative #4 — conversion UX.
         Shown only when the user's preferences row is empty across the
         signals that actually affect matching (target_roles, salary,
         arrangement). Conservative: a single target_role is enough to
@@ -711,7 +711,7 @@ export default function MatchesPageClient() {
             type="search"
             value={keywordFilter}
             onChange={(e) => setKeywordFilter(e.target.value)}
-            placeholder="Search title, company, skillsΓÇª"
+            placeholder="Search title, company, skills…"
             className="field min-w-[200px] flex-1 sm:flex-none sm:w-56"
             style={{ height: 36 }}
             aria-label="Filter matches by keyword"
@@ -903,7 +903,7 @@ export default function MatchesPageClient() {
         />
       )}
 
-      {/* Upgrade CTA ΓÇö promotes tailored CVs (a Professional+ feature).
+      {/* Upgrade CTA — promotes tailored CVs (a Professional+ feature).
           Hide for users who already have it. Professional and Super
           Standard both include tailored CV generation, so the "Pro tip"
           is only relevant for free + starter tiers. */}
@@ -934,7 +934,7 @@ export default function MatchesPageClient() {
               per role?
             </h3>
             <p className="text-sm" style={{ color: "var(--muted)" }}>
-              Professional tier rewrites your CV for each match ΓÇö typically
+              Professional tier rewrites your CV for each match — typically
               lifts callback rates by 2-3x.
             </p>
           </div>
@@ -949,7 +949,7 @@ export default function MatchesPageClient() {
 
 /**
  * True when the user has set none of the match-relevant preferences.
- * Languages and extras don't count ΓÇö we don't yet factor them into
+ * Languages and extras don't count — we don't yet factor them into
  * /matches scoring, so prompting users to fill them wouldn't change
  * the match list.
  */

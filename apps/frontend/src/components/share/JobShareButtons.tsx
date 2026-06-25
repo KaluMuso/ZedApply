@@ -47,7 +47,7 @@ export function JobShareButtons({
       notify.custom.success("Link copied");
       trackJobShare("copy");
     } catch {
-      notify.error("Could not copy ΓÇö try selecting the URL manually");
+      notify.error("Could not copy — try selecting the URL manually");
     } finally {
       setCopying(false);
     }
@@ -165,7 +165,7 @@ export function JobShareButtons({
             {...plausibleAttrs("copy")}
           >
             <Icon name="link" size={16} aria-hidden />
-            {copying ? "CopiedΓÇª" : "Copy link"}
+            {copying ? "Copied…" : "Copy link"}
           </button>
         </>
       ) : null}

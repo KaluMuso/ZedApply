@@ -168,7 +168,7 @@ def _is_paid_tier_for_premium_llm(tier: str | None) -> bool:
     """PR V: any tier other than 'free' is eligible for the premium LLM.
 
     Centralised so PR V.5 (cover letter) and any future caller share the
-    same gate. Kept liberal ΓÇö we don't differentiate Starter vs Professional
+    same gate. Kept liberal — we don't differentiate Starter vs Professional
     vs Super Standard for premium-model access today; that tuning can
     happen later by reading tier_config flags.
     """
@@ -531,7 +531,7 @@ async def tailor_cv_for_match(
         is_superadmin=is_superadmin(current_user),
     )
 
-    # PR V: get_current_user only selects id/phone/role ΓÇö fetch the
+    # PR V: get_current_user only selects id/phone/role — fetch the
     # subscription_tier inline. One extra SELECT per tailor request;
     # the endpoint is rate-limited at 5/minute so the cost is bounded.
     tier_res = (
@@ -665,7 +665,7 @@ async def get_matches_for_user(
     current_user: dict = Depends(get_current_user),
     supabase=Depends(get_supabase),
 ):
-    """Live hybrid scores from match_jobs_for_user RPC (deprecated ΓÇö prefer GET /matches).
+    """Live hybrid scores from match_jobs_for_user RPC (deprecated — prefer GET /matches).
 
     Quota enforcement uses credited_at + Lusaka month (see docs/MATCH_QUOTA.md).
     """
@@ -832,7 +832,7 @@ async def refresh_matches(
     )
     return MatchRefreshResponse(
         **body.model_dump(),
-        message="Your first matches are computing ΓÇö check back in a moment.",
+        message="Your first matches are computing — check back in a moment.",
         refresh_computing=True,
     )
 
@@ -860,7 +860,7 @@ async def trigger_matching(
 
 async def _run_matching_task(user_id: str, cv_id: str, supabase):
     # Background task: must not propagate exceptions (would crash the
-    # worker silently). But we MUST log them ΓÇö a silent except-pass here
+    # worker silently). But we MUST log them — a silent except-pass here
     # is what hid the match_jobs_for_user 42804 type-mismatch in prod for
     # weeks (slice 2D-1f).
     try:
