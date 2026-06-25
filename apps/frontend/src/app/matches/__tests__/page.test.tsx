@@ -232,7 +232,7 @@ describe("Quota card", () => {
     );
     renderWithProviders(<MatchesPageClient />);
     expect(await screen.findByText("Unlimited", {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.queryByText("0 · Unlimited")).not.toBeInTheDocument();
+    expect(screen.queryByText("0 ┬╖ Unlimited")).not.toBeInTheDocument();
   });
 
   it("shows super standard delivered count from remaining quota on match list", async () => {
@@ -256,7 +256,7 @@ describe("Quota card", () => {
     );
     renderWithProviders(<MatchesPageClient />);
     expect(await screen.findByText("10", {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByText("· Unlimited")).toBeInTheDocument();
+    expect(screen.getByText("┬╖ Unlimited")).toBeInTheDocument();
   });
 });
 
