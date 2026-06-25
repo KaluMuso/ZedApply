@@ -384,6 +384,13 @@ async def list_jobs(
             "(excludes open listings; distinct from sort=closing)."
         ),
     ),
+    seniority_level: str | None = Query(
+        None,
+        description=(
+            "Comma-separated seniority levels. ANY semantics. "
+            "Accepted: intern, entry, mid, senior, lead, executive."
+        ),
+    ),
     user_id: str | None = Depends(_optional_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -546,6 +553,10 @@ async def list_jobs(
             query = query.in_("work_arrangement", was)
     if has_salary:
         query = query.or_("salary_min.not.is.null,salary_max.not.is.null")
+    if seniority_level:
+        levels = [s.strip() for s in seniority_level.split(",") if s.strip()]
+        if levels:
+            query = query.in_("seniority_level", levels)
     if job_id_filter is not None:
         query = query.in_("id", job_id_filter)
 

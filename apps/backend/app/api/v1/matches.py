@@ -68,7 +68,11 @@ from app.services.daily_digest import (
     record_digest_notifications,
 )
 from app.services.email import send_match_digest_email
-from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
+from app.services.notification_channels import (
+    alerts_not_muted,
+    wants_email_digest,
+    wants_whatsapp_digest,
+)
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_match_digest
 from app.services.notifications import notify_high_match_web_pushes
@@ -282,6 +286,8 @@ def _auto_match_digest_allowed(user: dict) -> bool:
 
 async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
     if not _auto_match_digest_allowed(user):
+        return False
+    if not alerts_not_muted(user):
         return False
     if not _notification_due(user, now):
         return False
@@ -967,6 +973,7 @@ async def cron_tick(
         )
         .eq("auto_match_enabled", True)
         .neq("subscription_tier", "free")
+        .neq("alert_frequency", "muted")
         .limit(limit)
         .execute()
     )
@@ -1013,6 +1020,7 @@ async def send_notifications(
             "quiet_hours_start, quiet_hours_end, display_timezone, alert_frequency"
         )
         .eq("auto_match_enabled", True)
+        .neq("alert_frequency", "muted")
         .limit(limit)
         .execute()
     )

@@ -15,7 +15,10 @@ interface SitemapJobId {
 
 async function fetchJobIds(): Promise<SitemapJobId[]> {
   try {
-    const res = await fetch(`${API_BASE}/jobs/sitemap`, { next: { revalidate } });
+    const res = await fetch(`${API_BASE}/jobs/sitemap`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(4000),
+    });
     if (!res.ok) return [];
     const body = (await res.json()) as { ids?: SitemapJobId[] };
     return body.ids ?? [];

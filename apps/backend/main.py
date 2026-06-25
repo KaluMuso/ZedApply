@@ -49,6 +49,7 @@ from app.api.v1 import (
     analytics,
     employers,
     employer_jobs,
+    employer_shortlist,
     notifications,
     boosters,
     match_cards,
@@ -145,6 +146,8 @@ def create_app() -> FastAPI:
     application.include_router(cover_letter.router, prefix="/api/v1")
     from app.api.v1 import (
         admin_companies_export,
+        admin_automation,
+        admin_growth,
         admin_ingest,
         admin_notifications,
         admin_referrals,
@@ -152,6 +155,7 @@ def create_app() -> FastAPI:
         admin_review_jobs_bulk,
         admin_scrape,
         admin_skills,
+        admin_whatsapp,
         growth_automation,
         referrals,
     )
@@ -160,9 +164,10 @@ def create_app() -> FastAPI:
     application.include_router(admin_skills.router, prefix="/api/v1")
     application.include_router(admin_companies_export.router, prefix="/api/v1")
     application.include_router(admin_ingest.router, prefix="/api/v1")
-    application.include_router(growth_automation.router, prefix="/api/v1")
-    application.include_router(referrals.router, prefix="/api/v1")
+    application.include_router(admin_automation.router, prefix="/api/v1")
+    application.include_router(admin_growth.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
+    application.include_router(admin_whatsapp.router, prefix="/api/v1")
     application.include_router(admin_referrals.router, prefix="/api/v1")
     application.include_router(admin_review_jobs.router, prefix="/api/v1")
     application.include_router(admin_review_jobs_bulk.router, prefix="/api/v1")
@@ -179,6 +184,7 @@ def create_app() -> FastAPI:
     application.include_router(notifications.router, prefix="/api/v1")
     application.include_router(employers.router, prefix="/api/v1")
     application.include_router(employer_jobs.router, prefix="/api/v1")
+    application.include_router(employer_shortlist.router, prefix="/api/v1")
     application.include_router(webhooks.router, prefix="/api/v1")
     application.include_router(intake.router, prefix="/api/v1")
     application.include_router(
@@ -225,6 +231,38 @@ def create_app() -> FastAPI:
         from app.services.whatsapp_scraper import bootstrap_scrape_channels
 
         asyncio.create_task(bootstrap_scrape_channels())
+
+        from app.core.deps import get_supabase
+        from app.services.notification_queue.health_monitor import run_waha_health_check
+        from app.services.notification_queue.processor import process_pending_notifications
+
+        async def _notification_queue_loop() -> None:
+            log = logging.getLogger(__name__)
+            while True:
+                try:
+                    counts = await process_pending_notifications(
+                        get_supabase(), limit=50
+                    )
+                    if any(counts.values()):
+                        log.info("notification queue drain: %s", counts)
+                except Exception as exc:
+                    log.warning("notification queue loop error: %s", exc)
+                await asyncio.sleep(60)
+
+        async def _waha_health_loop() -> None:
+            log = logging.getLogger(__name__)
+            await asyncio.sleep(30)
+            while True:
+                try:
+                    result = await run_waha_health_check(get_supabase())
+                    if not result.get("is_healthy"):
+                        log.warning("WAHA health check unhealthy: %s", result)
+                except Exception as exc:
+                    log.warning("WAHA health loop error: %s", exc)
+                await asyncio.sleep(300)
+
+        asyncio.create_task(_notification_queue_loop())
+        asyncio.create_task(_waha_health_loop())
 
     if settings.debug:
 

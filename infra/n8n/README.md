@@ -7,23 +7,29 @@ Sanitized JSON snapshots of production workflows on `https://automation.vergeo.c
 | Workflow | n8n ID | Live active | Repo `recommendedActive` | Repo file |
 | --- | --- | --- | --- | --- |
 | Supabase Heartbeat | `qA4Zi46MAWx3gTTL` | Yes | Yes | `heartbeat_workflow.json` |
-| Daily Digest (Email + WhatsApp) | `j6U2CDRZi0FI5G32` | Yes | Yes | `daily_digest_dual_channel.json` |
+| Daily Digest (Email + WhatsApp) | `FPqbH9bEsvRtg9Ay` | Yes | Yes | `daily_digest_dual_channel.json` |
 | Match Cron Every 12h | `bqBV6XNPu3z3Ikx5` | Yes | Yes | `match_cron_every_12h.json` |
-| Notification Digest (Every 24h) | `MW5KETbBdrAOk04y` | **Yes (dup)** | **No** | `notification_digest_every_24h.json` |
+| Notification Digest (Every 24h) | `MW5KETbBdrAOk04y` | **No (deactivated 2026-06-24)** | **No** | `notification_digest_every_24h.json` |
 | Daily Match Digest (orphan) | `XAmpEqMqahFa6uOI` | Varies | **No** | `daily_digest_workflow.json` |
 | Bwana Chat Pipeline | `TPDJ5S1HaRKZTdb1` | Yes | Yes | `bwana_chat_pipeline.json` |
 | Job Scraper | `rsgZLi6UAcC3lXvu` | Yes | Yes | `job_scraper.json` |
-| Deep Enrich Cron Every 6h | `9szi5Hx0EGCrDo8P` | **Yes (dup)** | **No** | `deep_enrich_cron_6h.json` |
+| Deep Enrich Cron Every 6h | `9szi5Hx0EGCrDo8P` | **No (deactivated 2026-06-24)** | **No** | `deep_enrich_cron_6h.json` |
 | Admin notifications dispatch (hourly) | _(import from repo)_ | No | Yes | `admin_notifications_dispatch.json` |
 | Weekly Digest (Email + WhatsApp) | _(import from repo)_ | No | Yes | `weekly_digest_dual_channel.json` |
 | Behavioral Social Hooks (daily) | _(import from repo)_ | No | No | `behavioral_social_hooks_daily.json` |
 | Sentry → WhatsApp Alert | _(import from repo)_ | No | Yes | `sentry_whatsapp_alert.json` |
+| Weekly Digest (Email + WhatsApp) | `u9Clzuvkj0EwftD6` | Yes | Yes | `weekly_digest_dual_channel.json` |
+| Growth Insights Content (Daily) | `vsKlRaVXksh5opku` | Yes | Yes | `growth_insights_content_daily.json` |
+| User Retention Campaigns (Daily) | `RfUs2yt0ICOzU9vH` | Yes | Yes | `user_retention_daily.json` |
+| Referral Weekly Digest (Monday) | `l6goH0KwzDo6VyJM` | Yes | Yes | `referral_weekly_digest.json` |
 | Trigger Scrape Targets (Hourly) | `scrapeTargetsTriggerHourly001` | Varies | Yes | `scrape_targets_cron_hourly.json` |
 | Central Error Handler | `zedcvCentralErrorHandler001` | No | Yes (assign to crons) | `error_handler.json` |
 
+**Growth automation audit:** [docs/GROWTH_AUDIT_2026_06_24.md](../../docs/GROWTH_AUDIT_2026_06_24.md)
+
 **Stage 3 fixes (2026-06-24):** `scrape_targets_cron_hourly.json` now calls `POST /api/v1/admin/scrape-targets/trigger` with `X-INGEST-API-KEY` (was broken `/admin/...` + `x-admin-api-key`). `daily_digest_dual_channel.json` sets `timezone: Africa/Lusaka`. Deprecated duplicates marked `active: false`. Cron HTTP nodes have 3× retry. See `error_handler.json` for global failure alerts.
 
-**Digest dedup (human checklist):** [docs/RUNBOOK_N8N_DIGEST_DEDUP.md](../../docs/RUNBOOK_N8N_DIGEST_DEDUP.md) — deactivate `MW5KETbBdrAOk04y` + `XAmpEqMqahFa6uOI`; keep `j6U2CDRZi0FI5G32` + `bqBV6XNPu3z3Ikx5`. Agents: **do not** n8n-publish without maintainer approval.
+**Digest dedup (human checklist):** [docs/RUNBOOK_N8N_DIGEST_DEDUP.md](../../docs/RUNBOOK_N8N_DIGEST_DEDUP.md) — `MW5KETbBdrAOk04y` deactivated 2026-06-24; canonical digest is `FPqbH9bEsvRtg9Ay` (replaces archived `j6U2CDRZi0FI5G32`). Keep `bqBV6XNPu3z3Ikx5` active.
 
 **Deep-enrich dedup (human checklist):** Primary path is **backend post-ingest** (`POST_INGEST_DEEP_ENRICH_ENABLED=true`, default `POST_INGEST_DEEP_ENRICH_MAX_LIMIT=15`, `include_review_queue=true`). Deactivate redundant n8n enrich paths — see [Post-ingest deep-enrich + review queue](#post-ingest-deep-enrich--review-queue) below.
 
