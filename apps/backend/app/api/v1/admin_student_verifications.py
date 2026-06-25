@@ -1,9 +1,9 @@
 """Admin endpoints for the student verification review queue (PR U1).
 
 Routes:
-  GET    /admin/student-verifications                — paginated review queue
-  POST   /admin/student-verifications/{id}/approve   — approve attempt
-  POST   /admin/student-verifications/{id}/reject    — reject attempt with reason
+  GET    /admin/student-verifications                ΓÇö paginated review queue
+  POST   /admin/student-verifications/{id}/approve   ΓÇö approve attempt
+  POST   /admin/student-verifications/{id}/reject    ΓÇö reject attempt with reason
 
 Mirrors the pattern of apps/backend/app/api/v1/admin_review_jobs.py.
 """
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/admin/student-verifications", tags=["Admin Student V
 
 _STUDENT_ID_BUCKET = "student-ids"
 
-# Admins click rows on their own schedule — give a longer TTL than user
+# Admins click rows on their own schedule ΓÇö give a longer TTL than user
 # self-view (1h) but still bounded.
 _ADMIN_SIGNED_URL_TTL_SECONDS = 60 * 60 * 4  # 4 hours
 
@@ -138,10 +138,10 @@ async def approve_attempt(
     admin: dict = Depends(require_admin),
     supabase: Client = Depends(get_supabase),
 ) -> StudentVerificationRecord:
-    """Approve a verification attempt. Idempotent — re-approving is a no-op."""
+    """Approve a verification attempt. Idempotent ΓÇö re-approving is a no-op."""
     attempt = await _resolve_attempt(supabase, verification_id)
     if attempt["status"] == "approved":
-        # Idempotent — return the existing row with a fresh signed URL.
+        # Idempotent ΓÇö return the existing row with a fresh signed URL.
         signed = await _signed_url(
             supabase, attempt.get("photo_storage_path"), _ADMIN_SIGNED_URL_TTL_SECONDS
         )
@@ -181,7 +181,7 @@ async def approve_attempt(
         )
 
     # Flip user-level flags. We DO NOT clear flags on other historic
-    # rejected attempts — they're audit trail.
+    # rejected attempts ΓÇö they're audit trail.
     try:
         supabase.table("users").update({
             "is_student": True,
@@ -207,7 +207,7 @@ async def reject_attempt(
     """Reject a verification attempt with a reason shown to the user."""
     attempt = await _resolve_attempt(supabase, verification_id)
     if attempt["status"] == "rejected":
-        # Idempotent — return row.
+        # Idempotent ΓÇö return row.
         signed = await _signed_url(
             supabase, attempt.get("photo_storage_path"), _ADMIN_SIGNED_URL_TTL_SECONDS
         )
@@ -253,7 +253,7 @@ async def reject_attempt(
             .execute()
         )
         if approved_exists.data:
-            # Still verified via a prior approval — don't downgrade.
+            # Still verified via a prior approval ΓÇö don't downgrade.
             pass
         else:
             supabase.table("users").update({

@@ -47,6 +47,37 @@ def test_dedupe_match_rows_keeps_highest_score():
     assert out[0]["score"] == 59
 
 
+def test_dedupe_match_rows_collapses_same_apply_url():
+    rows = [
+        {
+            "id": "m1",
+            "job_id": "j1",
+            "score": 55,
+            "jobs": {
+                "id": "j1",
+                "title": "Data Analyst",
+                "company": "Co A",
+                "apply_url": "https://jobs.example/role/99",
+            },
+        },
+        {
+            "id": "m2",
+            "job_id": "j2",
+            "score": 62,
+            "jobs": {
+                "id": "j2",
+                "title": "Data Analyst - Lusaka",
+                "company": "Company A Ltd",
+                "apply_url": "https://jobs.example/role/99?utm=fb",
+            },
+        },
+    ]
+    out = dedupe_match_rows_by_listing(rows)
+    assert len(out) == 1
+    assert out[0]["job_id"] == "j2"
+    assert out[0]["score"] == 62
+
+
 def test_dedupe_match_rows_keeps_distinct_listings():
     rows = [
         {

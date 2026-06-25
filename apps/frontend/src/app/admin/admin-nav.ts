@@ -118,6 +118,12 @@ export const ADMIN_NAV: {
     description: "Search Console indexation monitoring and hub audits",
     href: "/admin/seo",
   },
+  {
+    slug: "student-verifications",
+    label: "Student IDs",
+    description: "Review student verification submissions",
+    href: "/admin/student-verifications",
+  },
 ];
 
 /** Resolve nav item from pathname (supports nested routes like /admin/jobs/review). */

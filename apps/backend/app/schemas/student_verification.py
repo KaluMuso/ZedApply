@@ -64,7 +64,7 @@ class StudentVerificationRecord(BaseModel):
 
 
 class StudentVerificationApproveRequest(BaseModel):
-    """Admin approve payload — optional overrides for self-reported fields."""
+    """Admin approve payload ΓÇö optional overrides for self-reported fields."""
     model_config = ConfigDict(extra="forbid")
 
     institution_name: str | None = Field(None, max_length=200)
@@ -72,7 +72,7 @@ class StudentVerificationApproveRequest(BaseModel):
 
 
 class StudentVerificationRejectRequest(BaseModel):
-    """Admin reject payload — rejection_reason is shown to the user."""
+    """Admin reject payload ΓÇö rejection_reason is shown to the user."""
     model_config = ConfigDict(extra="forbid")
 
     rejection_reason: str = Field(..., min_length=3, max_length=500)

@@ -17,8 +17,24 @@ interface PageParams {
   params: { slug: string };
 }
 
+async function fetchLocationJobs(location: string, page = 1): Promise<JobListResponse | null> {
+  try {
+    const query = new URLSearchParams({
+      location,
+      page: String(page),
+      per_page: "20",
+      sort: "recent",
+    });
+    const res = await fetch(`${API_BASE}/jobs?${query}`, { next: { revalidate: 3600 } });
+    if (!res.ok) return null;
+    return (await res.json()) as JobListResponse;
+  } catch {
+    return null;
+  }
+}
+
 export function generateStaticParams() {
-  return SEO_LOCATIONS.map((hub) => ({ slug: hub.slug }));
+  return SEO_LOCATION_LANDINGS.map((entry) => ({ slug: entry.slug }));
 }
 
 export function generateMetadata({ params }: PageParams): Metadata {
@@ -59,10 +75,15 @@ export default function LocationJobsPage({ params }: PageParams) {
   }
 
   return (
-    <SeoHubShell hub={hub}>
-      <Suspense fallback={null}>
-        <JobsPageClient {...hubFiltersToJobsState(hub.filters)} />
-      </Suspense>
-    </SeoHubShell>
+    <SeoJobsFeedClient
+      title={locationPageTitle(landing.label)}
+      subtitle={locationPageDescription(landing)}
+      filter={{ type: "location", value: landing.query }}
+      initialJobs={jobs}
+      initialTotal={data?.total ?? jobs.length}
+      initialPage={data?.page ?? 1}
+      initialPages={data?.pages ?? 1}
+      browseHref={`/jobs?location=${encodeURIComponent(landing.query)}`}
+    />
   );
 }

@@ -133,3 +133,34 @@ async def test_process_pending_drains_due_items(mock_dispatch, fake_supabase):
     counts = await process_pending_notifications(fake_supabase, limit=10)
     assert counts["sent"] == 2
     assert mock_dispatch.await_count == 2
+
+
+@pytest.mark.asyncio
+@patch(
+    "app.services.notification_queue.processor.waha_send_text",
+    new_callable=AsyncMock,
+)
+@patch(
+    "app.services.whatsapp.ensure_session_started",
+    new_callable=AsyncMock,
+    return_value=True,
+)
+async def test_dispatch_skips_in_flight_processing(_session, mock_send, fake_supabase):
+    row = {
+        "id": "q-1",
+        "status": "processing",
+        "destination": "260761359005@c.us",
+        "body": "hi",
+        "channel": "whatsapp_1to1",
+        "message_type": "test",
+        "attempt_count": 1,
+        "max_attempts": 7,
+        "user_id": None,
+        "metadata": {},
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    fake_supabase.set_table("notification_queue", FakeSupabaseQuery(data=[row]))
+
+    result = await dispatch_queue_item(fake_supabase, "q-1")
+    assert result["status"] == "in_flight"
+    mock_send.assert_not_awaited()
