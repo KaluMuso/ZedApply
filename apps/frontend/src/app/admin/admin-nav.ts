@@ -13,7 +13,8 @@ export type AdminSection =
   | "scrape-targets"
   | "data-ingest"
   | "referrals"
-  | "student-verifications";
+  | "student-verifications"
+  | "seo";
 
 export const ADMIN_NAV: {
   slug: AdminSection;
@@ -110,6 +111,8 @@ export const ADMIN_NAV: {
     label: "Student IDs",
     description: "Review student verification submissions",
     href: "/admin/student-verifications",
+  },
+  {
     slug: "seo",
     label: "SEO / GSC",
     description: "Search Console indexation monitoring and hub audits",

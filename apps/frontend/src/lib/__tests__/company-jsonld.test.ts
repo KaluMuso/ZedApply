@@ -19,6 +19,7 @@ const sampleCompany: CompanyPublic = {
   summary: "Zambia's national power utility.",
   logo_storage_path: null,
   is_active: true,
+  logo_url: null,
   created_at: null,
   updated_at: null,
 };

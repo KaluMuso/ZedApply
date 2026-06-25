@@ -33,6 +33,7 @@ const mockConfig = {
   enable_email_escalation: true,
   enable_user_escalation_ack: true,
   user_escalation_ack_template: "Thanks {ticket_id}",
+  enable_yearly_pricing: true,
 };
 
 describe("BwanaConfigTab", () => {

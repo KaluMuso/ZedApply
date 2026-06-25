@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { Job, JobListResponse } from "@/lib/api";
-import { SeoJobsFeedClient } from "@/components/jobs/SeoJobsFeedClient";
+
 import {
   buildCanonicalUrl,
   SITE_NAME,
   SITE_OG_IMAGE_PATH,
 } from "@/lib/site-metadata";
-import {
-  getLocationLanding,
-  locationPageDescription,
-  locationPageTitle,
-  SEO_LOCATION_LANDINGS,
-} from "@/lib/seo-landing-pages";
 import { Suspense } from "react";
 import { SeoHubShell } from "@/components/seo/SeoHubShell";
 import { hubFiltersToJobsState } from "@/lib/seo/hub-filters";
@@ -20,49 +13,23 @@ import { getSeoLocation, SEO_LOCATIONS } from "@/lib/seo/registry";
 import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-
 interface PageParams {
   params: { slug: string };
 }
 
-async function fetchLocationJobs(location: string, page = 1): Promise<JobListResponse | null> {
-  try {
-    const query = new URLSearchParams({
-      location,
-      page: String(page),
-      per_page: "20",
-      sort: "recent",
-    });
-    const res = await fetch(`${API_BASE}/jobs?${query}`, { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    return (await res.json()) as JobListResponse;
-  } catch {
-    return null;
-  }
-}
-
 export function generateStaticParams() {
-  return SEO_LOCATION_LANDINGS.map((entry) => ({ slug: entry.slug }));
-}
-
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
-  const landing = getLocationLanding(params.slug);
-  if (!landing) {
-    return { title: "Location not found", robots: { index: false, follow: false } };
   return SEO_LOCATIONS.map((hub) => ({ slug: hub.slug }));
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export function generateMetadata({ params }: PageParams): Metadata {
   const hub = getSeoLocation(params.slug);
   if (!hub) {
     return pageMetadata({ title: "Jobs", description: "Jobs in Zambia" });
   }
 
-  const title = locationPageTitle(landing.label);
-  const description = locationPageDescription(landing);
-  const url = buildCanonicalUrl(`/jobs/location/${landing.slug}`);
+  const title = hub.title;
+  const description = hub.description;
+  const url = buildCanonicalUrl(`/jobs/location/${hub.slug}`);
 
   return {
     title,
@@ -85,27 +52,17 @@ export function generateMetadata({ params }: Props): Metadata {
   };
 }
 
-export const revalidate = 3600;
-
-export default async function LocationJobsPage({ params }: PageParams) {
-  const landing = getLocationLanding(params.slug);
-  if (!landing) {
+export default function LocationJobsPage({ params }: PageParams) {
+  const hub = getSeoLocation(params.slug);
+  if (!hub) {
     notFound();
   }
 
-  const data = await fetchLocationJobs(landing.query);
-  const jobs: Job[] = data?.jobs ?? [];
-
   return (
-    <SeoJobsFeedClient
-      title={locationPageTitle(landing.label)}
-      subtitle={locationPageDescription(landing)}
-      filter={{ type: "location", value: landing.query }}
-      initialJobs={jobs}
-      initialTotal={data?.total ?? jobs.length}
-      initialPage={data?.page ?? 1}
-      initialPages={data?.pages ?? 1}
-      browseHref={`/jobs?location=${encodeURIComponent(landing.query)}`}
-    />
+    <SeoHubShell hub={hub}>
+      <Suspense fallback={null}>
+        <JobsPageClient {...hubFiltersToJobsState(hub.filters)} />
+      </Suspense>
+    </SeoHubShell>
   );
 }

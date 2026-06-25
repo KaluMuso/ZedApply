@@ -3322,11 +3322,6 @@ export interface CohortAnalytics {
   internship_placed: number;
 }
 
-export const institution = {
-  me: (token: string) => apiFetch<InstitutionMe>("/institutions/me", { token }),
-  cohortAnalytics: (token: string, cohortId: string) =>
-    apiFetch<CohortAnalytics>(`/institutions/cohorts/${cohortId}/analytics`, { token }),
-};
 
 export type InstitutionType =
   | "teveta"

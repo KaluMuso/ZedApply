@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Job, JobListResponse } from "@/lib/api";
-import { SeoJobsFeedClient } from "@/components/jobs/SeoJobsFeedClient";
 import {
   buildCanonicalUrl,
   SITE_NAME,
@@ -17,45 +16,25 @@ import { Suspense } from "react";
 import { SeoHubShell } from "@/components/seo/SeoHubShell";
 import { hubFiltersToJobsState } from "@/lib/seo/hub-filters";
 import { CATEGORY_HUBS, getCategoryHub } from "@/lib/seo/registry";
-import { pageMetadata } from "@/lib/site-metadata";
 import JobsPageClient from "../../JobsPageClient";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-
-interface PageParams {
+interface Props {
   params: { slug: string };
 }
 
-async function fetchCategoryJobs(skill: string, page = 1): Promise<JobListResponse | null> {
-  try {
-    const query = new URLSearchParams({
-      skills: skill,
-      page: String(page),
-      per_page: "20",
-      sort: "recent",
-    });
-    const res = await fetch(`${API_BASE}/jobs?${query}`, { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    return (await res.json()) as JobListResponse;
-  } catch {
-    return null;
-  }
-}
-
 export function generateStaticParams() {
-  return SEO_CATEGORY_LANDINGS.map((entry) => ({ slug: entry.slug }));
+  return CATEGORY_HUBS.map((hub) => ({ slug: hub.slug }));
 }
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
-  const landing = getCategoryLanding(params.slug);
-  if (!landing) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const hub = getCategoryHub(params.slug);
+  if (!hub) {
     return { title: "Category not found", robots: { index: false, follow: false } };
   }
 
-  const title = categoryPageTitle(landing.label);
-  const description = categoryPageDescription(landing);
-  const url = buildCanonicalUrl(`/jobs/category/${landing.slug}`);
+  const title = hub.title;
+  const description = hub.description;
+  const url = buildCanonicalUrl(`/jobs/category/${hub.slug}`);
 
   return {
     title,
@@ -78,28 +57,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   };
 }
 
-export const revalidate = 3600;
 
-export default async function CategoryJobsPage({ params }: PageParams) {
-  const landing = getCategoryLanding(params.slug);
-  if (!landing) {
-    notFound();
-  }
-
-  const data = await fetchCategoryJobs(landing.skill);
-  const jobs: Job[] = data?.jobs ?? [];
-
-  return (
-    <SeoJobsFeedClient
-      title={categoryPageTitle(landing.label)}
-      subtitle={categoryPageDescription(landing)}
-      filter={{ type: "category", value: landing.skill }}
-      initialJobs={jobs}
-      initialTotal={data?.total ?? jobs.length}
-      initialPage={data?.page ?? 1}
-      initialPages={data?.pages ?? 1}
-      browseHref={`/jobs?skills=${encodeURIComponent(landing.skill)}`}
-    />
 export default function CategoryJobsPage({ params }: Props) {
   const legacyHub = getCategoryHub(params.slug);
   if (!legacyHub) notFound();

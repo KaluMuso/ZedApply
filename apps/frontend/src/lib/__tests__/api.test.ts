@@ -915,12 +915,12 @@ describe("institutions API", () => {
   it("institutionsApi.list builds query params", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ items: [], total: 0 }));
     await institutionsApi.list({
-      institution_type: "tvet",
+      institution_type: "teveta",
       province: "Lusaka",
       verified_only: true,
     });
     expect(fetch).toHaveBeenCalledWith(
-      `${API_BASE}/institutions?institution_type=tvet&province=Lusaka&verified_only=true`,
+      `${API_BASE}/institutions?institution_type=teveta&province=Lusaka&verified_only=true`,
       expect.any(Object),
     );
   });

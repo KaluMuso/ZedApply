@@ -39,6 +39,9 @@ describe("buildDashboardMatchStats", () => {
         tier: "pro",
         matches_limit: UNLIMITED_MATCHES,
         matches_unlimited: true,
+        matches_used: 10,
+        active: true,
+        expires_at: null,
       },
     );
     expect(result.quota.matchesUsed).toBe(10);

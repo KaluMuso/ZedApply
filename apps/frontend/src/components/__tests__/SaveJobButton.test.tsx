@@ -9,6 +9,7 @@ describe("SaveJobButton", () => {
       save: vi.fn().mockResolvedValue({ saved: true }),
       unsave: vi.fn().mockResolvedValue(undefined),
       list: vi.fn().mockResolvedValue({ jobs: [] }),
+      updateStatus: vi.fn(),
     });
   });
 

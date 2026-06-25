@@ -53,7 +53,6 @@ const baseMatch: MatchData = {
     company: "ACME Zambia",
     location: "Lusaka",
     closing_date: null,
-    description: "Build APIs",
     apply_url: "https://careers.example.com/apply",
     apply_email: null,
     source_url: null,
