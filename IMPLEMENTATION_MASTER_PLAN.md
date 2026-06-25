@@ -3,7 +3,7 @@
 **Companion to:** `AUDIT_2026_06_24.md` (PR #368)
 **Plan date:** 2026‑06‑24
 **Validated against revision:** `d098730` (current `HEAD`)
-**Status:** ⏸️ **AWAITING APPROVAL — no production code modified.** This document covers Phases 1–4 (validation, dependency analysis, root‑cause analysis, master roadmap). Phase 5 (execution) and Phase 6 (re‑audit) begin only after sign‑off, one stage per branch/PR.
+**Status:** ✅ **Phases 1–6 complete.** Stages 1–6 merged to `master` (PRs #376–#390). Phase 6 re-audit: `AUDIT_REAUDIT_2026_06_25.md` (score **62 → 81**, conditional go for prod deploy).
 
 **Goal:** raise the platform from **62/100** to **≥90** across Security, Reliability, Maintainability, and Production Readiness.
 
@@ -368,3 +368,18 @@ Deliver: remaining‑risk register (Critical/High/Medium/Low), production‑read
 ---
 
 **⏸️ Awaiting approval.** On approval, I will begin **Stage 1 only**, on its own branch, and stop for review per the Phase 5 protocol. Please confirm specifically that the **matching‑weights invariant change (C1)** is approved, since AGENTS.md §2 requires explicit sign‑off for it.
+
+---
+
+## Phase 6 outcome (2026-06-25)
+
+See **`AUDIT_REAUDIT_2026_06_25.md`** for the full before/after report.
+
+| Dimension | Before | After | Target |
+|---|---|---|---|
+| Security | ~55 | **84** | ≥90 |
+| Reliability | ~58 | **86** | ≥90 |
+| Maintainability | ~65 | **74** | ≥85 |
+| Production Readiness | 62 | **81** | ≥90 |
+
+**Decision:** ✅ Conditional GO to deploy remediation (migrations 136–157 + checklist). ❌ No-GO for “≥90 production-grade” until P1/P2 residual risks close.
