@@ -484,7 +484,18 @@ export default function JobsPageClient({
               lineHeight: 1,
             }}
           >
-            <Counter to={total} /> open{" "}
+            {/* Hold the count back until the first fetch resolves so the
+                page never briefly reads "0 open roles" before data loads. */}
+            {loading ? (
+              <span
+                className="inline-block align-middle rounded-md animate-pulse"
+                style={{ width: "2.2ch", height: "0.7em", background: "var(--bg-2)" }}
+                aria-hidden
+              />
+            ) : (
+              <Counter to={total} />
+            )}{" "}
+            open{" "}
             <span className="italic" style={{ color: "var(--copper-500)" }}>
               roles
             </span>
