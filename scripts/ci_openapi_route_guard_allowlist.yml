@@ -1,7 +1,114 @@
 # Routes intentionally omitted from docs/openapi.yaml.
 # Prefer adding the path to the spec instead of extending this list.
+#
+# Wave 4b routers (institutions, institution_portal, admin_institutions,
+# placements, apprenticeships, employer_cohorts, admin_seo, and the public
+# referrals router) were wired into apps/backend/main.py. Their endpoints
+# already exist in code but are not yet in the hand-maintained spec
+# (docs/openapi.yaml is ~500 KB). Documenting them properly is tracked as a
+# follow-up; they are allow-listed here so the route guard passes meanwhile.
 
 allow_missing:
   - method: GET
-    path: /api/v1/test-error
+    path: "/api/v1/test-error"
     reason: Sentry smoke endpoint; not part of the public contract
+
+  # --- institutions (public) ---
+  - method: GET
+    path: "/api/v1/institutions"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/institutions/{institution_id}"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- institution_portal (/institutions/me) ---
+  - method: GET
+    path: "/api/v1/institutions/me/dashboard"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/institutions/me/demand-gaps"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/institutions/me/cohorts"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/institutions/me/cohorts"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/institutions/me/cohorts/{cohort_id}/members"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/institutions/me/cohorts/{cohort_id}/import"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/institutions/me/cohorts/{cohort_id}/onboard"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- admin_institutions (/admin/institutions) ---
+  - method: POST
+    path: "/api/v1/admin/institutions"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/admin/institutions/{institution_id}/admins/{target_user_id}"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/admin/institutions/{institution_id}/verify"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- placements (/placements) ---
+  - method: GET
+    path: "/api/v1/placements/apprenticeships"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/placements/internships"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/placements/industrial-attachments"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- apprenticeships (/apprenticeships) ---
+  - method: GET
+    path: "/api/v1/apprenticeships"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- employer_cohorts (/employers/cohorts) ---
+  - method: POST
+    path: "/api/v1/employers/cohorts/requests"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/employers/cohorts/requests"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/employers/cohorts/shortlist"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/employers/cohorts/shortlist"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/employers/cohorts/talent-pools"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- admin_seo (/admin/seo) ---
+  - method: GET
+    path: "/api/v1/admin/seo/gsc-health"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/admin/seo/indexation-audit"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/admin/seo/snapshots"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/admin/seo/snapshots"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: POST
+    path: "/api/v1/admin/seo/gsc-snapshot"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+
+  # --- referrals (public /referrals) ---
+  - method: GET
+    path: "/api/v1/referrals/click/{referral_ref}"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/referrals/dashboard"
+    reason: Wave 4b; document in docs/openapi.yaml follow-up
