@@ -14,7 +14,6 @@ import { CoverLetterModal } from "@/components/jobs/CoverLetterModal";
 import { JobDetailPremiumActions } from "@/components/jobs/JobDetailPremiumActions";
 import { stripDescriptionHtml } from "@/components/jobs/jobDetailHtml";
 import { SectionEyebrow } from "@/components/ui/SectionEyebrow";
-import Link from "next/link";
 import {
   EMPLOYMENT_TYPE_LABEL,
   WORK_ARRANGEMENT_LABEL,
@@ -22,7 +21,6 @@ import {
   formatSalary,
 } from "@/components/jobs/jobDetailFormatters";
 import {
-  hasStructuredApplyContact,
   isExternalApplyHref,
   resolveApplyAction,
   resolveApplyContactMethods,

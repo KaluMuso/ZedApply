@@ -2,9 +2,6 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SaveJobButton } from "@/components/SaveJobButton";
-import { formatMatchRelativeTime } from "@/lib/formatMatchRelativeTime";
-import { isJobExpired } from "@/lib/isJobExpired";
 import {
   matches as matchesApi,
   subscription as subscriptionApi,

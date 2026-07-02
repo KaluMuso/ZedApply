@@ -16,7 +16,6 @@ import { useAuth } from "@/lib/auth";
 import { publicStats, type PublicStats } from "@/lib/api";
 import { MATCH_SCORE_FAQ_ANSWER } from "@/lib/matching-weights-copy";
 import { freeTierMatchesBlurb, freeTierFaqMatchExplanation } from "@/lib/tier-marketing";
-import { AUTH_GET_STARTED } from "@/lib/auth-paths";
 import * as Accordion from "@radix-ui/react-accordion";
 import { motion } from "framer-motion";
 

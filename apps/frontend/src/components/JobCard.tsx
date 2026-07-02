@@ -6,7 +6,6 @@ import { SaveJobButton } from "@/components/SaveJobButton";
 import { Icon } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/badge";
-import { slugifyCompanyName } from "@/lib/companies-api";
 import type { EmploymentType, PayFrequency, WorkArrangement } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
