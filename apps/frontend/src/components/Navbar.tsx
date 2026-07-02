@@ -223,7 +223,8 @@ export function Navbar() {
                 border: "1px solid var(--line-2)",
                 color: "var(--muted)",
               }}
-              aria-label="Toggle theme"
+              aria-label="Toggle dark mode"
+              title="Toggle dark mode"
             >
               <Icon name={dark ? "sun" : "moon"} size={16} />
             </button>
@@ -257,6 +258,12 @@ export function Navbar() {
               </div>
             ) : (
               <div className="flex items-center gap-4 ml-2">
+                <Link
+                  href="/auth"
+                  className={`nav-link ${linkActive("/auth") ? "active" : ""}`}
+                >
+                  Sign in
+                </Link>
                 <Link
                   href={AUTH_GET_STARTED}
                   className={cn(buttonVariants({ variant: "default", size: "sm" }), "px-4")}
