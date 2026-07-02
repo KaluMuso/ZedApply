@@ -221,7 +221,7 @@ export default function AuthPageClient() {
     <main className="auth-grid w-full max-w-7xl mx-auto">
       {/* LEFT — brand panel */}
       <aside
-        className="auth-aside relative overflow-hidden flex flex-col justify-between"
+        className="auth-aside relative overflow-hidden flex flex-col justify-between md:sticky md:top-0 md:self-start"
         style={{
           background:
             "linear-gradient(165deg, var(--green-800) 0%, var(--green-700) 60%, var(--copper-700) 130%)",
