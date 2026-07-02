@@ -264,6 +264,15 @@ def create_app() -> FastAPI:
         asyncio.create_task(_notification_queue_loop())
         asyncio.create_task(_waha_health_loop())
 
+        try:
+            from app.core.deps import get_supabase
+            from app.services.tender_ingestion import cleanup_zombie_tender_ingestion_runs
+
+            cleanup_zombie_tender_ingestion_runs(get_supabase())
+        except Exception as exc:
+            log = logging.getLogger(__name__)
+            log.warning("tender_ingestion_runs zombie cleanup skipped: %s", exc)
+
     if settings.debug:
 
         @application.get("/api/v1/test-error")
