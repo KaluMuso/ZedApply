@@ -86,8 +86,8 @@ def _cache_put(supabase, cache_key: str, cache_type: str, input_hash: str, resul
                 "model": model,
             }
         ).execute()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("ai_cache insert failed (cache_type=%s): %s", cache_type, e)
 
 
 def _is_rate_limited(err: Exception) -> bool:

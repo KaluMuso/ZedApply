@@ -222,8 +222,8 @@ def _cache_put(
         row["metadata"] = metadata
     try:
         supabase.table("ai_cache").insert(row).execute()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("ai_cache insert failed (cache_type=whatsapp_classify): %s", e)
 
 
 def _parse_response(raw: str) -> WhatsappJobClassification:

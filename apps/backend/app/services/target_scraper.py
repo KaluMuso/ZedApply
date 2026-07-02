@@ -247,8 +247,9 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                 try:
                     dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
                     cd_iso = dt.isoformat()
-                except:
+                except Exception as e:
                     from datetime import timedelta
+                    logger.warning("tender closing_date parse failed (%r), defaulting to +14 days: %s", closing_date_str, e)
                     cd_iso = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
 
                 supabase.table("tenders").insert({

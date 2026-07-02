@@ -1,9 +1,12 @@
 """Resolve public logo URLs for company profiles."""
 from __future__ import annotations
 
+import logging
 from urllib.parse import urlparse
 
 from supabase import Client
+
+logger = logging.getLogger(__name__)
 
 _COMPANY_LOGOS_BUCKET = "company-logos"
 _FAVICON_SZ = 128
@@ -42,6 +45,6 @@ def resolve_company_logo_url(
         if supabase is not None:
             try:
                 return supabase.storage.from_(_COMPANY_LOGOS_BUCKET).get_public_url(path)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("get_public_url failed for company logo %r, using favicon fallback: %s", path, e)
     return favicon_fallback_url(website)
