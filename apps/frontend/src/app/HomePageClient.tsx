@@ -254,10 +254,10 @@ export default function HomePageClient({
       <ScoreMathSection />
 
       {/* ─────────────────────── PRICING TEASER ─────────────────────── */}
-      <section className="section-below-fold max-w-[1280px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-24">
+      <section className="section-below-fold max-w-[1280px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-20">
         <div className="flex flex-wrap items-baseline justify-between gap-4 mb-10">
           <div>
-            <div className="eyebrow">§ 03 / Pricing</div>
+            <div className="eyebrow">03 / Pricing</div>
             <h2
               className="font-display mt-2 text-foreground"
               style={{
@@ -272,15 +272,8 @@ export default function HomePageClient({
               </span>
             </h2>
           </div>
-          <Link
-            href="/pricing"
-            className="text-sm font-medium"
-            style={{
-              color: "var(--green-700)",
-              textDecoration: "underline",
-            }}
-          >
-            Compare plans →
+          <Link href="/pricing" className={btnClass("primary")}>
+            Compare all plans <Icon name="arrowRight" size={16} />
           </Link>
         </div>
 
@@ -378,8 +371,8 @@ export default function HomePageClient({
           borderBottom: "1px solid var(--line)",
         }}
       >
-        <div className="max-w-[920px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-24">
-          <div className="eyebrow">§ 04 / FAQ</div>
+        <div className="max-w-[920px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-20">
+          <div className="eyebrow">04 / FAQ</div>
           <h2
             className="font-display mt-2 mb-8 sm:mb-10 text-foreground"
             style={{
