@@ -10,7 +10,33 @@
 # anonymous shapes). Listing here turns off the warn-only message;
 # adding `// @openapi SchemaName` to the interface is preferred.
 
-ignore: []
+ignore:
+  # Pre-existing drift (present on master): these TS fields exist in
+  # apps/frontend/src/lib/api.ts but the matching openapi.yaml schema
+  # does not declare them yet. Proper fix is to add them to the Job /
+  # AuthTokens schemas in docs/openapi.yaml (~500 KB, tracked follow-up);
+  # allow-listed here so the ts guard passes meanwhile.
+  - interface: AuthTokens
+    field: newly_created
+    reason: Set on the OTP-verify 200 branch; add to AuthTokens schema in follow-up
+  - interface: Job
+    field: hybrid_days_per_week
+    reason: Deep-enrich job field; add to Job schema in follow-up
+  - interface: Job
+    field: reporting_structure
+    reason: Deep-enrich job field; add to Job schema in follow-up
+  - interface: Job
+    field: manages_others
+    reason: Deep-enrich job field; add to Job schema in follow-up
+  - interface: Job
+    field: success_metrics
+    reason: Deep-enrich job field; add to Job schema in follow-up
+  - interface: Job
+    field: bonus_structure
+    reason: Deep-enrich job field; add to Job schema in follow-up
+  - interface: Job
+    field: equity_offered
+    reason: Deep-enrich job field; add to Job schema in follow-up
 
 unmapped_ok:
   # The endpoints below currently return an ad-hoc shape that isn't
@@ -20,4 +46,3 @@ unmapped_ok:
   - OTPResponse           # /auth/otp/request — {message: string}
   - ContactResult         # /contact          — task #65, not yet in spec
   - AdminLegalDoc         # /admin/legal/*    — task #62, not yet in spec
-

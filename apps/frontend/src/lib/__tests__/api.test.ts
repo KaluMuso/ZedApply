@@ -15,6 +15,7 @@ import {
   cv,
   dataRights,
   employer,
+  institution,
   health,
   institutionsApi,
   apprenticeshipsApi,
