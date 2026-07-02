@@ -1,8 +1,8 @@
-{
+﻿{
   "name": "ZedApply - Trigger Scrape Targets (Hourly)",
   "meta": {
     "description": "Hits the FastAPI backend every hour to trigger dynamic scraping for targets that are due based on their cron_interval_hours.",
-    "n8nWorkflowId": "scrapeTargetsTriggerHourly001",
+    "n8nWorkflowId": "pV6bWUagSQqooMzT",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
   },
