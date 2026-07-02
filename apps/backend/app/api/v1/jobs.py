@@ -59,14 +59,11 @@ from app.services.job_activation import (
 from app.services.job_publication import (
     PUBLIC_JOBS_OR_FILTER,
     apply_contact_activation,
-    is_publicly_listable,
 )
 from app.services.job_scraping_sources import merge_scraping_sources
 from app.services.job_deadline_extractor import extract_closing_date_llm
 from app.services.job_visibility import (
     CLOSED_FEED_STATUSES,
-    FEED_STATUSES,
-    visibility_from_row,
 )
 from app.services.skill_resolver import resolve_skill_ids
 from app.services import skills_dictionary

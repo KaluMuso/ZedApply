@@ -1,9 +1,7 @@
 """Tests for nightly batch matching and cached refresh."""
 import asyncio
-from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.services import batch_matching

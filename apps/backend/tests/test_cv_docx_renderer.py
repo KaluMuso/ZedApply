@@ -7,8 +7,6 @@ from docx import Document
 from app.schemas.cv_scratch import (
     BuildFromScratchBody,
     ScratchBasics,
-    ScratchEducation,
-    ScratchExperience,
     ScratchStyle,
 )
 from app.services.cv_docx_renderer import render_cv_docx, section_heading_order

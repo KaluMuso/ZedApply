@@ -1,7 +1,5 @@
 """Tests for tenders routes."""
 from unittest.mock import AsyncMock, MagicMock, patch
-from fastapi import HTTPException
-import pytest
 from tests.conftest import FakeSupabaseQuery
 
 

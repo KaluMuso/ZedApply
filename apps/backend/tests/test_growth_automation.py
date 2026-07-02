@@ -1,5 +1,5 @@
 """Tests for growth insights and retention services."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest

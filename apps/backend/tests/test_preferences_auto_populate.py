@@ -1,5 +1,4 @@
 """Unit tests for app.services.preferences_auto_populate."""
-import asyncio
 from unittest.mock import MagicMock
 
 import pytest

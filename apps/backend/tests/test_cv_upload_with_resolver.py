@@ -13,11 +13,10 @@ exactly one row, not three.
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
-import pytest
 
-from tests.conftest import FakeSupabase, FakeSupabaseQuery
+from tests.conftest import FakeSupabaseQuery
 
 
 def _mime_for_pdf(_bytes):

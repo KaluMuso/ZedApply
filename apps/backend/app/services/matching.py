@@ -4,7 +4,6 @@ from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 from supabase import Client
-from app.core.config import get_settings
 from app.core.tier_gating import UNLIMITED_MATCHES, get_effective_match_limit, normalize_tier
 from app.services.match_explanation import build_match_explanation
 from app.services.placement_matching import apply_placement_boost, user_is_institution_student

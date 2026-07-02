@@ -12,7 +12,6 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 from fastapi.concurrency import run_in_threadpool
-from pydantic import ValidationError
 from PyPDF2 import PdfReader
 from supabase import Client
 

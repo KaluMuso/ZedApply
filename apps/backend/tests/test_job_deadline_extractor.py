@@ -1,14 +1,12 @@
 """Tests for job_deadline_extractor OpenRouter response handling."""
 from __future__ import annotations
 
-from datetime import date
 from unittest.mock import MagicMock, patch
 
 import pytest
 from openai import RateLimitError
 
 from app.services import job_deadline_extractor as mod
-from app.services.openrouter_helpers import create_chat_completion_with_retries
 
 
 @pytest.mark.asyncio

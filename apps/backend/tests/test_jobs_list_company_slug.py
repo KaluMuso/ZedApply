@@ -1,4 +1,3 @@
-import pytest
 from tests.conftest import FakeSupabaseQuery
 
 def test_jobs_list_company_slug(client, fake_supabase):

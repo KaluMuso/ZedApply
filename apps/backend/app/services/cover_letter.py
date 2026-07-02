@@ -21,7 +21,6 @@ from app.services.openrouter_helpers import (
 )
 from app.services.llm import estimate_openrouter_cost_usd, extract_usage_from_completion
 from app.services.prompt_safety import (
-    MAX_COMPANY_CHARS,
     MAX_CV_TEXT_CHARS,
     MAX_JOB_DESCRIPTION_CHARS,
     MAX_JOB_TITLE_CHARS,

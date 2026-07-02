@@ -1,7 +1,6 @@
 """First-two-months 50% checkout pricing."""
 from datetime import datetime, timedelta, timezone
 
-import pytest
 
 from app.services.pricing import (
     effective_checkout_price_ngwee,

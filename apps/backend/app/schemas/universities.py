@@ -1,7 +1,6 @@
 """Public university registry schemas (PR U2)."""
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field

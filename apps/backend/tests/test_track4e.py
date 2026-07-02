@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -205,7 +205,7 @@ class MemorySupabase:
 
 def test_admin_review_endpoint_lists_only_pending(client: TestClient, admin_headers: dict, fake_supabase):
     from tests.conftest import FakeSupabaseQuery
-    from app.core.deps import get_supabase, require_admin
+    from app.core.deps import require_admin
     from main import app
 
     fake_supabase.set_table(

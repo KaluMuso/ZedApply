@@ -1,5 +1,4 @@
 """Daily LLM spend/token cap enforcement."""
-from unittest.mock import MagicMock
 
 import pytest
 

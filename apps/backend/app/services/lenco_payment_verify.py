@@ -19,7 +19,6 @@ from app.services.pricing import (
     load_user_promotion_until,
 )
 from app.services.subscription_billing import activate_subscription_after_payment
-from app.services.tier_config import get_tier_prices
 
 logger = logging.getLogger(__name__)
 

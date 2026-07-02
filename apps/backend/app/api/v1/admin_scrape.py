@@ -4,7 +4,7 @@ from supabase import Client
 from typing import Any
 
 from app.core.deps import get_supabase, require_admin, require_admin_or_ingest_key
-from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs
+from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs  # noqa: F401  -- patch point for tests
 
 router = APIRouter()
 

@@ -47,12 +47,10 @@ import csv
 import hashlib
 import io
 import re
-import unicodedata
-from datetime import date, datetime
+from datetime import datetime
 from typing import Iterable
 
 from app.services.companies_csv import (
-    ZAMBIAN_PROVINCES,
     parse_provinces,
 )
 

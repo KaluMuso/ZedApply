@@ -1,5 +1,4 @@
 """Integration tests for /api/v1/preferences."""
-from unittest.mock import MagicMock
 
 from tests.conftest import FakeSupabaseQuery
 

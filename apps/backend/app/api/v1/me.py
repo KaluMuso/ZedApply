@@ -13,7 +13,7 @@ import logging
 from datetime import date, datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from jose import jwt, JWTError
 from slowapi.util import get_remote_address

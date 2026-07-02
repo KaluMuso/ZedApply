@@ -15,7 +15,6 @@ Covers:
 import json
 from unittest.mock import MagicMock
 
-import pytest
 
 from tests.conftest import FakeSupabase, FakeSupabaseQuery
 

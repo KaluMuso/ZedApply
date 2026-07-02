@@ -1,8 +1,6 @@
 """Trusted-device login and OTP channel routing (bucket 8.5)."""
-from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
-import pytest
 
 from app.services.otp import (
     SENSITIVE_ACTIONS,

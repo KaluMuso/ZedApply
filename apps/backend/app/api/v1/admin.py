@@ -484,7 +484,6 @@ async def drain_cv_queue(
     from app.services.cv_parser import parse_cv_with_llm
     from app.services.embedding import generate_embedding
     from app.core.config import get_settings
-    import hashlib
     import logging
 
     settings = get_settings()

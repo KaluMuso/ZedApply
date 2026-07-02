@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from openai import OpenAI
 
 from app.lib.retry import (
     LLMCircuitOpenError,

@@ -18,7 +18,6 @@ from app.services.daily_digest import (
     EMAIL_DAILY_DIGEST_CHANNEL,
 )
 from app.services.email import send_daily_digest_email
-from app.services.matching import run_matching_for_user
 from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_whatsapp_message

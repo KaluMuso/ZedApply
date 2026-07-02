@@ -1,13 +1,12 @@
 """Admin dashboard stats for WhatsApp notification queue."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from supabase import Client
 
 from app.services.notification_queue.constants import (
-    STATUS_DEAD_LETTER,
     STATUS_FAILED,
     STATUS_PENDING,
     STATUS_SENT,

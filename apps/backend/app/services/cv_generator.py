@@ -18,7 +18,6 @@ import json
 import logging
 import time
 from functools import lru_cache
-from typing import Optional
 
 from openai import OpenAI, AuthenticationError, RateLimitError, APIError
 from pydantic import BaseModel, Field, ValidationError, field_validator

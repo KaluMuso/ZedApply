@@ -1,6 +1,5 @@
 """Tests for the /contact relay endpoint (task #65)."""
-import os
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock
 
 
 def _valid_body(**overrides) -> dict:

@@ -1,5 +1,4 @@
 """Smoke tests for CV upload routes."""
-from io import BytesIO
 from unittest.mock import AsyncMock, patch
 from tests.conftest import FakeSupabaseQuery
 

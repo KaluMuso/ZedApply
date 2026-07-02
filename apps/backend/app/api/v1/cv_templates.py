@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import secrets
 from typing import Optional
 from jose import jwt, JWTError
 from supabase import Client
@@ -16,9 +15,9 @@ from fastapi import (
     status,
 )
 from fastapi.responses import HTMLResponse, Response
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 from app.core.config import Settings, get_settings
 from app.core.deps import get_supabase, get_current_user_id, security_optional

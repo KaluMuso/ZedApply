@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from typing import List
 from app.core.deps import get_supabase, get_current_user_id
 from app.schemas.boosters import (
@@ -8,7 +8,6 @@ from app.schemas.boosters import (
     ConsumeBoosterRequest
 )
 from supabase import Client
-import uuid
 import logging
 from datetime import datetime, timezone
 

@@ -10,7 +10,6 @@ import pytest
 from app.services.notification_queue.constants import (
     MAX_QUEUE_ATTEMPTS,
     RETRY_DELAYS_SECONDS,
-    STATUS_SENT,
 )
 from app.services.notification_queue.enqueue import enqueue_notification, phone_to_chat_id
 from app.services.notification_queue.processor import (

@@ -7,7 +7,6 @@ import pytest
 from tests.conftest import FakeSupabaseQuery
 
 from app.services.whatsapp_classifier import (
-    WhatsappJobClassification,
     classify_whatsapp_image,
     classify_whatsapp_text,
 )

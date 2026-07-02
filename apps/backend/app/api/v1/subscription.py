@@ -1,5 +1,4 @@
 """Subscription and payment routes."""
-import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse

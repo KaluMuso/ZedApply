@@ -4,7 +4,7 @@ from __future__ import annotations
 import hmac
 import logging
 
-from fastapi import Header, HTTPException
+from fastapi import HTTPException
 
 from app.core.config import Settings, resolve_admin_api_key
 

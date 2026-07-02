@@ -8,7 +8,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.services.email import send_otp_email
 from app.services.email_delivery import EmailDeliveryError
 from app.services.whatsapp import ensure_session_started, send_whatsapp_otp
