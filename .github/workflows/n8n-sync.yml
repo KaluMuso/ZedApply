@@ -1,0 +1,17 @@
+name: n8n Sync
+on:
+  push:
+    branches: [master]
+    paths: ['infra/n8n/**']
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 infra/n8n/import_workflows.py
+        env:
+          N8N_URL: ${{ secrets.N8N_URL }}
+          N8N_API_KEY: ${{ secrets.N8N_API_KEY }}

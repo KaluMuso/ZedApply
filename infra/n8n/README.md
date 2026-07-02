@@ -2,6 +2,50 @@
 
 Sanitized JSON snapshots of production workflows on `https://automation.vergeo.company`. **Never commit API keys** — use n8n instance env vars and credentials.
 
+## Workflow auto-sync (CI)
+
+Pushing changes under `infra/n8n/` to `master` runs [`.github/workflows/n8n-sync.yml`](../../.github/workflows/n8n-sync.yml), which executes `import_workflows.py` against the live n8n instance.
+
+### How it works
+
+1. Merge a PR that changes `infra/n8n/*.json`.
+2. GitHub Actions checks out the repo and runs `python3 infra/n8n/import_workflows.py`.
+3. For each JSON file, the script matches workflows by `name`, then **PATCH**es existing workflows or **POST**s new ones via `/rest/workflows`.
+4. If a file sets `"active_on_import": true`, the script **POST**s `/rest/workflows/{id}/activate` after import/update.
+5. CI fails when any workflow sync errors; stdout ends with:
+   `n8n sync: imported=N updated=M activated=K skipped=S errors=E`
+
+### Add a new workflow
+
+1. Export or author `<name>.json` in this directory (`nodes`, `connections`, `settings`, top-level `name`).
+2. Set `"active_on_import": true` only when the workflow should be active in production after sync.
+3. Open a PR; after merge, confirm the **n8n Sync** workflow succeeds.
+
+### Test locally
+
+```bash
+N8N_URL=https://automation.vergeo.company \
+N8N_API_KEY=<key-from-n8n-settings> \
+python3 infra/n8n/import_workflows.py
+```
+
+Optional: `N8N_TIMEOUT_S` (default `60`).
+
+### GitHub Actions secrets
+
+In the repo: **Settings → Secrets and variables → Actions → New repository secret**
+
+| Secret | Example | Purpose |
+| --- | --- | --- |
+| `N8N_URL` | `https://automation.vergeo.company` | n8n base URL (no trailing slash) |
+| `N8N_API_KEY` | _(from n8n Settings → API)_ | `X-N8N-API-KEY` for `/rest/workflows` |
+
+Never commit the API key. Rotate it in n8n if leaked.
+
+### `active_on_import`
+
+Repo-only metadata (stripped before API calls). When `true`, CI activates the workflow after create/update so scheduled crons run without a manual n8n UI step.
+
 ## Live inventory (2026-06-03 audit)
 
 | Workflow | n8n ID | Live active | Repo `recommendedActive` | Repo file |

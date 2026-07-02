@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Import infra/n8n/*.json workflow exports into a live n8n instance."""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+N8N_DIR = Path(__file__).resolve().parent
+REPO_ONLY_KEYS = frozenset(
+    {
+        "active_on_import",
+        "meta",
+        "_comment",
+        "active",
+        "id",
+        "versionId",
+        "tags",
+        "createdAt",
+        "updatedAt",
+        "isArchived",
+        "activeVersionId",
+        "triggerCount",
+    }
+)
+
+
+class N8nSyncError(Exception):
+    """Raised when a workflow cannot be synced."""
+
+
+def _env_required(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise N8nSyncError(f"{name} environment variable is required")
+    return value
+
+
+def _timeout_s() -> int:
+    raw = os.environ.get("N8N_TIMEOUT_S", "60").strip()
+    try:
+        return max(1, int(raw))
+    except ValueError as exc:
+        raise N8nSyncError("N8N_TIMEOUT_S must be an integer") from exc
+
+
+class N8nClient:
+    def __init__(self, base_url: str, api_key: str, timeout_s: int) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.timeout_s = timeout_s
+        self.headers = {
+            "X-N8N-API-KEY": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+    ) -> Any:
+        url = f"{self.base_url}{path}"
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers=self.headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as response:
+                raw = response.read().decode("utf-8")
+                if not raw:
+                    return None
+                return json.loads(raw)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise N8nSyncError(f"{method} {path} failed with HTTP {exc.code}: {detail}") from exc
+        except urllib.error.URLError as exc:
+            raise N8nSyncError(f"{method} {path} failed: {exc.reason}") from exc
+
+    def list_workflows_by_name(self) -> dict[str, str]:
+        by_name: dict[str, str] = {}
+        cursor: str | None = None
+        while True:
+            query: dict[str, str] = {"limit": "250"}
+            if cursor:
+                query["cursor"] = cursor
+            payload = self.request("GET", f"/rest/workflows?{urllib.parse.urlencode(query)}")
+            rows: list[dict[str, Any]]
+            next_cursor: str | None = None
+            if isinstance(payload, dict):
+                rows = payload.get("data") or payload.get("workflows") or []
+                next_cursor = payload.get("nextCursor")
+            elif isinstance(payload, list):
+                rows = payload
+            else:
+                rows = []
+            for row in rows:
+                name = row.get("name")
+                workflow_id = row.get("id")
+                if name and workflow_id and name not in by_name:
+                    by_name[str(name)] = str(workflow_id)
+            if not next_cursor:
+                break
+            cursor = str(next_cursor)
+        return by_name
+
+    def create_workflow(self, body: dict[str, Any]) -> str:
+        payload = self.request("POST", "/rest/workflows", body)
+        if not isinstance(payload, dict) or not payload.get("id"):
+            raise N8nSyncError("POST /rest/workflows did not return an id")
+        return str(payload["id"])
+
+    def update_workflow(self, workflow_id: str, body: dict[str, Any]) -> None:
+        self.request("PATCH", f"/rest/workflows/{workflow_id}", body)
+
+    def activate_workflow(self, workflow_id: str) -> None:
+        self.request("POST", f"/rest/workflows/{workflow_id}/activate")
+
+
+def _create_payload(workflow: dict[str, Any]) -> dict[str, Any]:
+    name = workflow.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise N8nSyncError("workflow export is missing a non-empty name")
+    return {
+        "name": name,
+        "nodes": workflow["nodes"],
+        "connections": workflow["connections"],
+        "settings": workflow.get("settings", {}),
+    }
+
+
+def _patch_payload(workflow: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "nodes": workflow["nodes"],
+        "connections": workflow["connections"],
+        "settings": workflow.get("settings", {}),
+    }
+
+
+def _load_workflow(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise N8nSyncError(f"{path.name}: root JSON must be an object")
+    if "nodes" not in data or "connections" not in data:
+        raise N8nSyncError(f"{path.name}: missing nodes or connections")
+    return data
+
+
+def sync_workflows(client: N8nClient, workflow_dir: Path = N8N_DIR) -> dict[str, int]:
+    counts = {"imported": 0, "updated": 0, "activated": 0, "skipped": 0, "errors": 0}
+    existing_by_name = client.list_workflows_by_name()
+    json_files = sorted(glob.glob(str(workflow_dir / "*.json")))
+
+    for file_path in json_files:
+        filename = Path(file_path).name
+        try:
+            workflow = _load_workflow(Path(file_path))
+            name = workflow.get("name")
+            if not isinstance(name, str) or not name.strip():
+                counts["skipped"] += 1
+                print(f"[{filename}] skipped: missing name", file=sys.stderr)
+                continue
+
+            activate = workflow.get("active_on_import") is True
+            existing_id = existing_by_name.get(name)
+            if existing_id:
+                client.update_workflow(existing_id, _patch_payload(workflow))
+                workflow_id = existing_id
+                counts["updated"] += 1
+            else:
+                workflow_id = client.create_workflow(_create_payload(workflow))
+                existing_by_name[name] = workflow_id
+                counts["imported"] += 1
+
+            if activate:
+                client.activate_workflow(workflow_id)
+                counts["activated"] += 1
+        except N8nSyncError as exc:
+            counts["errors"] += 1
+            print(f"[{filename}] error: {exc}", file=sys.stderr)
+
+    return counts
+
+
+def main() -> int:
+    try:
+        base_url = _env_required("N8N_URL")
+        api_key = _env_required("N8N_API_KEY")
+        timeout_s = _timeout_s()
+        client = N8nClient(base_url, api_key, timeout_s)
+        counts = sync_workflows(client)
+    except N8nSyncError as exc:
+        print(f"n8n sync: imported=0 updated=0 activated=0 skipped=0 errors=1", file=sys.stderr)
+        print(f"fatal: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        "n8n sync: "
+        f"imported={counts['imported']} "
+        f"updated={counts['updated']} "
+        f"activated={counts['activated']} "
+        f"skipped={counts['skipped']} "
+        f"errors={counts['errors']}"
+    )
+    return 1 if counts["errors"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
