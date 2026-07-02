@@ -20,12 +20,6 @@ REVIEW_JOBS_ADMIN_URL = "https://www.zedapply.com/admin/review-jobs"
 DEFAULT_ADMIN_CHAT_ID = "260761359005@c.us"
 
 
-def _admin_chat_id(settings: Settings) -> str:
-    phone = (settings.admin_alert_phone or "+260761359005").strip()
-    digits = phone.lstrip("+").replace(" ", "")
-    return f"{digits}@c.us"
-
-
 def threshold_for_review_count(count: int) -> Optional[int]:
     """Highest crossed threshold, or None when count is below 10."""
     if count < REVIEW_QUEUE_THRESHOLDS[0]:

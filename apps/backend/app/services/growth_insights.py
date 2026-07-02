@@ -16,18 +16,6 @@ logger = logging.getLogger(__name__)
 SITE_URL = "https://www.zedapply.com"
 
 
-def _parse_ts(raw: Any) -> datetime | None:
-    if not raw:
-        return None
-    try:
-        parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed
-
-
 async def fetch_growth_insights(supabase: Client) -> dict[str, Any]:
     """Return shareable market insights for content automation."""
     now = datetime.now(timezone.utc)

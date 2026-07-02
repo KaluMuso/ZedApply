@@ -160,44 +160,6 @@ async def _fetch_sent_job_ids(user_id: str, supabase: Client) -> set[str]:
     }
 
 
-async def _fetch_job_posted_at(job_ids: list[str], supabase: Client) -> dict[str, datetime]:
-    if not job_ids:
-        return {}
-    result = (
-        supabase.table("jobs")
-        .select("id, posted_at, created_at")
-        .in_("id", job_ids)
-        .execute()
-    )
-    posted: dict[str, datetime] = {}
-    for row in result.data or []:
-        if not isinstance(row, dict) or not row.get("id"):
-            continue
-        raw = row.get("posted_at") or row.get("created_at")
-        if not raw:
-            continue
-        try:
-            parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-        except (TypeError, ValueError):
-            continue
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        posted[str(row["id"])] = parsed
-    return posted
-
-
-def _job_within_recency(
-    job_id: str,
-    posted_by_job: dict[str, datetime],
-    *,
-    cutoff: datetime,
-) -> bool:
-    posted = posted_by_job.get(job_id)
-    if posted is None:
-        return True
-    return posted >= cutoff
-
-
 async def _select_digest_matches(
     user_id: str,
     supabase: Client,

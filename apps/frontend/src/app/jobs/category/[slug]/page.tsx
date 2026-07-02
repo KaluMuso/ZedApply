@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Job, JobListResponse } from "@/lib/api";
+import { fetchBuildSafeJson } from "@/lib/fetch-build-safe";
 import { SeoJobsFeedClient } from "@/components/jobs/SeoJobsFeedClient";
 import {
   buildCanonicalUrl,
@@ -22,19 +23,13 @@ interface PageParams {
 }
 
 async function fetchCategoryJobs(skill: string, page = 1): Promise<JobListResponse | null> {
-  try {
-    const query = new URLSearchParams({
-      skills: skill,
-      page: String(page),
-      per_page: "20",
-      sort: "recent",
-    });
-    const res = await fetch(`${API_BASE}/jobs?${query}`, { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    return (await res.json()) as JobListResponse;
-  } catch {
-    return null;
-  }
+  const query = new URLSearchParams({
+    skills: skill,
+    page: String(page),
+    per_page: "20",
+    sort: "recent",
+  });
+  return fetchBuildSafeJson<JobListResponse>(`${API_BASE}/jobs?${query}`, 3600);
 }
 
 export function generateStaticParams() {
