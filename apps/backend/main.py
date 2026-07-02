@@ -36,8 +36,12 @@ from app.api.v1 import (
     business_profile,
     student_verification,
     admin_student_verifications,
+    apprenticeships,
     internships,
+    placements,
     companies,
+    institutions,
+    institution_portal,
     universities,
     student_profile,
     procurement_sources,
@@ -50,6 +54,7 @@ from app.api.v1 import (
     employers,
     employer_jobs,
     employer_shortlist,
+    employer_cohorts,
     notifications,
     boosters,
     match_cards,
@@ -100,7 +105,7 @@ def create_app() -> FastAPI:
             "https://zedcv.vercel.app",
         ],
         allow_origin_regex=(
-            # Vercel preview URLs: zed-<hash>-ΓÇª (current project) and zed-cv-<hash>-ΓÇª (legacy)
+            # Vercel preview URLs: zed-<hash>-… (current project) and zed-cv-<hash>-… (legacy)
             r"https://zed(?:-cv)?-[a-z0-9-]+-vergeo-projects\.vercel\.app"
         ),
         allow_credentials=True,
@@ -115,12 +120,16 @@ def create_app() -> FastAPI:
 
     application.include_router(auth.router, prefix="/api/v1")
     application.include_router(jobs.router, prefix="/api/v1")
+    application.include_router(apprenticeships.router, prefix="/api/v1")
     application.include_router(internships.router, prefix="/api/v1")
+    application.include_router(placements.router, prefix="/api/v1")
     application.include_router(tenders.router, prefix="/api/v1")
     application.include_router(business_profile.router, prefix="/api/v1")
     application.include_router(student_verification.router, prefix="/api/v1")
     application.include_router(admin_student_verifications.router, prefix="/api/v1")
     application.include_router(companies.router, prefix="/api/v1")
+    application.include_router(institutions.router, prefix="/api/v1")
+    application.include_router(institution_portal.router, prefix="/api/v1")
     application.include_router(universities.router, prefix="/api/v1")
     application.include_router(student_profile.router, prefix="/api/v1")
     application.include_router(procurement_sources.router, prefix="/api/v1")
@@ -149,11 +158,13 @@ def create_app() -> FastAPI:
         admin_automation,
         admin_growth,
         admin_ingest,
+        admin_institutions,
         admin_notifications,
         admin_referrals,
         admin_review_jobs,
         admin_review_jobs_bulk,
         admin_scrape,
+        admin_seo,
         admin_skills,
         admin_whatsapp,
         growth_automation,
@@ -166,12 +177,15 @@ def create_app() -> FastAPI:
     application.include_router(admin_ingest.router, prefix="/api/v1")
     application.include_router(admin_automation.router, prefix="/api/v1")
     application.include_router(admin_growth.router, prefix="/api/v1")
+    application.include_router(admin_institutions.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
     application.include_router(admin_whatsapp.router, prefix="/api/v1")
     application.include_router(admin_referrals.router, prefix="/api/v1")
+    application.include_router(referrals.router, prefix="/api/v1")
     application.include_router(admin_review_jobs.router, prefix="/api/v1")
     application.include_router(admin_review_jobs_bulk.router, prefix="/api/v1")
     application.include_router(admin_scrape.router, prefix="/api/v1/admin/scrape-targets", tags=["Admin Scrape Targets"])
+    application.include_router(admin_seo.router, prefix="/api/v1")
     application.include_router(interview_prep.router, prefix="/api/v1")
     application.include_router(bwana_interview_routes.router, prefix="/api/v1")
     application.include_router(bwana.router, prefix="/api/v1")
@@ -185,6 +199,7 @@ def create_app() -> FastAPI:
     application.include_router(employers.router, prefix="/api/v1")
     application.include_router(employer_jobs.router, prefix="/api/v1")
     application.include_router(employer_shortlist.router, prefix="/api/v1")
+    application.include_router(employer_cohorts.router, prefix="/api/v1")
     application.include_router(webhooks.router, prefix="/api/v1")
     application.include_router(intake.router, prefix="/api/v1")
     application.include_router(
@@ -282,7 +297,7 @@ def create_app() -> FastAPI:
     return application
 
 
-# ΓöÇΓöÇ Observability: Sentry (no-op if SENTRY_DSN is empty) ΓöÇΓöÇ
+# ── Observability: Sentry (no-op if SENTRY_DSN is empty) ──
 _settings = get_settings()
 if _settings.sentry_dsn:
     import sentry_sdk
