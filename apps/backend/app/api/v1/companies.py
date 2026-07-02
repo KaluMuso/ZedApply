@@ -19,6 +19,7 @@ from app.schemas.companies import (
     CompanyPublic,
 )
 from app.schemas.jobs import Job
+from app.services.company_logo import resolve_company_logo_url
 from app.services.job_publication import PUBLIC_JOBS_OR_FILTER
 from app.services.job_visibility import CLOSED_FEED_STATUSES
 

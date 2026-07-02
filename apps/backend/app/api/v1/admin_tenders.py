@@ -457,7 +457,9 @@ async def scrape_source(
 class ActiveSourceInfo(BaseModel):
     id: str
     tender_url: str
-    priority_score: int
+    # Nullable in the DB (migration 127); a single NULL row must not 500 the
+    # whole active-sources list that the n8n tender pipeline depends on.
+    priority_score: int | None = None
 
 @router.get("/procurement-sources/active", response_model=list[ActiveSourceInfo])
 async def list_active_procurement_sources(
