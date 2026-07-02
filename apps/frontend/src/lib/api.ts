@@ -1154,18 +1154,28 @@ export interface GscSnapshotResponse {
   coverage: Record<string, unknown>;
 }
 
+export interface ScrapeTarget {
+  id: string;
+  company_name: string;
+  url: string;
+  target_type?: string | null;
+  cron_interval_hours: number;
+  last_scraped_at?: string | null;
+  is_active: boolean;
+}
+
 export const admin = {
   scrapeTargets: {
     list: (token: string) =>
-      apiFetch<any[]>("/admin/scrape-targets/list", { token }),
+      apiFetch<ScrapeTarget[]>("/admin/scrape-targets/list", { token }),
     add: (data: { company_name: string; url: string; cron_interval_hours: number; target_type?: string }, token: string) =>
-      apiFetch<any>("/admin/scrape-targets/add", {
+      apiFetch<unknown>("/admin/scrape-targets/add", {
         method: "POST",
         token,
         body: data,
       }),
     toggle: (id: string, is_active: boolean, token: string) =>
-      apiFetch<any>("/admin/scrape-targets/toggle", {
+      apiFetch<unknown>("/admin/scrape-targets/toggle", {
         method: "PATCH",
         token,
         body: { id, is_active },
@@ -1177,7 +1187,7 @@ export const admin = {
         body: { id },
       }),
     trigger: (token: string) =>
-      apiFetch<{ processed: number; results: any[] }>("/admin/scrape-targets/trigger", {
+      apiFetch<{ processed: number; results: unknown[] }>("/admin/scrape-targets/trigger", {
         method: "POST",
         token,
       }),

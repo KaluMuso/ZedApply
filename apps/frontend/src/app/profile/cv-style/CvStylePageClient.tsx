@@ -107,9 +107,9 @@ export default function CvStylePageClient() {
         setHasPhoto(prefs.has_photo);
         setPhotoUrl(prefs.photo_url);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      notify.error(err.message || "Failed to upload photo.");
+      notify.error((err instanceof Error && err.message) || "Failed to upload photo.");
     } finally {
       setIsUploading(false);
     }
@@ -143,9 +143,9 @@ export default function CvStylePageClient() {
       notify.success("Photo removed successfully.");
       setHasPhoto(false);
       setPhotoUrl(undefined);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      notify.error(err.message || "Failed to delete photo.");
+      notify.error((err instanceof Error && err.message) || "Failed to delete photo.");
     } finally {
       setIsDeletingPhoto(false);
     }
@@ -164,9 +164,9 @@ export default function CvStylePageClient() {
       setShowPhoto(res.cv_show_photo);
       setHasPhoto(res.has_photo);
       setPhotoUrl(res.photo_url);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      notify.error(err.message || "Failed to save preferences.");
+      notify.error((err instanceof Error && err.message) || "Failed to save preferences.");
     } finally {
       setIsSaving(false);
     }

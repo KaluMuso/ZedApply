@@ -29,12 +29,25 @@ interface Plan {
 
 // ── Page ──
 
-export default function HomePageClient({ 
-  initialFaqs = [], 
-  initialTiers = [] 
-}: { 
-  initialFaqs?: any[]; 
-  initialTiers?: any[] 
+export interface HomeFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface HomeTierItem {
+  tier: string;
+  display_name: string;
+  price_ngwee: number;
+  marketing_blurb?: string | null;
+  is_highlighted?: boolean | null;
+}
+
+export default function HomePageClient({
+  initialFaqs = [],
+  initialTiers = []
+}: {
+  initialFaqs?: HomeFaqItem[];
+  initialTiers?: HomeTierItem[]
 }) {
   useScrollReveal();
   const { isAuthenticated } = useAuth();

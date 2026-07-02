@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { admin } from "@/lib/api";
+import { admin, type ScrapeTarget } from "@/lib/api";
 import { notify } from "@/lib/toast";
 
 export function ScrapeTargetsTab({ token }: { token: string }) {
-  const [targets, setTargets] = useState<any[]>([]);
+  const [targets, setTargets] = useState<ScrapeTarget[]>([]);
   const [loading, setLoading] = useState(true);
   const [companyName, setCompanyName] = useState("");
   const [url, setUrl] = useState("");
@@ -20,8 +20,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
     try {
       const data = await admin.scrapeTargets.list(token);
       setTargets(data || []);
-    } catch (error: any) {
-      notify.error(error.message || "Failed to load targets");
+    } catch (error) {
+      notify.error((error instanceof Error && error.message) || "Failed to load targets");
     } finally {
       setLoading(false);
     }
@@ -48,8 +48,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
       setIntervalHours(72);
       setTargetType("jobs");
       load();
-    } catch (error: any) {
-      notify.error(error.message || "Failed to add target");
+    } catch (error) {
+      notify.error((error instanceof Error && error.message) || "Failed to add target");
     } finally {
       setAdding(false);
     }
@@ -59,8 +59,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
     try {
       await admin.scrapeTargets.toggle(id, !currentStatus, token);
       load();
-    } catch (error: any) {
-      notify.error(error.message || "Failed to toggle status");
+    } catch (error) {
+      notify.error((error instanceof Error && error.message) || "Failed to toggle status");
     }
   };
 
@@ -70,8 +70,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
       await admin.scrapeTargets.delete(id, token);
       notify.success("Target deleted");
       load();
-    } catch (error: any) {
-      notify.error(error.message || "Failed to delete target");
+    } catch (error) {
+      notify.error((error instanceof Error && error.message) || "Failed to delete target");
     }
   };
 
@@ -81,8 +81,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
       const res = await admin.scrapeTargets.trigger(token);
       notify.success(`Processed ${res.processed} targets`);
       load();
-    } catch (e: any) {
-      notify.error(e.message || "Failed to trigger");
+    } catch (e) {
+      notify.error((e instanceof Error && e.message) || "Failed to trigger");
     } finally {
       setTriggering(false);
     }
@@ -94,8 +94,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
       const res = await admin.scrapeTargets.force(id, token);
       notify.success(`Found ${res.items_found} items, inserted ${res.new_inserted}`);
       load();
-    } catch (e: any) {
-      notify.error(e.message || "Failed to force scrape");
+    } catch (e) {
+      notify.error((e instanceof Error && e.message) || "Failed to force scrape");
     } finally {
       setForcingId(null);
     }

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/toast";
-import { adminIngestApi } from "@/lib/admin-ingest-api";
+import { adminIngestApi, type TenderIngestPdfResponse } from "@/lib/admin-ingest-api";
 import { CsvUploadCard } from "@/components/admin/CsvUploadCard";
 import { CompanyLogoUploadCard } from "@/components/admin/CompanyLogoUploadCard";
 import { PlayCircle, Link as LinkIcon, RefreshCw } from "lucide-react";
@@ -26,11 +26,11 @@ export function DataIngestTab({ token }: { token: string }) {
   const [tenderPdfUrl, setTenderPdfUrl] = useState("");
   const [tenderPdfEntity, setTenderPdfEntity] = useState("");
   const [ingestingTender, setIngestingTender] = useState(false);
-  const [tenderPdfResult, setTenderPdfResult] = useState<any>(null);
+  const [tenderPdfResult, setTenderPdfResult] = useState<TenderIngestPdfResponse | null>(null);
 
   // Pipeline polling
   useEffect(() => {
-    let interval: any;
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (pipelineRunId && pipelineStatus?.status === "running") {
       interval = setInterval(async () => {
         try {
