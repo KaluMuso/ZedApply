@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Job } from "@/lib/api";
 import { JobCard } from "@/components/JobCard";
 import { btnClass } from "@/lib/cn-ui";
+import { fetchBuildSafeJson } from "@/lib/fetch-build-safe";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -15,15 +16,11 @@ interface JobListResponse {
 
 async function fetchSeoJobs(params: Record<string, string>): Promise<JobListResponse> {
   const query = new URLSearchParams({ page: "1", ...params });
-  try {
-    const res = await fetch(`${API_BASE}/jobs?${query}`, {
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) return { jobs: [], total: 0, page: 1, pages: 0 };
-    return (await res.json()) as JobListResponse;
-  } catch {
-    return { jobs: [], total: 0, page: 1, pages: 0 };
-  }
+  const data = await fetchBuildSafeJson<JobListResponse>(
+    `${API_BASE}/jobs?${query}`,
+    3600,
+  );
+  return data ?? { jobs: [], total: 0, page: 1, pages: 0 };
 }
 
 interface SeoJobsLandingProps {
