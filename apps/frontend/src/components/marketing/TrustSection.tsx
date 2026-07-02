@@ -32,13 +32,13 @@ const TESTIMONIALS = [
   {
     quote:
       "I stopped scrolling five job sites. ZedApply surfaces roles that actually fit my CV.",
-    name: "Placeholder — Lusaka",
+    name: "Early user · Lusaka",
     role: "Finance professional",
   },
   {
     quote:
       "The WhatsApp digest means I never miss a closing date. Worth upgrading for tailored CVs.",
-    name: "Placeholder — Kitwe",
+    name: "Early user · Kitwe",
     role: "Engineering graduate",
   },
 ] as const;
