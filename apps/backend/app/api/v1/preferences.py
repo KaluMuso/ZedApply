@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -22,10 +22,6 @@ from app.schemas.preferences import (
     JobPreferencesUpdate,
     IndustryExperience,
     PreferredLanguage,
-    MAX_TARGET_ROLES,
-    MAX_LANGUAGES,
-    MAX_INDUSTRIES,
-    MAX_REGIONS,
 )
 
 logger = logging.getLogger(__name__)

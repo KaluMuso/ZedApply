@@ -5,7 +5,6 @@ import hashlib
 import hmac
 import json
 import uuid
-from unittest.mock import patch
 
 from tests.conftest import FakeSupabaseQuery
 from tests.test_webhooks import _UpdateSpyQuery

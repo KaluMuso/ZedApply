@@ -137,7 +137,6 @@ class TestAdminIngestKeySplit:
         self, client, fake_supabase, monkeypatch
     ):
         from app.services import tier_config as tier_config_svc
-        from tests.conftest import FakeSupabaseQuery
         from tests.test_tier_config_admin import _TierConfigQuery
 
         monkeypatch.setenv("ADMIN_API_KEY", "admin-only-key")

@@ -10,7 +10,6 @@ The gate logic lives in apps/backend/app/api/v1/interview_prep.py — if
 that's loosened (e.g. accidentally widened to "professional" or above),
 this test fails loudly.
 """
-from unittest.mock import patch
 import pytest
 
 

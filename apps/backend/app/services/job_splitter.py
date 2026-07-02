@@ -165,8 +165,8 @@ def _cache_put(
             "model": model,
             "expires_at": expires.isoformat(),
         }).execute()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("ai_cache insert failed (cache_type=whatsapp_split): %s", e)
 
 
 def heuristic_is_multi_job(message_body: str) -> bool:

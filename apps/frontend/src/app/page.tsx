@@ -7,7 +7,7 @@ import {
   SITE_OG_IMAGE_PATH,
   SITE_URL,
 } from "@/lib/site-metadata";
-import HomePageClient from "./HomePageClient";
+import HomePageClient, { type HomeFaqItem, type HomeTierItem } from "./HomePageClient";
 import { fetchBuildSafeJson } from "@/lib/fetch-build-safe";
 
 export const metadata: Metadata = {
@@ -35,8 +35,8 @@ async function DynamicHomeContent() {
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
   const [faqsBody, tiersBody] = await Promise.all([
-    fetchBuildSafeJson<{ faqs?: unknown[] }>(`${API_URL}/faqs`),
-    fetchBuildSafeJson<{ tiers?: unknown[] }>(`${API_URL}/tiers`),
+    fetchBuildSafeJson<{ faqs?: HomeFaqItem[] }>(`${API_URL}/faqs`),
+    fetchBuildSafeJson<{ tiers?: HomeTierItem[] }>(`${API_URL}/tiers`),
   ]);
 
   const faqsData = faqsBody?.faqs ?? [];

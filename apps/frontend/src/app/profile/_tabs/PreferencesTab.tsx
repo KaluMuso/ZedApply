@@ -17,7 +17,6 @@ import { useAuth } from "@/lib/auth";
 import {
   preferencesApi,
   profile as profileApi,
-  cv as cvApi,
   type JobPreferences,
   type JobPreferencesUpdate,
   type PreferredLanguage,

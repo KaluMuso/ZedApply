@@ -244,8 +244,8 @@ def _cache_put(supabase, cache_key: str, input_hash: str, result: dict, model: s
             "result": result,
             "model": model,
         }).execute()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("ai_cache insert failed (cache_type=job_extract): %s", e)
 
 
 async def extract_job_from_message(

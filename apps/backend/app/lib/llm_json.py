@@ -5,7 +5,6 @@ import json
 import re
 from typing import Any
 
-from openai import APIError
 
 
 def repair_llm_json(raw: str) -> dict[str, Any] | None:

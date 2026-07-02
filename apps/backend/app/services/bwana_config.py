@@ -9,7 +9,7 @@ from typing import Any
 
 from supabase import Client
 
-from app.schemas.bwana_config import BwanaConfig, FaqIntentItem
+from app.schemas.bwana_config import BwanaConfig
 from app.services.bwana_faq_custom import faq_intents_for_db, parse_faq_intents_json
 from app.services.matching_weights_copy import (
     MATCH_SCORE_FAQ_ANSWER,

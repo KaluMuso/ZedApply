@@ -59,14 +59,11 @@ from app.services.job_activation import (
 from app.services.job_publication import (
     PUBLIC_JOBS_OR_FILTER,
     apply_contact_activation,
-    is_publicly_listable,
 )
 from app.services.job_scraping_sources import merge_scraping_sources
 from app.services.job_deadline_extractor import extract_closing_date_llm
 from app.services.job_visibility import (
     CLOSED_FEED_STATUSES,
-    FEED_STATUSES,
-    visibility_from_row,
 )
 from app.services.skill_resolver import resolve_skill_ids
 from app.services import skills_dictionary
@@ -318,8 +315,8 @@ async def _attach_job_skills(supabase, job_id: str, skill_names: list[str]) -> N
             supabase.table("job_skills").insert(
                 {"job_id": job_id, "skill_id": skill_id}
             ).execute()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("job_skills insert failed (job=%s skill=%s): %s", job_id, skill_id, e)
 
 
 # Sort modes accepted by GET /jobs. "relevance" is anonymous-friendly: we
@@ -1122,8 +1119,8 @@ async def _ingest_one_job(
                         {"fingerprint": fp, "job_id": job_id},
                         on_conflict="fingerprint"
                     ).execute()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning("job_fingerprints upsert failed (job=%s): %s", job_id, e)
                 return await _merge_duplicate_ingest(
                     supabase,
                     job_id,
@@ -1156,9 +1153,9 @@ async def _ingest_one_job(
                     {"fingerprint": fp, "job_id": job_id},
                     on_conflict="fingerprint"
                 ).execute()
-            except Exception:
-                pass
-            
+            except Exception as e:
+                logger.warning("job_fingerprints upsert failed (job=%s): %s", job_id, e)
+
             return await _merge_duplicate_ingest(
                 supabase,
                 job_id,

@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.core.config import get_settings  # noqa: E402
-from app.services.job_activation import apply_review_state_to_row, compute_review_state  # noqa: E402
+from app.services.job_activation import compute_review_state  # noqa: E402
 from supabase import create_client  # noqa: E402
 
 

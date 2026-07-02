@@ -16,7 +16,6 @@ import { useAuth } from "@/lib/auth";
 import { publicStats, type PublicStats } from "@/lib/api";
 import { MATCH_SCORE_FAQ_ANSWER } from "@/lib/matching-weights-copy";
 import { freeTierMatchesBlurb, freeTierFaqMatchExplanation } from "@/lib/tier-marketing";
-import { AUTH_GET_STARTED } from "@/lib/auth-paths";
 import * as Accordion from "@radix-ui/react-accordion";
 import { motion } from "framer-motion";
 
@@ -30,12 +29,25 @@ interface Plan {
 
 // ── Page ──
 
-export default function HomePageClient({ 
-  initialFaqs = [], 
-  initialTiers = [] 
-}: { 
-  initialFaqs?: any[]; 
-  initialTiers?: any[] 
+export interface HomeFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface HomeTierItem {
+  tier: string;
+  display_name: string;
+  price_ngwee: number;
+  marketing_blurb?: string | null;
+  is_highlighted?: boolean | null;
+}
+
+export default function HomePageClient({
+  initialFaqs = [],
+  initialTiers = []
+}: {
+  initialFaqs?: HomeFaqItem[];
+  initialTiers?: HomeTierItem[]
 }) {
   useScrollReveal();
   const { isAuthenticated } = useAuth();

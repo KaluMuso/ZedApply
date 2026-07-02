@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CsvImportResponse } from "@/lib/admin-ingest-api";
-import { AlertCircle, CheckCircle2, UploadCloud, XCircle } from "lucide-react";
+import { UploadCloud, XCircle } from "lucide-react";
 
 interface CsvUploadCardProps {
   title: string;

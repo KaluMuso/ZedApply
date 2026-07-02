@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from tests.conftest import FakeSupabaseQuery
-from app.services.matching import get_credited_match_count, _billing_period_start
 from app.services.subscription_billing import activate_subscription_after_payment
 
 

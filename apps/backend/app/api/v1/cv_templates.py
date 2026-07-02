@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import secrets
 from typing import Optional
 from jose import jwt, JWTError
 from supabase import Client
@@ -16,9 +15,9 @@ from fastapi import (
     status,
 )
 from fastapi.responses import HTMLResponse, Response
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 from app.core.config import Settings, get_settings
 from app.core.deps import get_supabase, get_current_user_id, security_optional
@@ -274,14 +273,14 @@ async def upload_cv_photo(
     if old_path:
         try:
             supabase.storage.from_("cv-photos").remove([old_path])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("old cv photo cleanup failed (%s): %s", old_path, e)
     else:
         # Remove target path just in case
         try:
             supabase.storage.from_("cv-photos").remove([storage_path])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("cv photo pre-upload cleanup failed (%s): %s", storage_path, e)
 
     # Upload photo
     try:
@@ -305,8 +304,8 @@ async def upload_cv_photo(
         # Roll back storage upload on db failure
         try:
             supabase.storage.from_("cv-photos").remove([storage_path])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("cv photo rollback removal failed (%s): %s", storage_path, e)
         logger.exception("users.cv_photo_storage_path database update failed user=%s", current_user_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

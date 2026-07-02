@@ -12,7 +12,6 @@ Covers:
   storage boundary)
 """
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
 
 from jose import jwt
 

@@ -137,7 +137,6 @@ def _log_row(
 
 async def _resolve_v2(apply_url: str) -> tuple[Any, str]:
     """Parse with v2 registry + redirect follow (same as ingest path)."""
-    from app.services.job_apply_url_heuristics import ApplyContacts
 
     contacts = await resolve_apply_contacts_from_aggregator_url(apply_url)
     return contacts, contacts.parser_name or parser_name_for_url(apply_url)

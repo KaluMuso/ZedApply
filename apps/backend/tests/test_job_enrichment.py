@@ -1,12 +1,10 @@
 """Tests for scraper LLM job enrichment (Track 4a)."""
 from __future__ import annotations
 
-import json
 import os
 import sys
 from io import StringIO
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
 
 import pytest
 

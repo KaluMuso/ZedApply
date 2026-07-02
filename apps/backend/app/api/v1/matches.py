@@ -54,7 +54,7 @@ from app.services.matching import (
     dedupe_match_rows_by_listing,
     fetch_delivered_match_rows,
     fetch_jobs_by_ids,
-    get_credited_match_count,
+    get_credited_match_count,  # noqa: F401  -- patch point for tests
     get_user_tier_limit,
     run_matching_for_user,
     store_matches,

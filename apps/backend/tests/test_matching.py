@@ -3,10 +3,9 @@ import asyncio
 import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
 from fastapi import HTTPException
 
-from tests.conftest import FakeSupabase, FakeSupabaseQuery
+from tests.conftest import FakeSupabaseQuery
 
 
 class _SingleQuery(FakeSupabaseQuery):

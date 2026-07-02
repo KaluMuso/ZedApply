@@ -1,4 +1,3 @@
-import pytest
 from app.schemas.jobs import JobCreate
 
 def test_apply_url_whatsapp_channel_dropped():

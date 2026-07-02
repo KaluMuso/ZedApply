@@ -12,7 +12,6 @@ from app.services.deep_link_parsers.base import (
     AGGREGATOR_DOMAINS,
     is_aggregator_site_root,
     is_aggregator_url,
-    normalize_hostname,
     sanitize_listing_source_url,
 )
 

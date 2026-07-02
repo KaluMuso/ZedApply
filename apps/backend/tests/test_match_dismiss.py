@@ -2,7 +2,6 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import pytest
 
 MATCH_ID = "00000000-0000-4000-8000-000000000099"
 JOB_ID = "00000000-0000-4000-8000-000000000097"

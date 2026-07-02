@@ -167,7 +167,7 @@ def create_app() -> FastAPI:
         admin_seo,
         admin_skills,
         admin_whatsapp,
-        growth_automation,
+        growth_automation,  # noqa: F401  -- imported for side effects; router not mounted (see STATUS_REPORT §12)
         referrals,
     )
 

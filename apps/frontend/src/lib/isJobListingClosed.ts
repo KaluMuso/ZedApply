@@ -1,4 +1,3 @@
-import type { Job } from "@/lib/api";
 import { isJobPastClosing } from "@/lib/isJobPastClosing";
 
 /** True when the job should be treated as closed for apply / match feed UX. */

@@ -50,7 +50,7 @@ export interface TenderIngestPdfResponse {
   updated: number;
   skipped: number;
   errors: string[];
-  tenders: any[];
+  tenders: unknown[];
 }
 
 export interface CompanyLogoUploadResponse {

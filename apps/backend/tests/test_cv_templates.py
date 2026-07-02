@@ -1,8 +1,7 @@
 """Tests for CV templates preferences and photo upload (PR W)."""
 from unittest.mock import MagicMock, patch
-import pytest
 from fastapi import status
-from tests.conftest import FakeSupabaseQuery, FakeSupabase
+from tests.conftest import FakeSupabaseQuery
 
 
 class TestCvTemplates:

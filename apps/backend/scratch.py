@@ -1,5 +1,4 @@
 import asyncio
-from unittest.mock import MagicMock
 from app.services.tier_config import get_tier_prices, clear_tier_config_cache
 from tests.conftest import FakeSupabase
 

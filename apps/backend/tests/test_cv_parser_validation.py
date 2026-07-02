@@ -17,7 +17,6 @@ from app.schemas.cv_sections import (
     Certification,
     Language,
     Project,
-    Achievement,
     Publication,
     Membership,
     VolunteerWork,

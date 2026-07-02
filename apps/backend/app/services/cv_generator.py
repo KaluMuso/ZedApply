@@ -18,7 +18,7 @@ import json
 import logging
 import time
 from functools import lru_cache
-from typing import Optional
+from typing import Any
 
 from openai import OpenAI, AuthenticationError, RateLimitError, APIError
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -223,7 +223,7 @@ def _strip_fences(text: str) -> str:
     return text
 
 
-def _clamp(n, lo=0, hi=100) -> int:
+def _clamp(n: Any, lo: int = 0, hi: int = 100) -> int:
     try:
         v = int(n)
     except (TypeError, ValueError):
@@ -244,7 +244,7 @@ async def analyze_cv(cv_text: str) -> dict:
     settings = get_settings()
     client = _client()
 
-    def _call():
+    def _call() -> dict[str, Any]:
         try:
             response = create_chat_completion_with_retries(
                 client,
@@ -521,7 +521,7 @@ class GeneratedCVStructured(BaseModel):
 
     @field_validator("sections", mode="before")
     @classmethod
-    def _scan_for_refusal(cls, v):
+    def _scan_for_refusal(cls, v: Any) -> Any:
         """Reject the whole response if any text field contains a refusal
         or prompt-echo marker. We do this BEFORE shape validation so a
         garbage response can't slip through one corner."""
@@ -580,7 +580,7 @@ async def generate_cv_structured(
         )
     user_prompt = build_delimited_user_message(*blocks)
 
-    def _call():
+    def _call() -> dict[str, Any]:
         try:
             response = create_chat_completion_with_retries(
                 client,
@@ -749,7 +749,7 @@ async def generate_tailored_cv_for_match(
         route="POST /api/v1/matches/{match_id}/tailor-cv",
     )
 
-    def _call():
+    def _call() -> dict[str, Any]:
         started = time.perf_counter()
         try:
             response = create_chat_completion_with_retries(
@@ -884,7 +884,7 @@ async def generate_cv(
         )
     user_prompt = build_delimited_user_message(*blocks)
 
-    def _call():
+    def _call() -> dict[str, Any]:
         try:
             response = create_chat_completion_with_retries(
                 client,

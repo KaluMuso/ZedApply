@@ -7,7 +7,6 @@ from typing import Any
 from supabase import Client
 
 from app.core.config import Settings
-from app.services.invoice import invoice_number
 
 WEBHOOK_URL_EXPECTED = "https://api.zedapply.com/api/v1/webhooks/lenco"
 

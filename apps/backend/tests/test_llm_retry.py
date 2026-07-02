@@ -1,7 +1,7 @@
 """Tests for LLM retry/backoff and deferred match-view quota decrement."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from openai import APIError, RateLimitError

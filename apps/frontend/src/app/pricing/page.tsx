@@ -34,7 +34,6 @@ import {
   tierMatchesFaqAnswer,
   type TierComparisonFeature,
 } from "@/lib/tier-marketing";
-import { PricingSkeleton } from "@/components/shared/skeletons/PageSkeletons";
 import { TrustSection } from "@/components/marketing/TrustSection";
 import { surfaceCardClass } from "@/lib/cn-ui";
 import { cn } from "@/lib/utils";

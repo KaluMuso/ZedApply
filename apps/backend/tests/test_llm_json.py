@@ -1,5 +1,4 @@
 """Unit tests for tolerant LLM JSON repair."""
-import pytest
 
 from app.lib.llm_json import repair_llm_json
 

@@ -1,5 +1,5 @@
 """Web Push subscription routes."""
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Request
 
 from app.core.deps import get_current_user_id, get_supabase
 from app.schemas.push import PushSubscribeRequest, PushSubscribeResponse

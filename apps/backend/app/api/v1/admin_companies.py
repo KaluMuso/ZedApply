@@ -210,8 +210,8 @@ async def upload_company_logo(
     if old_path and old_path != storage_path and not str(old_path).startswith("http"):
         try:
             supabase.storage.from_(_COMPANY_LOGOS_BUCKET).remove([old_path])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("old company logo cleanup failed (%s): %s", old_path, e)
 
     try:
         await run_in_threadpool(
@@ -234,8 +234,8 @@ async def upload_company_logo(
     except Exception as exc:
         try:
             supabase.storage.from_(_COMPANY_LOGOS_BUCKET).remove([storage_path])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("logo rollback removal failed (%s): %s", storage_path, e)
         logger.exception("companies.logo_storage_path update failed slug=%s", slug)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

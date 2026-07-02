@@ -1,5 +1,4 @@
 """Shared FastAPI dependencies."""
-from functools import lru_cache
 from typing import Callable
 
 from fastapi import Depends, Header, HTTPException, status

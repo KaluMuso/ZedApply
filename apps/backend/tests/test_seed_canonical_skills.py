@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections import Counter
 from unittest.mock import MagicMock
 
-import pytest
 
 from app.services.canonical_skills_curated_list import CURATED_ZAMBIA_SKILLS_RAW
 from app.services.canonical_skills_seed import (

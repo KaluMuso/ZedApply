@@ -95,8 +95,8 @@ async def _attach_job_skills(supabase: Any, job_id: str, skill_names: list[str])
             supabase.table("job_skills").insert(
                 {"job_id": job_id, "skill_id": skill_id}
             ).execute()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("job_skills insert failed (job=%s skill=%s): %s", job_id, skill_id, e)
 
 
 _FETCH_TIMEOUT = 15.0

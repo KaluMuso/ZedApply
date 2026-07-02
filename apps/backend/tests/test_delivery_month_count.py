@@ -1,5 +1,4 @@
 """Delivery month counting — Africa/Lusaka calendar window."""
-import asyncio
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 

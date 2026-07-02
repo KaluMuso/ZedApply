@@ -208,7 +208,7 @@ function BoosterCard({ sku, title, description, priceKwacha, icon }: { sku: stri
     <div className="flex flex-col p-4 rounded-xl border bg-[var(--surface)] shadow-sm" style={{ borderColor: "var(--line)" }}>
       <div className="flex items-center gap-2 mb-2">
         <span className="p-1.5 rounded-md" style={{ background: "color-mix(in srgb, var(--copper-500) 10%, transparent)", color: "var(--copper-600)" }}>
-          <Icon name={icon as any} size={16} />
+          <Icon name={icon} size={16} />
         </span>
         <h5 className="font-semibold text-sm">{title}</h5>
       </div>

@@ -1,6 +1,5 @@
 """Track 4c: WhatsApp channel scraper + Wave 2.5 skill resolver on ingest."""
 import hashlib
-import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest

@@ -1,6 +1,6 @@
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 import pytest
-from .test_admin_jobs import JobsFakeSupabase, jobs_fake, admin_client, auth_headers, _seed_job
+from .test_admin_jobs import JobsFakeSupabase, jobs_fake, admin_client, auth_headers, _seed_job  # noqa: F401  -- fixtures injected by name
 
 @pytest.mark.asyncio
 async def test_re_enrich_clears_and_runs(admin_client, auth_headers, jobs_fake):

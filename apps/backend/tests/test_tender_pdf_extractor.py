@@ -1,6 +1,6 @@
 import pytest
 from unittest.mock import patch, MagicMock
-from app.services.tender_pdf_extractor import extract_tenders_via_llm, extract_text, TenderPdfError
+from app.services.tender_pdf_extractor import extract_tenders_via_llm, extract_text
 
 @pytest.fixture
 def mock_generate_json():

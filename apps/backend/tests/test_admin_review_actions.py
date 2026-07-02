@@ -1,4 +1,3 @@
-import pytest
 
 def test_admin_review_jobs_dismiss(client, admin_headers, fake_supabase):
     from tests.conftest import FakeSupabaseQuery

@@ -1,5 +1,6 @@
 """CV upload, analysis, and generation routes."""
 import hashlib
+import logging
 import re
 import uuid
 from typing import Optional
@@ -47,6 +48,8 @@ from app.services.user_profile_enricher import (
     build_user_profile_patch,
     enrich_user_profile,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/cv", tags=["CV"])
 
@@ -240,8 +243,8 @@ def _cache_put(supabase, cache_key: str, cache_type: str, input_hash: str, resul
             "result": result,
             "model": model,
         }).execute()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("ai_cache insert failed (cache_type=%s): %s", cache_type, e)
 
 
 async def _queue_for_later(
@@ -451,8 +454,8 @@ async def upload_cv(
                             "page_count": page_count,
                         },
                     )
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning("sentry breadcrumb for vision fallback failed: %s", e)
 
         if vision_parsed is None and extracted_len < 50:
             raise ProblemHTTPException(

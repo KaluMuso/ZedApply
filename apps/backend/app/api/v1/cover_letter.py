@@ -1,6 +1,6 @@
 """Cover letter generation routes — Professional tier or superadmin."""
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Request
 from app.core.deps import get_supabase, get_current_user, require_tier_access
 from app.core.tier_gating import FEATURE_COVER_LETTER

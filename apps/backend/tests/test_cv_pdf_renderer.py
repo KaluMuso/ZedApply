@@ -61,7 +61,7 @@ if "weasyprint" in sys.modules:
         _weasyprint_missing = True
 else:
     try:
-        import weasyprint
+        import weasyprint  # noqa: F401  -- probe import; flags stub below
     except Exception:
         _weasyprint_missing = True
 

@@ -46,7 +46,6 @@ from app.services.tender_pdf_extractor import (
 from app.services.tender_ingestion import ingest_tenders_pipeline
 import httpx
 import re
-from datetime import datetime
 
 logger = logging.getLogger(__name__)
 

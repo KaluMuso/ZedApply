@@ -13,7 +13,6 @@ import argparse
 import asyncio
 import os
 import sys
-import time
 
 # Allow `python3 scripts/...` from apps/backend
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

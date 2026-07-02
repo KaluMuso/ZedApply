@@ -257,7 +257,6 @@ class TestCrossUserAuthorization:
     def test_cover_letter_versions_other_match_returns_404(
         self, client, idor_supabase, monkeypatch
     ):
-        from app.core.tier_gating import verify_tier_access
 
         async def _allow(*_a, **_kw):
             return None

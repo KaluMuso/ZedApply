@@ -5,11 +5,11 @@ run without network access or real credentials.
 """
 import os, sys
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 # -- Mock weasyprint for environments missing GTK/GObject (like Windows dev) -
 try:
-    import weasyprint
+    import weasyprint  # noqa: F401  -- probe import; stub below on failure
 except Exception:
     mock_weasyprint = MagicMock()
     mock_weasyprint.CSS = MagicMock()

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.conftest import FakeSupabase, FakeSupabaseQuery
+from tests.conftest import FakeSupabaseQuery
 
 
 EMPLOYER_ID = "emp-001"

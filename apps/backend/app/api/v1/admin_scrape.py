@@ -1,10 +1,14 @@
+import logging
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from supabase import Client
 from typing import Any
 
 from app.core.deps import get_supabase, require_admin, require_admin_or_ingest_key
-from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs
+from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs  # noqa: F401  -- patch point for tests
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -130,8 +134,9 @@ async def force_scrape_target(
             try:
                 dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
                 cd_iso = dt.isoformat()
-            except:
+            except Exception as e:
                 from datetime import timedelta
+                logger.warning("tender closing_date parse failed (%r), defaulting to +14 days: %s", closing_date_str, e)
                 cd_iso = (now + timedelta(days=14)).isoformat()
 
             supabase.table("tenders").insert({
