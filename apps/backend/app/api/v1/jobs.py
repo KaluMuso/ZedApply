@@ -74,20 +74,12 @@ router = APIRouter(prefix="/jobs", tags=["Jobs"])
 
 _security_optional = HTTPBearer(auto_error=False)
 
-# Match apps/frontend/src/lib/isJobHiddenFromUserFeed.ts — listings stay
-# visible for three calendar days after closing_date, then drop from feeds.
-_CLOSING_DATE_GRACE_DAYS = 3
-
 # PR #314: default fallback for closing_date when neither the scraper
 # nor the LLM extracts a real deadline at ingest. Zambian job ads run
 # 10-20 days on average; 14 sits in the middle and keeps every new row
 # eligible for "closing soon" sorts and digest counts. Admins can
 # override on a per-row basis from the admin edit modal.
 _DEFAULT_DEADLINE_DAYS = 14
-
-
-def _closing_date_grace_cutoff() -> str:
-    return (date.today() - timedelta(days=_CLOSING_DATE_GRACE_DAYS)).isoformat()
 
 
 async def _optional_user_id(
@@ -196,19 +188,6 @@ def _has_text(value: str | None) -> bool:
 
 def _instructions_have_contact(value: str | None) -> bool:
     return instructions_text_has_contact(value)
-
-
-def _job_eligibility_reasons(job: JobCreate) -> list[str]:
-    has_apply_url = _has_text(job.apply_url)
-    has_apply_email = _has_text(job.apply_email)
-    has_instruction_contact = _instructions_have_contact(job.application_instructions)
-    if has_apply_url or has_apply_email or has_instruction_contact:
-        return []
-
-    reasons = ["missing_apply_link", "missing_contact"]
-    if job.closing_date is None:
-        reasons.append("missing_deadline")
-    return reasons
 
 
 def _emit_analytics_event(supabase, event: str, properties: dict) -> None:
