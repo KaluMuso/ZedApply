@@ -62,7 +62,7 @@ export function FourStepsSection() {
           className="max-w-3xl"
         >
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500">
-            § 01 / How it works
+            01 / How it works
           </p>
           <h2 className="font-display mt-3 text-display-md text-slate-50 md:text-display-lg">
             Four steps.{" "}
