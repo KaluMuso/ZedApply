@@ -913,7 +913,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
           <p
             class="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500"
           >
-            § 01 / How it works
+            01 / How it works
           </p>
           <h2
             class="font-display mt-3 text-display-md text-slate-50 md:text-display-lg"
@@ -1571,7 +1571,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
       </div>
     </section>
     <section
-      class="section-below-fold max-w-[1280px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-24"
+      class="section-below-fold max-w-[1280px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-20"
     >
       <div
         class="flex flex-wrap items-baseline justify-between gap-4 mb-10"
@@ -1580,7 +1580,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
           <div
             class="eyebrow"
           >
-            § 03 / Pricing
+            03 / Pricing
           </div>
           <h2
             class="font-display mt-2 text-foreground"
@@ -1597,11 +1597,25 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
           </h2>
         </div>
         <a
-          class="text-sm font-medium"
+          class="group/button relative inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent font-medium whitespace-nowrap transition-all duration-base ease-out-soft outline-none select-none active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary-500 text-primary-foreground hover:bg-primary-600 shadow-soft min-h-11 h-10 px-4 text-sm sm:min-h-10"
           href="/pricing"
-          style="color: var(--green-700); text-decoration: underline;"
         >
-          Compare plans →
+          Compare all plans 
+          <svg
+            class=""
+            fill="none"
+            height="16"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+            width="16"
+          >
+            <path
+              d="M5 12h14M12 5l7 7-7 7"
+            />
+          </svg>
         </a>
       </div>
       <div
@@ -2055,7 +2069,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               <strong
                 style="color: var(--ink);"
               >
-                Placeholder — Lusaka
+                Early user · Lusaka
               </strong>
               <span>
                  · 
@@ -2081,7 +2095,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               <strong
                 style="color: var(--ink);"
               >
-                Placeholder — Kitwe
+                Early user · Kitwe
               </strong>
               <span>
                  · 
@@ -2108,12 +2122,12 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
       style="background: var(--bg-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);"
     >
       <div
-        class="max-w-[920px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-24"
+        class="max-w-[920px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-20"
       >
         <div
           class="eyebrow"
         >
-          § 04 / FAQ
+          04 / FAQ
         </div>
         <h2
           class="font-display mt-2 mb-8 sm:mb-10 text-foreground"
@@ -4573,7 +4587,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
           <p
             class="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500"
           >
-            § 01 / How it works
+            01 / How it works
           </p>
           <h2
             class="font-display mt-3 text-display-md text-slate-50 md:text-display-lg"
@@ -5231,7 +5245,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
       </div>
     </section>
     <section
-      class="section-below-fold max-w-[1280px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-24"
+      class="section-below-fold max-w-[1280px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-20"
     >
       <div
         class="flex flex-wrap items-baseline justify-between gap-4 mb-10"
@@ -5240,7 +5254,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
           <div
             class="eyebrow"
           >
-            § 03 / Pricing
+            03 / Pricing
           </div>
           <h2
             class="font-display mt-2 text-foreground"
@@ -5257,11 +5271,25 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
           </h2>
         </div>
         <a
-          class="text-sm font-medium"
+          class="group/button relative inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent font-medium whitespace-nowrap transition-all duration-base ease-out-soft outline-none select-none active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary-500 text-primary-foreground hover:bg-primary-600 shadow-soft min-h-11 h-10 px-4 text-sm sm:min-h-10"
           href="/pricing"
-          style="color: var(--green-700); text-decoration: underline;"
         >
-          Compare plans →
+          Compare all plans 
+          <svg
+            class=""
+            fill="none"
+            height="16"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+            width="16"
+          >
+            <path
+              d="M5 12h14M12 5l7 7-7 7"
+            />
+          </svg>
         </a>
       </div>
       <div
@@ -5715,7 +5743,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               <strong
                 style="color: var(--ink);"
               >
-                Placeholder — Lusaka
+                Early user · Lusaka
               </strong>
               <span>
                  · 
@@ -5741,7 +5769,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               <strong
                 style="color: var(--ink);"
               >
-                Placeholder — Kitwe
+                Early user · Kitwe
               </strong>
               <span>
                  · 
@@ -5768,12 +5796,12 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
       style="background: var(--bg-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);"
     >
       <div
-        class="max-w-[920px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-24"
+        class="max-w-[920px] mx-auto px-5 sm:px-6 py-16 sm:py-20 md:py-20"
       >
         <div
           class="eyebrow"
         >
-          § 04 / FAQ
+          04 / FAQ
         </div>
         <h2
           class="font-display mt-2 mb-8 sm:mb-10 text-foreground"

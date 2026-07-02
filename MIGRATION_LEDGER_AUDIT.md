@@ -571,3 +571,25 @@ Commit it as a **reference baseline** (guarded with `IF NOT EXISTS` / `CREATE OR
 - 154/154 migration files byte-verified against their Git blob SHAs (`git hash-object` == GitHub blob SHA), so §2 fingerprints are over exact committed bytes.
 - Live reads used only `SELECT` (ledger, `information_schema.tables`, `information_schema.columns`). No `apply_migration`, `INSERT`, `UPDATE`, or DDL was executed against Supabase.
 - Code references were confirmed via GitHub code search over `apps/backend/app` and `apps/backend/main.py` at commit `80bd7d51`.
+
+---
+
+## 9. Reconciliation applied (PR U)
+
+Branch: `fix/reconcile-migration-ledger-u` — P0 items from §7 only (no P1/P2 auto-fixes).
+
+- [x] **P0.1 — Runner freeze documented** in `infra/supabase/migrations/README.md` (do not `db push` until ledger reconciled).
+- [x] **P0.2 — Ledger backfill SQL committed** as `161_reconcile_ledger.sql`:
+  - Block A: 18 §5 dashboard-authored migration names (`091`–`109` orphans).
+  - Block B: 49 repo migration names whose schema is live but missing ledger rows.
+  - Excludes `118` (intentionally unshipped) and `160` (P0.3, separate operator step).
+- [x] **P0.4 — Collision documentation** as `162_rename_collisions.sql` (comments only).
+- [x] **Prefix collision renames (repo)**:
+  - `063_trusted_devices_and_sensitive_actions.sql` → `163_trusted_devices_and_sensitive_actions.sql`
+  - `074_billing_email_log.sql` → `164_billing_email_log.sql`
+  - `122_admin_scraper_upgrades.sql` → `165_admin_scraper_upgrades.sql`
+  - Canonical unchanged: `063_seed_legal_docs`, `074_cv_generations_match_link`, `122_add_tenders_and_business_profiles`, `107_dedupe_key_trigger_insert_only`, `108_rls_audit_gap_tables`
+- [x] **`infra/supabase/migrations/README.md`** added (conventions + audit reference).
+- [ ] **P0.3 — Apply `160_tender_ingestion_heartbeat`** — operator step (not auto-run by this PR).
+
+**Not in PR U (deferred):** P1 header-comment normalisation, P2 baseline squash, `118` ship decision, `IF NOT EXISTS` hardening on `165_admin_scraper_upgrades`.
