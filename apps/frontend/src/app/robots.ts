@@ -19,6 +19,7 @@ export default function robots(): MetadataRoute.Robots {
           "/admin/",
           "/profile/",
           "/auth/",
+          "/onboarding/",
           "/api/",
           "/dashboard/",
           "/matches/",
