@@ -59,7 +59,6 @@ export function Footer() {
 
   return (
     <footer style={{ borderTop: "1px solid var(--line)" }}>
-      <div className="chevron-strip" />
       <div className="max-w-[1280px] mx-auto px-6 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10 md:gap-8">
           {/* Brand column */}
@@ -75,13 +74,13 @@ export function Footer() {
             <div
               className="mt-4 inline-flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-full"
               style={{
-                background: "var(--green-100)",
-                color: "var(--green-700)",
+                background: "var(--green-500)",
+                color: "#fff",
               }}
             >
               <span
                 className="w-2 h-2 rounded-full animate-pulse"
-                style={{ background: "var(--green-500)" }}
+                style={{ background: "#fff" }}
               />
               Built in Zambia
             </div>
@@ -124,11 +123,14 @@ export function Footer() {
           >
             ZED APPLY &middot; VERGEO &middot; LUSAKA &middot; 2026
           </p>
-          <p
-            className="text-xs"
-            style={{ color: "var(--muted-2)" }}
-          >
-            convergeozambia@gmail.com
+          <p className="text-xs">
+            <a
+              href="mailto:convergeozambia@gmail.com"
+              style={{ color: "var(--muted-2)" }}
+              className="hover:underline"
+            >
+              convergeozambia@gmail.com
+            </a>
           </p>
         </div>
       </div>

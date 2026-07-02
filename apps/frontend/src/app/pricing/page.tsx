@@ -544,7 +544,7 @@ export default function PricingPage() {
                 type="button"
                 onClick={() => handlePlanClick(plan.tier)}
                 disabled={isCurrent || isPaying || checkoutBlocked}
-                variant={isCurrent ? "outline" : plan.highlight ? "accent" : "outline"}
+                variant={isCurrent ? "outline" : plan.tier === "free" ? "outline" : "accent"}
                 size="lg"
                 className="w-full"
                 loading={isPaying}
