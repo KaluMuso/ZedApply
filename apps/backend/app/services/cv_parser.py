@@ -266,7 +266,7 @@ def _get_openrouter_client() -> OpenAI:
 
 async def count_pdf_pages(file_bytes: bytes) -> int:
     """Return page count for a PDF payload (0 if unreadable)."""
-    def _count():
+    def _count() -> int:
         try:
             return len(PdfReader(io.BytesIO(file_bytes)).pages)
         except Exception:
@@ -350,7 +350,7 @@ async def parse_cv_with_llm(
     settings = get_settings()
     client = _get_openrouter_client()
 
-    def _call():
+    def _call() -> dict[str, Any]:
         ctx = debug_context or CVParseDebugContext(extracted_text_length=len(raw_text))
         messages = [
             {
@@ -493,7 +493,7 @@ async def _ocr_with_vision(image_bytes: bytes, file_type: str) -> str:
     media_type = f"image/{'jpeg' if file_type in ('jpg', 'jpeg') else 'png'}"
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
 
-    def _call():
+    def _call() -> str:
         try:
             response = create_chat_completion_with_retries(
                 client,
