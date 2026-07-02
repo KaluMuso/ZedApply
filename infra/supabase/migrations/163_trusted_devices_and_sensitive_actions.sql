@@ -1,3 +1,4 @@
+-- renamed from 063_trusted_devices_and_sensitive_actions.sql on 2026-07-02 per MIGRATION_LEDGER_AUDIT.md
 -- 063: Trusted devices (skip login OTP) + OTP channel preference on users.
 --
 -- trusted_devices stores SHA-256 hashes of device trust tokens (never raw tokens).

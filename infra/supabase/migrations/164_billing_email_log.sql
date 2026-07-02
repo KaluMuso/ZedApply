@@ -1,3 +1,4 @@
+-- renamed from 074_billing_email_log.sql on 2026-07-02 per MIGRATION_LEDGER_AUDIT.md
 -- 074: Idempotent billing email sends (renewal reminders, etc.)
 
 BEGIN;
