@@ -29,6 +29,11 @@ def _is_channel_published(metadata: dict[str, Any] | None) -> bool:
     return bool(metadata.get("channel_published_at"))
 
 
+def _review_status(metadata: dict[str, Any] | None) -> str | None:
+    value = (metadata or {}).get("review_status")
+    return value if isinstance(value, str) else None
+
+
 async def publish_content_post_to_channel(
     supabase: Client,
     post_id: str,
@@ -51,6 +56,10 @@ async def publish_content_post_to_channel(
     post = res.data[0]
     metadata = dict(post.get("metadata") or {})
     if post.get("platform") == "whatsapp_channel" or _is_channel_published(metadata):
+        return {}
+    # Admin review gate: a skipped post must never publish, even when a
+    # caller (factory insert hook, cron, manual endpoint) targets it directly.
+    if _review_status(metadata) == "skipped":
         return {}
 
     text = format_content_post_message(post)
@@ -100,6 +109,12 @@ async def repost_unpublished_content_to_channel(
         if row.get("platform") == "whatsapp_channel" or _is_channel_published(
             row.get("metadata") or {}
         ):
+            skipped += 1
+            continue
+        # Batch/cron path honors the admin review gate: 'skipped' is rejected
+        # and 'pending' is awaiting review. Posts with no review_status are
+        # auto-approved factory formats and keep flowing (plan §2a/b).
+        if _review_status(row.get("metadata")) in ("skipped", "pending"):
             skipped += 1
             continue
         results = await publish_content_post_to_channel(supabase, str(row["id"]))

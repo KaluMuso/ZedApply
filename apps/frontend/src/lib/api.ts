@@ -3459,6 +3459,11 @@ export const adminSocial = {
       `/admin/social/content-posts/${encodeURIComponent(postId)}/publish-channel`,
       { method: "POST", token },
     ),
+  repostChannel: (token: string, limit = 20) =>
+    apiFetch<{ published: number; skipped: number; failed: number }>(
+      `/admin/social/repost-channel?limit=${limit}`,
+      { method: "POST", token },
+    ),
   publishLog: (token: string, limit = 50) =>
     apiFetch<{ items: AdminChannelPublishLogRow[] }>(
       `/admin/social/publish-log?limit=${limit}`,

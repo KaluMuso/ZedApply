@@ -28,7 +28,9 @@ _POLL_ATTEMPTS = 15
 def canva_enabled() -> bool:
     settings = get_settings()
     return bool(
-        settings.canva_api_token.strip() and settings.canva_brand_template_id.strip()
+        settings.canva_api_enabled
+        and settings.canva_api_token.strip()
+        and settings.canva_brand_template_id.strip()
     )
 
 
