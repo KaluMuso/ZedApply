@@ -279,7 +279,15 @@ def create_app() -> FastAPI:
                 await asyncio.sleep(300)
 
         asyncio.create_task(_notification_queue_loop())
-        asyncio.create_task(_waha_health_loop())
+        # Local dev instances (DEBUG=true) share the prod Supabase but can't
+        # reach http://waha:3000, so their checks write false "unreachable"
+        # snapshots and page the admin. Only prod runs the health loop.
+        if settings.debug:
+            logging.getLogger(__name__).info(
+                "WAHA health loop disabled (DEBUG=true)"
+            )
+        else:
+            asyncio.create_task(_waha_health_loop())
 
         try:
             from app.core.deps import get_supabase
