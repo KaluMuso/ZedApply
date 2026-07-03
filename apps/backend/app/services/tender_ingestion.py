@@ -69,10 +69,20 @@ async def fetch_pdf_links(url: str) -> list[str]:
     """Scrape the target URL for links ending in .pdf or containing 'tender' and '.pdf'."""
     links: set[str] = set()
 
-    # 1. Standard fetch
+    # 1. Standard fetch (browser-ish UA — gov sites 403 the httpx default)
     html_text = ""
     try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            timeout=30.0,
+            follow_redirects=True,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (compatible; ZedApplyTenderBot/1.0; "
+                    "+https://www.zedapply.com)"
+                ),
+                "Accept": "text/html,application/xhtml+xml",
+            },
+        ) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             html_text = resp.text
@@ -108,7 +118,15 @@ async def fetch_pdf_links(url: str) -> list[str]:
         abs_url = urljoin(url, md_link)
         links.add(abs_url)
 
-    return list(links)
+    # Keep only plausibly tender-related PDFs (falls back to all links when
+    # nothing matches, so single-purpose tender pages still work), capped so
+    # one link-heavy portal page can't fan out into dozens of downloads.
+    ordered = sorted(links)
+    keywords = ("tender", "procure", "bid", "rfq", "rfp", "eoi", "invitation")
+    keyword_links = [
+        link for link in ordered if any(k in link.lower() for k in keywords)
+    ]
+    return (keyword_links or ordered)[:10]
 
 
 async def download_pdf(url: str) -> bytes | None:
