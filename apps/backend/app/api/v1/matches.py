@@ -775,7 +775,7 @@ async def refresh_matches(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
-    """Return cached nightly batch matches; live RPC only when none exist yet."""
+    """Return cached nightly batch matches; live RPC when none (or none visible) exist."""
     batch_id, batch_at = await get_latest_batch_for_user(user_id, supabase)
     if batch_id:
         rows = await fetch_cached_batch_matches(
@@ -785,19 +785,27 @@ async def refresh_matches(
             min_score=min_score,
             limit=limit,
         )
-        body = await _build_match_list_response(
-            user_id,
-            supabase,
-            stored_rows=rows,
-            last_batch_run_at=batch_at,
-            from_cache=True,
-            limit=limit,
-        )
-        return MatchRefreshResponse(
-            **body.model_dump(),
-            message=None,
-            refresh_computing=False,
-        )
+        # Only short-circuit on the cached batch when it actually has
+        # something to show. An existing-but-empty batch (nightly run
+        # produced nothing, or every row scored under min_score) previously
+        # made this endpoint a no-op: it reported success while the user
+        # stayed at zero matches forever. Fall through to the on-demand
+        # recompute instead so "Refresh matches" always recomputes when the
+        # user sees an empty queue.
+        if rows:
+            body = await _build_match_list_response(
+                user_id,
+                supabase,
+                stored_rows=rows,
+                last_batch_run_at=batch_at,
+                from_cache=True,
+                limit=limit,
+            )
+            return MatchRefreshResponse(
+                **body.model_dump(),
+                message=None,
+                refresh_computing=False,
+            )
 
     cv_id = await _primary_cv_id(user_id, supabase)
     if not cv_id:
@@ -832,7 +840,7 @@ async def refresh_matches(
     )
     return MatchRefreshResponse(
         **body.model_dump(),
-        message="Your first matches are computing — check back in a moment.",
+        message="Your matches are computing — check back in a moment.",
         refresh_computing=True,
     )
 
