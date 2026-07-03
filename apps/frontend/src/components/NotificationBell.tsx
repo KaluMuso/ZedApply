@@ -101,13 +101,22 @@ export function NotificationBell({ className }: { className?: string }) {
           <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-card shadow-lg overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b">
               <span className="text-sm font-semibold">Notifications</span>
-              <Link
-                href="/settings/notifications"
-                className="text-xs text-muted-foreground hover:underline"
-                onClick={() => setOpen(false)}
-              >
-                Preferences
-              </Link>
+              <span className="flex items-center gap-3">
+                <Link
+                  href="/notifications"
+                  className="text-xs text-muted-foreground hover:underline"
+                  onClick={() => setOpen(false)}
+                >
+                  View all
+                </Link>
+                <Link
+                  href="/settings/notifications"
+                  className="text-xs text-muted-foreground hover:underline"
+                  onClick={() => setOpen(false)}
+                >
+                  Preferences
+                </Link>
+              </span>
             </div>
             <div className="max-h-80 overflow-y-auto">
               {loading && items.length === 0 ? (
