@@ -64,9 +64,10 @@ def test_failed_task_persists_video_failed(
     )
     assert resp.status_code == 200
     assert resp.json()["asset"]["status"] == "failed"
-    assert posts.updates, "failed task status must be persisted"
-    assert posts.updates[-1]["metadata"]["asset_status"] == "video_failed"
-    assert posts.updates[-1]["metadata"]["seedance_task_error"] == "failed"
+    # Persisted merge-only (metadata RPC), not a whole-column overwrite.
+    assert fake_supabase.metadata_merges, "failed task status must be persisted"
+    assert posts._data[0]["metadata"]["asset_status"] == "video_failed"
+    assert posts._data[0]["metadata"]["seedance_task_error"] == "failed"
 
 
 @patch(
@@ -122,3 +123,4 @@ def test_running_task_not_marked_failed(
     )
     assert resp.status_code == 200
     assert posts.updates == []
+    assert fake_supabase.metadata_merges == []
