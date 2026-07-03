@@ -147,3 +147,16 @@ async def test_fetch_pdf_links_uses_jina_fallback():
     assert error is None
     assert links == [f"https://www.moh.gov.zm/tender-{CURRENT_YEAR}.pdf"]
     assert calls == [SOURCE, f"https://r.jina.ai/{SOURCE}"]
+
+
+# ── pipeline wiring ──────────────────────────────────────────────────────────
+
+
+def test_tender_ingestion_uses_link_scraper_functions():
+    """Regression: stale local defs in tender_ingestion once shadowed these
+    imports, so every pipeline run crashed unpacking the old single-value
+    return. The pipeline module must re-export the link_scraper callables."""
+    from app.services import tender_ingestion, tender_link_scraper
+
+    assert tender_ingestion.fetch_pdf_links is tender_link_scraper.fetch_pdf_links
+    assert tender_ingestion.download_pdf is tender_link_scraper.download_pdf
