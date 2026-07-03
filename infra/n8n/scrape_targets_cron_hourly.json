@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "ZedApply - Trigger Scrape Targets (Hourly)",
   "meta": {
     "description": "Hits the FastAPI backend every hour to trigger dynamic scraping for targets that are due based on their cron_interval_hours.",
