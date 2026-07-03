@@ -217,8 +217,12 @@ class Settings(BaseSettings):
     # Social asset generation integrations (admin > social postings).
     # All optional: when unset the integrations report disabled and the
     # admin UI shows a "configure key" state instead of erroring.
+    # The *_api_enabled flags are kill switches — keys can stay set while an
+    # integration is turned off (e.g. to freeze paid Seedance generation).
+    canva_api_enabled: bool = True
     canva_api_token: str = ""
     canva_brand_template_id: str = ""
+    seedance_api_enabled: bool = True
     seedance_api_key: str = ""
     seedance_base_url: str = "https://ark.ap-southeast.bytepluses.com/api/v3"
     seedance_model: str = "seedance-1-0-lite-t2v"

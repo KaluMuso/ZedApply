@@ -21,7 +21,8 @@ logger = logging.getLogger(__name__)
 
 
 def seedance_enabled() -> bool:
-    return bool(get_settings().seedance_api_key.strip())
+    settings = get_settings()
+    return bool(settings.seedance_api_enabled and settings.seedance_api_key.strip())
 
 
 def seedance_status() -> dict[str, Any]:

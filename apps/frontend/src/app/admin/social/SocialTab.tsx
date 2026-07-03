@@ -101,6 +101,21 @@ export function SocialTab({ token }: { token: string }) {
     }
   };
 
+  const repostAll = async () => {
+    setBusyId("__repost__");
+    try {
+      const res = await adminSocial.repostChannel(token);
+      notify.success(
+        `Published ${res.published}, skipped ${res.skipped}, failed ${res.failed}`,
+      );
+      void refresh();
+    } catch {
+      notify.error("Batch publish failed");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const generateAsset = async (post: AdminContentPost) => {
     setBusyId(post.id);
     try {
@@ -172,6 +187,13 @@ export function SocialTab({ token }: { token: string }) {
             </select>
             <Button variant="outline" size="sm" onClick={() => void refresh()}>
               Refresh
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => void repostAll()}
+              disabled={busyId === "__repost__"}
+            >
+              {busyId === "__repost__" ? "Publishing…" : "Publish queued"}
             </Button>
           </div>
         </CardHeader>

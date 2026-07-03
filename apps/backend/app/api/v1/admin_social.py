@@ -16,7 +16,10 @@ from pydantic import BaseModel
 
 from app.core.deps import get_supabase, require_admin
 from app.services.canva_api import canva_enabled, canva_status, render_job_card
-from app.services.content_channel_publisher import publish_content_post_to_channel
+from app.services.content_channel_publisher import (
+    publish_content_post_to_channel,
+    repost_unpublished_content_to_channel,
+)
 from app.services.seedance_api import (
     create_video_task,
     get_video_task,
@@ -98,6 +101,19 @@ async def publish_post_to_channel(
     return {"id": post_id, "result": result}
 
 
+@router.post("/repost-channel")
+async def repost_channel(
+    limit: int = Query(20, ge=1, le=100),
+    supabase=Depends(get_supabase),
+):
+    """Batch-publish queued posts to the WhatsApp channel now.
+
+    Same service the n8n content-factory cron drives (content_repost_channel);
+    honors the review gate — skipped/pending posts are not published.
+    """
+    return await repost_unpublished_content_to_channel(supabase, limit=limit)
+
+
 @router.get("/publish-log")
 async def publish_log(
     limit: int = Query(50, ge=1, le=200),
@@ -107,7 +123,7 @@ async def publish_log(
         res = (
             supabase.table("channel_publish_log")
             .select("*")
-            .order("created_at", desc=True)
+            .order("published_at", desc=True)
             .limit(limit)
             .execute()
         )
@@ -142,6 +158,17 @@ async def generate_asset(
                 status_code=503,
                 detail="Seedance is not configured. Set SEEDANCE_API_KEY to "
                 "generate videos from reel scripts.",
+            )
+        # Video generation is paid — refuse to spawn a parallel task while
+        # one is pending or already finished. Retry is allowed after failure.
+        if metadata.get("seedance_task_id") and metadata.get("asset_status") in (
+            "video_generating",
+            "video_ready",
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="A video task already exists for this post "
+                f"({metadata['seedance_task_id']}); check its status instead.",
             )
         try:
             task = await create_video_task(str(post.get("body") or ""))

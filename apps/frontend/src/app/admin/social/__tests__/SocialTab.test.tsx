@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 const mockListPosts = vi.fn();
 const mockSetReviewStatus = vi.fn();
 const mockPublishToChannel = vi.fn();
+const mockRepostChannel = vi.fn();
 const mockPublishLog = vi.fn();
 const mockIntegrations = vi.fn();
 const mockGenerateAsset = vi.fn();
@@ -14,6 +15,7 @@ vi.mock("@/lib/api", () => ({
     listPosts: (...args: unknown[]) => mockListPosts(...args),
     setReviewStatus: (...args: unknown[]) => mockSetReviewStatus(...args),
     publishToChannel: (...args: unknown[]) => mockPublishToChannel(...args),
+    repostChannel: (...args: unknown[]) => mockRepostChannel(...args),
     publishLog: (...args: unknown[]) => mockPublishLog(...args),
     integrations: (...args: unknown[]) => mockIntegrations(...args),
     generateAsset: (...args: unknown[]) => mockGenerateAsset(...args),
@@ -63,6 +65,7 @@ describe("SocialTab", () => {
     });
     mockSetReviewStatus.mockResolvedValue({ id: "p1", review_status: "approved" });
     mockPublishToChannel.mockResolvedValue({ id: "p1", result: {} });
+    mockRepostChannel.mockResolvedValue({ published: 1, skipped: 0, failed: 0 });
     mockGenerateAsset.mockResolvedValue({ id: "p1", asset: { status: "pending" } });
   });
 
@@ -93,6 +96,15 @@ describe("SocialTab", () => {
     await userEvent.click(publishButton);
     await waitFor(() =>
       expect(mockPublishToChannel).toHaveBeenCalledWith("test-token", "p1"),
+    );
+  });
+
+  it("batch-publishes the queue", async () => {
+    render(<SocialTab token="test-token" />);
+    await screen.findByText("Keep your CV to two pages.");
+    await userEvent.click(screen.getByRole("button", { name: "Publish queued" }));
+    await waitFor(() =>
+      expect(mockRepostChannel).toHaveBeenCalledWith("test-token"),
     );
   });
 

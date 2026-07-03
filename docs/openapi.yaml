@@ -8634,6 +8634,30 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/v1/admin/social/repost-channel:
+    post:
+      tags:
+      - Admin Social
+      summary: Repost Channel
+      description: Batch-publish queued posts to the WhatsApp channel now. Honors
+        the review gate — skipped/pending posts are not published.
+      operationId: repost_channel_api_v1_admin_social_repost_channel_post
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
   /api/v1/admin/social/publish-log:
     get:
       tags:
