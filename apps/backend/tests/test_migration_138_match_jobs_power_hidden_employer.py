@@ -40,9 +40,15 @@ def test_migration_138_repins_search_path():
     assert "SET search_path = public, pg_catalog" in sql
 
 
-def test_migration_138_is_latest_match_jobs_definition():
-    """138 must out-number every other migration that (re)defines the function,
-    so it is the one that actually applies."""
+def test_migration_166_is_latest_match_jobs_definition():
+    """The intended definition must out-number every other migration that
+    (re)defines the function, so it is the one that actually applies.
+
+    166 recalibrated the semantic term after the 137/138 POWER(sim,5) curve
+    suppressed every real match below the display threshold (2026-07-02
+    incident). Bump this constant deliberately whenever the function is
+    redefined — it exists to catch accidental lower-numbered overrides.
+    """
     defining = []
     for path in MIGRATIONS_DIR.glob("*.sql"):
         text = path.read_text()
@@ -54,6 +60,6 @@ def test_migration_138_is_latest_match_jobs_definition():
             defining.append(path.name)
     prefixes = sorted(int(name.split("_", 1)[0]) for name in defining)
     assert prefixes, "no migration defines match_jobs_for_user"
-    assert max(prefixes) == 138, (
-        f"138 must be the highest match_jobs_for_user definition; found {defining}"
+    assert max(prefixes) == 166, (
+        f"166 must be the highest match_jobs_for_user definition; found {defining}"
     )

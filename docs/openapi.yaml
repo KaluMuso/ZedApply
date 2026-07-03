@@ -8515,6 +8515,178 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/social/content-posts:
+    get:
+      tags:
+      - Admin Social
+      summary: List Content Posts
+      description: AI content-factory queue for the admin social postings page.
+      operationId: list_content_posts_api_v1_admin_social_content_posts_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Kind
+      - name: platform
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Platform
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/admin/social/content-posts/{post_id}:
+    patch:
+      tags:
+      - Admin Social
+      summary: Update Review Status
+      description: Approve or skip a queued content post (stored in metadata).
+      operationId: update_review_status_api_v1_admin_social_content_posts__post_id__patch
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Post Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                review_status:
+                  type: string
+                  enum:
+                  - approved
+                  - skipped
+                  - pending
+                  title: Review Status
+              required:
+              - review_status
+              title: ReviewUpdate
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/admin/social/content-posts/{post_id}/publish-channel:
+    post:
+      tags:
+      - Admin Social
+      summary: Publish Post To Channel
+      description: Publish one queued content post to the WhatsApp channel.
+      operationId: publish_post_to_channel_api_v1_admin_social_content_posts__post_id__publish_channel_post
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/admin/social/publish-log:
+    get:
+      tags:
+      - Admin Social
+      summary: Publish Log
+      description: Recent channel publish log rows.
+      operationId: publish_log_api_v1_admin_social_publish_log_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/admin/social/integrations:
+    get:
+      tags:
+      - Admin Social
+      summary: Integrations Status
+      description: Configuration state of the Canva and Seedance asset integrations.
+      operationId: integrations_status_api_v1_admin_social_integrations_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/admin/social/content-posts/{post_id}/generate-asset:
+    post:
+      tags:
+      - Admin Social
+      summary: Generate Asset
+      description: Generate a Canva card image or Seedance video for a queued post.
+      operationId: generate_asset_api_v1_admin_social_content_posts__post_id__generate_asset_post
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/admin/social/content-posts/{post_id}/asset-status:
+    get:
+      tags:
+      - Admin Social
+      summary: Asset Status
+      description: Poll asset generation status (Seedance video task or Canva design).
+      operationId: asset_status_api_v1_admin_social_content_posts__post_id__asset_status_get
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
   /api/v1/health:
     get:
       tags:
