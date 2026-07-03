@@ -15,11 +15,13 @@ class _NotificationsQuery(FakeSupabaseQuery):
         self._filters: dict[str, object] = {}
         self._is_null_col: str | None = None
         self._count_exact = False
+        self._range: tuple[int, int] | None = None
 
     def select(self, *args, **kwargs):
         self._filters = {}
         self._is_null_col = None
         self._count_exact = kwargs.get("count") == "exact"
+        self._range = None
         return self
 
     def eq(self, col, val):
@@ -37,7 +39,14 @@ class _NotificationsQuery(FakeSupabaseQuery):
     def limit(self, *_a):
         return self
 
+    def range(self, start, end):
+        self._range = (start, end)
+        return self
+
     def update(self, data):
+        self._filters = {}
+        self._is_null_col = None
+        self._range = None
         self._pending_update = data
         return self
 
@@ -50,21 +59,32 @@ class _NotificationsQuery(FakeSupabaseQuery):
         return rows
 
     def execute(self):
-        rows = self._filtered_rows()
         pending = getattr(self, "_pending_update", None)
         if pending is not None:
+            updated_rows = []
             for row in self._data:
-                if all(row.get(k) == v for k, v in self._filters.items()):
+                matches = all(
+                    row.get(k) == v for k, v in self._filters.items()
+                ) and (
+                    self._is_null_col is None
+                    or row.get(self._is_null_col) is None
+                )
+                if matches:
                     row.update(pending)
-            rows = self._filtered_rows()
+                    updated_rows.append(row)
             self._pending_update = None
+            result = MagicMock()
+            result.data = updated_rows
+            result.count = self._unread_count
+            return result
+
+        rows = self._filtered_rows()
+        if self._range is not None and not self._count_exact:
+            start, end = self._range
+            rows = rows[start : end + 1]
         result = MagicMock()
-        if self._count_exact:
-            result.count = self._unread_count
-            result.data = rows
-        else:
-            result.data = rows
-            result.count = self._unread_count
+        result.data = rows
+        result.count = self._unread_count
         return result
 
 
@@ -114,6 +134,25 @@ class TestInAppNotifications:
         assert len(body["items"]) == 2
         assert body["items"][0]["type"] == "web_push"
         assert body["items"][0]["payload"]["title"] == "Strong match: Engineer"
+
+    def test_list_notifications_offset(self, client, auth_headers, fake_supabase):
+        _seed_notifications(fake_supabase)
+        resp = client.get(
+            "/api/v1/notifications?limit=1&offset=1", headers=auth_headers
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert len(body["items"]) == 1
+        assert body["items"][0]["type"] == "invoice"
+
+    def test_mark_all_read(self, client, auth_headers, fake_supabase):
+        _seed_notifications(fake_supabase)
+        resp = client.post("/api/v1/notifications/read-all", headers=auth_headers)
+        assert resp.status_code == 200
+        assert resp.json()["updated"] == 1
+
+        listed = client.get("/api/v1/notifications", headers=auth_headers).json()
+        assert all(item["read_at"] is not None for item in listed["items"])
 
     def test_mark_read(self, client, auth_headers, fake_supabase):
         _seed_notifications(fake_supabase)

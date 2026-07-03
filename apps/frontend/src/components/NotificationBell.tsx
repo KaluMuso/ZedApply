@@ -154,6 +154,15 @@ export function NotificationBell({ className }: { className?: string }) {
                 })
               )}
             </div>
+            <div className="border-t">
+              <Link
+                href="/notifications"
+                className="block px-4 py-2.5 text-center text-sm font-medium hover:bg-muted/50"
+                onClick={() => setOpen(false)}
+              >
+                View all notifications
+              </Link>
+            </div>
           </div>
         </>
       ) : null}
