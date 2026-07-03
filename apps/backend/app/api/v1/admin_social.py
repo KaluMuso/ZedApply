@@ -20,6 +20,7 @@ from app.services.content_channel_publisher import (
     publish_content_post_to_channel,
     repost_unpublished_content_to_channel,
 )
+from app.services.content_post_metadata import merge_content_post_metadata
 from app.services.seedance_api import (
     create_video_task,
     get_video_task,
@@ -85,13 +86,17 @@ async def update_review_status(
     body: ReviewUpdate,
     supabase=Depends(get_supabase),
 ):
-    post = _fetch_post(post_id, supabase)
-    metadata = dict(post.get("metadata") or {})
-    metadata["review_status"] = body.review_status
-    metadata["reviewed_at"] = datetime.now(timezone.utc).isoformat()
-    supabase.table("content_posts").update({"metadata": metadata}).eq(
-        "id", post_id
-    ).execute()
+    _fetch_post(post_id, supabase)  # 404 guard
+    # Merge-only write: overwriting the whole metadata column here raced the
+    # asset endpoints and the publisher and silently dropped their keys.
+    merge_content_post_metadata(
+        supabase,
+        post_id,
+        {
+            "review_status": body.review_status,
+            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
     return {"id": post_id, "review_status": body.review_status}
 
 
@@ -177,11 +182,11 @@ async def generate_asset(
             task = await create_video_task(str(post.get("body") or ""))
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        metadata["seedance_task_id"] = task["task_id"]
-        metadata["asset_status"] = "video_generating"
-        supabase.table("content_posts").update({"metadata": metadata}).eq(
-            "id", post_id
-        ).execute()
+        merge_content_post_metadata(
+            supabase,
+            post_id,
+            {"seedance_task_id": task["task_id"], "asset_status": "video_generating"},
+        )
         return {"id": post_id, "asset": task}
 
     if not canva_enabled():
@@ -199,12 +204,15 @@ async def generate_asset(
         )
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    metadata["canva_design_id"] = card.get("design_id")
-    metadata["canva_design_url"] = card.get("design_url")
-    metadata["asset_status"] = card.get("status")
-    supabase.table("content_posts").update({"metadata": metadata}).eq(
-        "id", post_id
-    ).execute()
+    merge_content_post_metadata(
+        supabase,
+        post_id,
+        {
+            "canva_design_id": card.get("design_id"),
+            "canva_design_url": card.get("design_url"),
+            "asset_status": card.get("status"),
+        },
+    )
     return {"id": post_id, "asset": card}
 
 
@@ -222,20 +230,23 @@ async def asset_status(
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         if task.get("video_url"):
-            metadata["asset_status"] = "video_ready"
-            metadata["seedance_video_url"] = task["video_url"]
-            supabase.table("content_posts").update({"metadata": metadata}).eq(
-                "id", post_id
-            ).execute()
+            merge_content_post_metadata(
+                supabase,
+                post_id,
+                {"asset_status": "video_ready", "seedance_video_url": task["video_url"]},
+            )
         elif str(task.get("status") or "").lower() in _TERMINAL_TASK_FAILURES:
             # Persist terminal failure — otherwise asset_status stays
             # 'video_generating' forever and the generate-asset duplicate
             # guard (409) permanently blocks regenerating this post.
-            metadata["asset_status"] = "video_failed"
-            metadata["seedance_task_error"] = str(task.get("status"))
-            supabase.table("content_posts").update({"metadata": metadata}).eq(
-                "id", post_id
-            ).execute()
+            merge_content_post_metadata(
+                supabase,
+                post_id,
+                {
+                    "asset_status": "video_failed",
+                    "seedance_task_error": str(task.get("status")),
+                },
+            )
         return {"id": post_id, "asset": task}
     return {
         "id": post_id,

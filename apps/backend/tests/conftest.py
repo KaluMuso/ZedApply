@@ -142,6 +142,7 @@ class FakeSupabase:
 
     def __init__(self):
         self._tables = {}
+        self.metadata_merges = []
         self.storage = MagicMock()
         self.storage.from_ = MagicMock(return_value=MagicMock())
 
@@ -173,6 +174,17 @@ class FakeSupabase:
         payload = args if args is not None else kw
         if name == "activate_subscription_after_payment":
             return _ActivateSubscriptionRpc(self, payload)
+        if name == "merge_content_post_metadata":
+            # Simulate migration 170: metadata = metadata || patch on the row.
+            self.metadata_merges.append(payload)
+            merged = {}
+            table = self._tables.get("content_posts")
+            for row in getattr(table, "_data", None) or []:
+                if str(row.get("id")) == str(payload.get("p_post_id")):
+                    merged = dict(row.get("metadata") or {})
+                    merged.update(payload.get("p_patch") or {})
+                    row["metadata"] = merged
+            return FakeSupabaseQuery(data=[merged])
         return FakeSupabaseQuery(data=[True])
 
 
