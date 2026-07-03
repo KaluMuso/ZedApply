@@ -36,6 +36,9 @@ router = APIRouter(
 )
 
 _VIDEO_KINDS = {"reel_script", "tiktok_script"}
+# ARK task statuses that will never produce a video (task lifecycle:
+# queued → running → succeeded | failed | cancelled).
+_TERMINAL_TASK_FAILURES = {"failed", "cancelled", "canceled", "expired"}
 
 
 class ReviewUpdate(BaseModel):
@@ -221,6 +224,15 @@ async def asset_status(
         if task.get("video_url"):
             metadata["asset_status"] = "video_ready"
             metadata["seedance_video_url"] = task["video_url"]
+            supabase.table("content_posts").update({"metadata": metadata}).eq(
+                "id", post_id
+            ).execute()
+        elif str(task.get("status") or "").lower() in _TERMINAL_TASK_FAILURES:
+            # Persist terminal failure — otherwise asset_status stays
+            # 'video_generating' forever and the generate-asset duplicate
+            # guard (409) permanently blocks regenerating this post.
+            metadata["asset_status"] = "video_failed"
+            metadata["seedance_task_error"] = str(task.get("status"))
             supabase.table("content_posts").update({"metadata": metadata}).eq(
                 "id", post_id
             ).execute()
