@@ -1182,3 +1182,41 @@ class TestJobEnrich:
         assert resp.status_code == 200
         assert resp.json()["contact_email"] == "careers@company.co.zm"
         assert jobs_q.last_patch["is_enriched"] is True
+
+
+class TestIngestDedupeKey:
+    """_ingest_dedupe_key must mirror the jobs.dedupe_key GENERATED ALWAYS
+    expression (migration 169): lower(btrim(x)) per part, '|'-joined.
+    A divergence makes the ingest fallback-2 lookup miss the stored key and
+    the INSERT collide with idx_jobs_dedupe_key_active instead of merging.
+    """
+
+    def test_trims_spaces_like_btrim(self):
+        from app.api.v1.jobs import _ingest_dedupe_key
+
+        assert (
+            _ingest_dedupe_key(" Accountant ", " Zanaco ", " Lusaka ")
+            == "accountant|zanaco|lusaka"
+        )
+
+    def test_null_company_and_location_coalesce_to_empty(self):
+        from app.api.v1.jobs import _ingest_dedupe_key
+
+        assert _ingest_dedupe_key("Chef", None, None) == "chef||"
+
+    def test_matches_untrimmed_input_of_existing_key(self):
+        """A rescrape with stray whitespace must produce the same key the
+        database stored for the clean original (the ZEDCV-BACKEND-1S
+        collision scenario)."""
+        from app.api.v1.jobs import _ingest_dedupe_key
+
+        clean = _ingest_dedupe_key("Accountant", "Zanaco", "Lusaka")
+        dirty = _ingest_dedupe_key("Accountant  ", "Zanaco", " Lusaka")
+        assert clean == dirty
+
+    def test_only_spaces_trimmed_not_all_whitespace(self):
+        """Postgres btrim() strips spaces only; embedded/other whitespace
+        must survive so the Python key equals the stored key byte-for-byte."""
+        from app.api.v1.jobs import _ingest_dedupe_key
+
+        assert _ingest_dedupe_key("Data\tClerk", "Co", "Ndola") == "data\tclerk|co|ndola"

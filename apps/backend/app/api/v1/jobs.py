@@ -853,6 +853,23 @@ def _build_aggregator_blacklist(settings: Settings) -> list[str]:
     ]
 
 
+def _ingest_dedupe_key(
+    title: str, company: str | None, location: str | None
+) -> str:
+    """Mirror the jobs.dedupe_key generation expression (migration 169):
+    lower(btrim(title)) || '|' || lower(btrim(coalesce(company,'')))
+                        || '|' || lower(btrim(coalesce(location,''))).
+    Postgres btrim() strips only spaces, so use .strip(" ") — not .strip().
+    Any divergence makes the fallback-2 merge lookup in _ingest_one_job miss
+    the stored key, and the subsequent INSERT collides with
+    idx_jobs_dedupe_key_active instead of merging.
+    """
+    return "|".join(
+        part.strip(" ").lower()
+        for part in (title, company or "", location or "")
+    )
+
+
 def _merge_contact_fields(existing: dict, incoming: dict) -> dict[str, object]:
     """Fill missing apply contacts on an existing row from a new scrape."""
     patch: dict[str, object] = {}
@@ -1111,7 +1128,7 @@ async def _ingest_one_job(
         # check dedupe_key (title|company|location) to prevent inactive duplicates.
         # Merge if there is a recent job (within 60 days) with the same dedupe_key.
         from datetime import datetime, timezone
-        dedupe_key = f"{job.title}|{job.company or ''}|{job.location or ''}".lower()
+        dedupe_key = _ingest_dedupe_key(job.title, job.company, job.location)
         recent_threshold = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
         
         existing_by_dedupe = (

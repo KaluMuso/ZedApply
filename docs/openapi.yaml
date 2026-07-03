@@ -4466,6 +4466,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Job'
+        '409':
+          description: 'Duplicate job listing: either the fingerprint (title +
+            company + description) matches an existing job, or the title +
+            company + location combination already belongs to another active
+            job (jobs.dedupe_key unique index).'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    title: Detail
         '422':
           description: Validation Error
           content:
@@ -4502,6 +4515,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Job'
+        '409':
+          description: 'Dedupe-key collision: the edited title + company + location
+            combination already belongs to another active job (jobs.dedupe_key is
+            GENERATED ALWAYS and recomputes on update). Change one of those fields
+            or deactivate the other listing first.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    title: Detail
         '422':
           description: Validation Error
           content:
