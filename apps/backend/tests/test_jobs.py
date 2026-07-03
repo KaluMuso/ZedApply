@@ -1,9 +1,72 @@
 """Smoke tests for job listing routes."""
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from tests.conftest import FakeSupabaseQuery
+
+
+class _FilteredJobsQuery(FakeSupabaseQuery):
+    """Jobs-table fake that honors eq/gte filters, so the dedupe fallbacks
+    (source_url, 60-day dedupe_key, ageless active dedupe_key) can be told
+    apart. Optionally simulates losing an insert race: the first insert
+    appends `duplicate_key_on_insert` (the concurrent winner) and raises the
+    unique-index violation."""
+
+    def __init__(self, data=None, *, duplicate_key_on_insert=None):
+        super().__init__(data=data)
+        self._filters: list[tuple[str, str, object]] = []
+        self._race_winner = duplicate_key_on_insert
+
+    def select(self, *a, **kw):
+        self._filters = []
+        return self
+
+    def eq(self, col, val):
+        self._filters.append(("eq", col, val))
+        return self
+
+    def gte(self, col, val):
+        self._filters.append(("gte", col, val))
+        return self
+
+    def order(self, *a, **kw):
+        return self
+
+    def limit(self, *a):
+        return self
+
+    def update(self, data):
+        self._filters = []
+        self._pending_update = data
+        return self
+
+    def insert(self, data):
+        if self._race_winner is not None:
+            self._data.append(self._race_winner)
+            self._race_winner = None
+            raise Exception(
+                "duplicate key value violates unique constraint "
+                '"idx_jobs_dedupe_key_active"'
+            )
+        return super().insert(data)
+
+    def execute(self):
+        rows = list(self._data)
+        for op, col, val in self._filters:
+            if op == "eq":
+                rows = [r for r in rows if r.get(col) == val]
+            else:
+                rows = [r for r in rows if (r.get(col) or "") >= val]
+        pending = getattr(self, "_pending_update", None)
+        if pending is not None:
+            for row in rows:
+                row.update(pending)
+            self._pending_update = None
+        result = MagicMock()
+        result.data = rows
+        result.count = self._count
+        return result
 
 
 class TestStripHtml:
@@ -724,6 +787,75 @@ class TestJobIngest:
         assert body["ingested"] == 0
         assert body["merged"] == 1
         assert body["duplicates"] == 0
+
+    @patch("app.api.v1.jobs.generate_embedding", new_callable=AsyncMock)
+    def test_ingest_merges_into_active_job_older_than_60_days(
+        self, mock_embed, client, fake_supabase
+    ):
+        """idx_jobs_dedupe_key_active has no age limit — an active listing
+        older than the 60-day dedupe window must merge, not collide on
+        insert."""
+        mock_embed.return_value = [0.1] * 768
+        old_active = {
+            "id": "old-but-active",
+            "dedupe_key": "accounts officer at teveta|teveta|lusaka",
+            "is_active": True,
+            "created_at": "2026-01-01T00:00:00+00:00",  # > 60 days ago
+            "apply_url": None,
+            "apply_email": None,
+            "contact_phone": None,
+            "admin_published": None,
+            "scraping_sources": [],
+            "source_url": None,
+        }
+        fake_supabase.set_table("job_fingerprints", FakeSupabaseQuery(data=[]))
+        fake_supabase.set_table("jobs", _FilteredJobsQuery(data=[old_active]))
+
+        resp = client.post(
+            "/api/v1/jobs/ingest",
+            json={"api_key": "test-ingest-key", "jobs": [self.SAMPLE_JOB]},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["errors"] == []
+        assert body["ingested"] == 0
+        assert body["merged"] == 1
+
+    @patch("app.api.v1.jobs.generate_embedding", new_callable=AsyncMock)
+    def test_ingest_duplicate_key_race_merges_into_winner(
+        self, mock_embed, client, fake_supabase
+    ):
+        """A concurrent ingest can win the insert between our dedupe lookup
+        and our own insert; the unique-index violation must merge into the
+        winner instead of surfacing as an ingest error."""
+        mock_embed.return_value = [0.1] * 768
+        winner = {
+            "id": "race-winner",
+            "dedupe_key": "accounts officer at teveta|teveta|lusaka",
+            "is_active": True,
+            "created_at": "2026-07-03T00:00:00+00:00",
+            "apply_url": None,
+            "apply_email": None,
+            "contact_phone": None,
+            "admin_published": None,
+            "scraping_sources": [],
+            "source_url": None,
+        }
+        fake_supabase.set_table("job_fingerprints", FakeSupabaseQuery(data=[]))
+        fake_supabase.set_table(
+            "jobs", _FilteredJobsQuery(data=[], duplicate_key_on_insert=winner)
+        )
+        fake_supabase.set_table("skills", FakeSupabaseQuery(data=[]))
+
+        resp = client.post(
+            "/api/v1/jobs/ingest",
+            json={"api_key": "test-ingest-key", "jobs": [self.SAMPLE_JOB]},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["errors"] == []
+        assert body["ingested"] == 0
+        assert body["merged"] == 1
 
     @patch("app.api.v1.jobs.generate_embedding", new_callable=AsyncMock)
     def test_ingest_skips_aggregator_cross_listing(

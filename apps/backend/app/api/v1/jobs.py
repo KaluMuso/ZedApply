@@ -1140,7 +1140,21 @@ async def _ingest_one_job(
             .limit(1)
             .execute()
         )
-        
+
+        if not existing_by_dedupe.data:
+            # idx_jobs_dedupe_key_active has no age limit: an active listing
+            # older than 60 days still collides on insert, so merge into it
+            # instead of tripping the unique index below.
+            existing_by_dedupe = (
+                supabase.table("jobs")
+                .select("id")
+                .eq("dedupe_key", dedupe_key)
+                .eq("is_active", True)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+
         if existing_by_dedupe.data:
             job_id = existing_by_dedupe.data[0]["id"]
             # Save the new fingerprint so future scrapes hit the fast path
@@ -1192,7 +1206,27 @@ async def _ingest_one_job(
             [p.strip() for p in (job_data.get("admin_review_reason") or "").split(",") if p.strip()]
         )
 
-        result = supabase.table("jobs").insert(job_data).execute()
+        try:
+            result = supabase.table("jobs").insert(job_data).execute()
+        except Exception as _db_exc:
+            _msg = str(_db_exc).lower()
+            if "duplicate key" not in _msg and "idx_jobs_dedupe_key_active" not in _msg:
+                raise
+            # Lost a race with a concurrent ingest of the same listing:
+            # merge into whichever active row won the insert.
+            collided = (
+                supabase.table("jobs")
+                .select("id")
+                .eq("dedupe_key", dedupe_key)
+                .eq("is_active", True)
+                .limit(1)
+                .execute()
+            )
+            if not collided.data:
+                raise
+            return await _merge_duplicate_ingest(
+                supabase, collided.data[0]["id"], job, job_data
+            )
         if not result.data:
             return "error", "insert_returned_empty"
 
