@@ -166,6 +166,7 @@ def create_app() -> FastAPI:
         admin_scrape,
         admin_seo,
         admin_skills,
+        admin_social,
         admin_whatsapp,
         growth_automation,  # noqa: F401  -- imported for side effects; router not mounted (see STATUS_REPORT §12)
         referrals,
@@ -186,6 +187,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_review_jobs_bulk.router, prefix="/api/v1")
     application.include_router(admin_scrape.router, prefix="/api/v1/admin/scrape-targets", tags=["Admin Scrape Targets"])
     application.include_router(admin_seo.router, prefix="/api/v1")
+    application.include_router(admin_social.router, prefix="/api/v1")
     application.include_router(interview_prep.router, prefix="/api/v1")
     application.include_router(bwana_interview_routes.router, prefix="/api/v1")
     application.include_router(bwana.router, prefix="/api/v1")

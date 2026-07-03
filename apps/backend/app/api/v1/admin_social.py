@@ -1,0 +1,208 @@
+"""Admin social postings — content queue, publish log, asset integrations.
+
+Backs the admin portal "Social" page: review the AI content-factory queue
+(public.content_posts), see what was published where, push a post to the
+WhatsApp channel manually, and generate visual assets via the optional
+Canva (job-card images) and Seedance (short videos) integrations.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from app.core.deps import get_supabase, require_admin
+from app.services.canva_api import canva_enabled, canva_status, render_job_card
+from app.services.content_channel_publisher import publish_content_post_to_channel
+from app.services.seedance_api import (
+    create_video_task,
+    get_video_task,
+    seedance_enabled,
+    seedance_status,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/admin/social",
+    tags=["Admin Social"],
+    dependencies=[Depends(require_admin)],
+)
+
+_VIDEO_KINDS = {"reel_script", "tiktok_script"}
+
+
+class ReviewUpdate(BaseModel):
+    review_status: Literal["approved", "skipped", "pending"]
+
+
+def _fetch_post(post_id: str, supabase) -> dict[str, Any]:
+    res = (
+        supabase.table("content_posts")
+        .select("id, kind, platform, title, body, metadata, created_at")
+        .eq("id", post_id)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Content post not found")
+    return res.data[0]
+
+
+@router.get("/content-posts")
+async def list_content_posts(
+    limit: int = Query(50, ge=1, le=200),
+    kind: str | None = Query(None),
+    platform: str | None = Query(None),
+    supabase=Depends(get_supabase),
+):
+    query = (
+        supabase.table("content_posts")
+        .select("id, kind, platform, title, body, metadata, created_at")
+        .order("created_at", desc=True)
+        .limit(limit)
+    )
+    if kind:
+        query = query.eq("kind", kind)
+    if platform:
+        query = query.eq("platform", platform)
+    res = query.execute()
+    return {"items": res.data or []}
+
+
+@router.patch("/content-posts/{post_id}")
+async def update_review_status(
+    post_id: str,
+    body: ReviewUpdate,
+    supabase=Depends(get_supabase),
+):
+    post = _fetch_post(post_id, supabase)
+    metadata = dict(post.get("metadata") or {})
+    metadata["review_status"] = body.review_status
+    metadata["reviewed_at"] = datetime.now(timezone.utc).isoformat()
+    supabase.table("content_posts").update({"metadata": metadata}).eq(
+        "id", post_id
+    ).execute()
+    return {"id": post_id, "review_status": body.review_status}
+
+
+@router.post("/content-posts/{post_id}/publish-channel")
+async def publish_post_to_channel(
+    post_id: str,
+    supabase=Depends(get_supabase),
+):
+    result = await publish_content_post_to_channel(supabase, post_id)
+    return {"id": post_id, "result": result}
+
+
+@router.get("/publish-log")
+async def publish_log(
+    limit: int = Query(50, ge=1, le=200),
+    supabase=Depends(get_supabase),
+):
+    try:
+        res = (
+            supabase.table("channel_publish_log")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return {"items": res.data or []}
+    except Exception:
+        logger.warning("channel_publish_log read failed", exc_info=True)
+        return {"items": []}
+
+
+@router.get("/integrations")
+async def integrations_status():
+    return {"integrations": [canva_status(), seedance_status()]}
+
+
+@router.post("/content-posts/{post_id}/generate-asset")
+async def generate_asset(
+    post_id: str,
+    supabase=Depends(get_supabase),
+):
+    """Generate a visual asset for a queued post.
+
+    Video-script posts route to Seedance (async task, id stored on the
+    post); everything else routes to Canva (branded card image).
+    """
+    post = _fetch_post(post_id, supabase)
+    metadata = dict(post.get("metadata") or {})
+    kind = str(post.get("kind") or "")
+
+    if kind in _VIDEO_KINDS:
+        if not seedance_enabled():
+            raise HTTPException(
+                status_code=503,
+                detail="Seedance is not configured. Set SEEDANCE_API_KEY to "
+                "generate videos from reel scripts.",
+            )
+        try:
+            task = await create_video_task(str(post.get("body") or ""))
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        metadata["seedance_task_id"] = task["task_id"]
+        metadata["asset_status"] = "video_generating"
+        supabase.table("content_posts").update({"metadata": metadata}).eq(
+            "id", post_id
+        ).execute()
+        return {"id": post_id, "asset": task}
+
+    if not canva_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Canva is not configured. Set CANVA_API_TOKEN and "
+            "CANVA_BRAND_TEMPLATE_ID to generate card images.",
+        )
+    try:
+        card = await render_job_card(
+            {
+                "title": str(post.get("title") or ""),
+                "body": str(post.get("body") or "")[:280],
+            }
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    metadata["canva_design_id"] = card.get("design_id")
+    metadata["canva_design_url"] = card.get("design_url")
+    metadata["asset_status"] = card.get("status")
+    supabase.table("content_posts").update({"metadata": metadata}).eq(
+        "id", post_id
+    ).execute()
+    return {"id": post_id, "asset": card}
+
+
+@router.get("/content-posts/{post_id}/asset-status")
+async def asset_status(
+    post_id: str,
+    supabase=Depends(get_supabase),
+):
+    post = _fetch_post(post_id, supabase)
+    metadata = dict(post.get("metadata") or {})
+    task_id = metadata.get("seedance_task_id")
+    if task_id and seedance_enabled():
+        try:
+            task = await get_video_task(str(task_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if task.get("video_url"):
+            metadata["asset_status"] = "video_ready"
+            metadata["seedance_video_url"] = task["video_url"]
+            supabase.table("content_posts").update({"metadata": metadata}).eq(
+                "id", post_id
+            ).execute()
+        return {"id": post_id, "asset": task}
+    return {
+        "id": post_id,
+        "asset": {
+            "status": metadata.get("asset_status") or "none",
+            "design_url": metadata.get("canva_design_url"),
+            "video_url": metadata.get("seedance_video_url"),
+        },
+    }
