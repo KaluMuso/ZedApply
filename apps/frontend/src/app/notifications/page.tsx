@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { pageMetadata } from "@/lib/site-metadata";
-import { NotificationsPageClient } from "./NotificationsPageClient";
+import NotificationsPageClient from "./NotificationsPageClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Notifications",
   path: "/notifications",
-  description: "All the match alerts, reminders, and updates you have received on Zed Apply.",
+  description:
+    "Match alerts, deadline reminders, and announcements on Zed Apply.",
 });
 
 export default function NotificationsPage() {
-  return <NotificationsPageClient />;
+  return (
+    <Suspense fallback={null}>
+      <NotificationsPageClient />
+    </Suspense>
+  );
 }

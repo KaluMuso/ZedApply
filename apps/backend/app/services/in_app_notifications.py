@@ -68,15 +68,17 @@ async def list_user_notifications(
     supabase: Client,
     *,
     limit: int = 50,
+    offset: int = 0,
 ) -> tuple[list[InAppNotification], int]:
     """Return recent notifications and unread count for the user."""
     capped = max(1, min(limit, 100))
+    start = max(0, offset)
     rows_result = (
         supabase.table("notifications")
         .select("id, type, payload, read_at, created_at")
         .eq("user_id", user_id)
         .order("created_at", desc=True)
-        .limit(capped)
+        .range(start, start + capped - 1)
         .execute()
     )
     items = [
@@ -94,6 +96,22 @@ async def list_user_notifications(
     )
     unread_count = int(unread_result.count or 0)
     return items, unread_count
+
+
+async def mark_all_notifications_read(
+    user_id: str,
+    supabase: Client,
+) -> int:
+    """Mark every unread notification read; returns number updated."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = (
+        supabase.table("notifications")
+        .update({"read_at": now_iso})
+        .eq("user_id", user_id)
+        .is_("read_at", "null")
+        .execute()
+    )
+    return len(result.data or [])
 
 
 async def mark_notification_read(

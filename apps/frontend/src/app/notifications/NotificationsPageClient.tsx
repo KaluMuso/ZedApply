@@ -1,81 +1,86 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth";
 import {
   notifications as notificationsApi,
   type InAppNotification,
-  type InAppNotificationType,
 } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
+import {
+  dayLabel,
+  groupByDay,
+  notificationHref,
+  TYPE_META,
+} from "./notification-helpers";
 
-const PAGE_LIMIT = 100;
+const PAGE_SIZE = 20;
 
-const TYPE_META: Record<InAppNotificationType, { label: string; icon: string }> = {
-  match_digest: { label: "Match digest", icon: "sparkle" },
-  auto_match: { label: "New match", icon: "sparkle" },
-  system: { label: "Update", icon: "bell" },
-  billing: { label: "Billing", icon: "file" },
-};
-
-function dayLabel(iso: string): string {
+function formatTime(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Earlier";
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const diffDays = Math.round((today.getTime() - day.getTime()) / 86_400_000);
-  if (diffDays <= 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  return date.toLocaleDateString("en-ZM", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString("en-ZM", {
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
-function timeLabel(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString("en-ZM", { hour: "2-digit", minute: "2-digit" });
-}
-
-export function NotificationsPageClient() {
+export default function NotificationsPageClient() {
   const router = useRouter();
   const { token, isAuthenticated, isLoading: authLoading } = useAuth();
   const [items, setItems] = useState<InAppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [markingAll, setMarkingAll] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.replace("/auth?next=/notifications");
+    if (authLoading) return;
+    if (!isAuthenticated || !token) {
+      router.push("/auth?next=/notifications");
+      return;
     }
-  }, [authLoading, isAuthenticated, router]);
+    let cancelled = false;
+    notificationsApi
+      .list(token, PAGE_SIZE)
+      .then((data) => {
+        if (cancelled) return;
+        setItems(data.items);
+        setUnreadCount(data.unread_count);
+        setHasMore(data.items.length === PAGE_SIZE);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated, token, router]);
 
-  const refresh = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    setError(null);
+  const loadMore = useCallback(async () => {
+    if (!token || loadingMore) return;
+    setLoadingMore(true);
     try {
-      const data = await notificationsApi.list(token, PAGE_LIMIT);
-      setItems(data.items);
+      const data = await notificationsApi.list(token, PAGE_SIZE, items.length);
+      setItems((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        return [...prev, ...data.items.filter((item) => !seen.has(item.id))];
+      });
       setUnreadCount(data.unread_count);
+      setHasMore(data.items.length === PAGE_SIZE);
     } catch {
-      setError("Could not load notifications. Pull to refresh or try again shortly.");
+      /* keep current list */
     } finally {
-      setLoading(false);
+      setLoadingMore(false);
     }
-  }, [token]);
-
-  useEffect(() => {
-    if (token) void refresh();
-  }, [token, refresh]);
+  }, [token, loadingMore, items.length]);
 
   const markRead = useCallback(
     async (notification: InAppNotification) => {
@@ -91,162 +96,161 @@ export function NotificationsPageClient() {
       try {
         await notificationsApi.markRead(token, notification.id);
       } catch {
-        /* optimistic; the next refresh reconciles */
+        /* optimistic; next fetch reconciles */
       }
     },
     [token],
   );
 
   const markAllRead = useCallback(async () => {
-    if (!token || markingAll) return;
-    const unread = items.filter((item) => !item.read_at);
-    if (unread.length === 0) return;
-    setMarkingAll(true);
+    if (!token || unreadCount === 0) return;
     const now = new Date().toISOString();
-    setItems((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? now })));
+    setItems((prev) =>
+      prev.map((item) => (item.read_at ? item : { ...item, read_at: now })),
+    );
     setUnreadCount(0);
     try {
-      await Promise.allSettled(
-        unread.map((item) => notificationsApi.markRead(token, item.id)),
-      );
-    } finally {
-      setMarkingAll(false);
+      await notificationsApi.markAllRead(token);
+    } catch {
+      /* optimistic; next fetch reconciles */
     }
-  }, [token, markingAll, items]);
+  }, [token, unreadCount]);
 
-  const groups = useMemo(() => {
-    const byDay = new Map<string, InAppNotification[]>();
-    for (const item of items) {
-      const key = dayLabel(item.created_at);
-      const bucket = byDay.get(key);
-      if (bucket) bucket.push(item);
-      else byDay.set(key, [item]);
-    }
-    return Array.from(byDay.entries());
-  }, [items]);
+  if (authLoading || (!isAuthenticated && !token)) return null;
 
-  if (authLoading || (!isAuthenticated && !token)) {
-    return (
-      <main className="mx-auto max-w-2xl px-4 py-10">
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </main>
-    );
-  }
+  const groups = groupByDay(items);
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <div className="flex items-center justify-between gap-3 mb-6">
         <div>
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">
-            Your inbox
-          </p>
-          <h1 className="text-2xl font-semibold">Notifications</h1>
+          <h1 className="text-xl font-semibold">Notifications</h1>
+          {unreadCount > 0 ? (
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {unreadCount} unread
+            </p>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void markAllRead()}
-            disabled={markingAll || unreadCount === 0}
-            className="text-xs rounded-md border px-3 py-1.5 hover:bg-muted disabled:opacity-50"
-          >
-            {markingAll ? "Marking…" : "Mark all read"}
-          </button>
+        <div className="flex items-center gap-3">
+          {unreadCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => void markAllRead()}
+              className="text-sm font-medium text-muted-foreground hover:underline"
+            >
+              Mark all read
+            </button>
+          ) : null}
           <Link
             href="/settings/notifications"
-            className="text-xs rounded-md border px-3 py-1.5 hover:bg-muted"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:underline"
           >
+            <Icon name="settings" size={15} />
             Preferences
           </Link>
         </div>
       </div>
 
-      {error ? (
-        <div className="rounded-lg border border-rose-300/40 bg-rose-500/10 px-4 py-3 text-sm mb-4">
-          {error}{" "}
-          <button type="button" className="underline" onClick={() => void refresh()}>
-            Retry
-          </button>
-        </div>
-      ) : null}
-
-      {loading && items.length === 0 ? (
-        <div className="space-y-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-16 rounded-lg bg-muted/40 animate-pulse" />
-          ))}
-        </div>
+      {loading ? (
+        <p className="py-12 text-center text-sm text-muted-foreground">
+          Loading notifications…
+        </p>
+      ) : error ? (
+        <p className="py-12 text-center text-sm text-muted-foreground">
+          Could not load notifications. Please try again later.
+        </p>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border px-6 py-12 text-center">
-          <Icon name="bell" size={28} className="mx-auto mb-3 text-muted-foreground" />
-          <h2 className="text-base font-medium">No notifications yet</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Match alerts, closing-date reminders, and account updates will appear
-            here as they arrive.
+        <div className="py-16 text-center">
+          <Icon name="bell" size={32} className="mx-auto text-muted-foreground" />
+          <p className="mt-4 text-sm font-medium">No notifications yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Match alerts, deadline reminders, and announcements will show up
+            here.
           </p>
           <Link
             href="/matches"
-            className="inline-block mt-4 text-sm rounded-md border px-4 py-2 hover:bg-muted"
+            className="mt-4 inline-block text-sm font-medium text-muted-foreground hover:underline"
           >
-            Go to your matches
+            Browse your matches
           </Link>
         </div>
       ) : (
-        groups.map(([day, dayItems]) => (
-          <section key={day} className="mb-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-              {day}
-            </h2>
-            <div className="rounded-xl border divide-y overflow-hidden">
-              {dayItems.map((item) => {
-                const meta = TYPE_META[item.type] ?? TYPE_META.system;
-                const title =
-                  typeof item.payload?.title === "string"
-                    ? item.payload.title
-                    : meta.label;
-                const body =
-                  typeof item.payload?.body === "string" ? item.payload.body : "";
-                const href =
-                  typeof item.payload?.url === "string"
-                    ? item.payload.url
-                    : "/matches";
-                const unread = !item.read_at;
-                return (
-                  <Link
-                    key={item.id}
-                    href={href}
-                    onClick={() => void markRead(item)}
-                    className={cn(
-                      "flex items-start gap-3 px-4 py-3 hover:bg-muted/50",
-                      unread && "bg-muted/30",
-                    )}
-                  >
-                    <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border">
-                      <Icon name={meta.icon} size={15} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="text-sm font-medium leading-snug truncate">
-                          {title}
+        <>
+          {groups.map((group) => (
+            <section key={group.key} className="mb-6">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {dayLabel(group.key)}
+              </h2>
+              <div className="rounded-xl border bg-card overflow-hidden">
+                {group.items.map((item) => {
+                  const meta = TYPE_META[item.type] ?? TYPE_META.admin_broadcast;
+                  const title =
+                    typeof item.payload?.title === "string"
+                      ? item.payload.title
+                      : meta.label;
+                  const body =
+                    typeof item.payload?.body === "string"
+                      ? item.payload.body
+                      : "";
+                  const unread = !item.read_at;
+                  return (
+                    <Link
+                      key={item.id}
+                      href={notificationHref(item)}
+                      onClick={() => void markRead(item)}
+                      className={cn(
+                        "flex items-start gap-3 px-4 py-3 border-b last:border-b-0 hover:bg-muted/50",
+                        unread && "bg-muted/30",
+                      )}
+                    >
+                      <span className="mt-0.5 text-muted-foreground">
+                        <Icon name={meta.icon} size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "text-sm leading-snug",
+                              unread ? "font-semibold" : "font-medium",
+                            )}
+                          >
+                            {title}
+                          </span>
+                          {unread ? (
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full bg-rose-600"
+                              aria-label="Unread"
+                            />
+                          ) : null}
                         </span>
-                        {unread ? (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                        {body ? (
+                          <span className="mt-0.5 block text-xs text-muted-foreground line-clamp-2">
+                            {body}
+                          </span>
                         ) : null}
-                      </span>
-                      {body ? (
-                        <span className="block text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                          {body}
+                        <span className="mt-1 block text-[10px] text-muted-foreground">
+                          {meta.label} · {formatTime(item.created_at)}
                         </span>
-                      ) : null}
-                      <span className="block text-[11px] text-muted-foreground mt-1">
-                        {meta.label} · {timeLabel(item.created_at)}
                       </span>
-                    </span>
-                  </Link>
-                );
-              })}
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          {hasMore ? (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => void loadMore()}
+                disabled={loadingMore}
+                className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+              >
+                {loadingMore ? "Loading…" : "Load more"}
+              </button>
             </div>
-          </section>
-        ))
+          ) : null}
+        </>
       )}
     </main>
   );

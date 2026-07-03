@@ -2102,10 +2102,10 @@ export interface ApplicationStatusResponse {
 }
 
 export type InAppNotificationType =
-  | "match_digest"
-  | "auto_match"
-  | "system"
-  | "billing";
+  | "web_push"
+  | "tier_expiry"
+  | "invoice"
+  | "admin_broadcast";
 
 export interface InAppNotification {
   id: string;
@@ -2121,13 +2121,21 @@ export interface InAppNotificationList {
 }
 
 export const notifications = {
-  list: (token: string, limit = 20) =>
-    apiFetch<InAppNotificationList>(`/notifications?limit=${limit}`, { token }),
+  list: (token: string, limit = 20, offset = 0) =>
+    apiFetch<InAppNotificationList>(
+      `/notifications?limit=${limit}&offset=${offset}`,
+      { token },
+    ),
   markRead: (token: string, notificationId: string) =>
     apiFetch<{ notification: InAppNotification }>(
       `/notifications/${encodeURIComponent(notificationId)}/read`,
-      { method: "POST", token },
+      { method: "PATCH", token },
     ),
+  markAllRead: (token: string) =>
+    apiFetch<{ updated: number }>(`/notifications/read-all`, {
+      method: "POST",
+      token,
+    }),
 };
 
 export interface SavedSearchFilters {

@@ -7439,6 +7439,14 @@ paths:
           minimum: 1
           default: 50
           title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
       responses:
         '200':
           description: Successful Response
@@ -7452,6 +7460,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/notifications/read-all:
+    post:
+      tags:
+      - Notifications
+      summary: Mark All Notifications As Read
+      operationId: mark_all_notifications_as_read_api_v1_notifications_read_all_post
+      security:
+      - HTTPBearer: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InAppNotificationMarkAllResponse'
   /api/v1/notifications/{notification_id}/read:
     patch:
       tags:
@@ -13890,6 +13913,15 @@ components:
       - items
       - unread_count
       title: InAppNotificationList
+    InAppNotificationMarkAllResponse:
+      properties:
+        updated:
+          type: integer
+          title: Updated
+      type: object
+      required:
+      - updated
+      title: InAppNotificationMarkAllResponse
     InAppNotificationReadResponse:
       properties:
         notification:

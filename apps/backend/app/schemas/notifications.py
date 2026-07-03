@@ -39,3 +39,7 @@ class InAppNotificationList(BaseModel):
 
 class InAppNotificationReadResponse(BaseModel):
     notification: InAppNotification
+
+
+class InAppNotificationMarkAllResponse(BaseModel):
+    updated: int
