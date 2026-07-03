@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.services.tender_ingestion import (
+    _upsert_ingested_tender,
     cleanup_zombie_tender_ingestion_runs,
     ingest_tenders_pipeline,
     process_pdf,
@@ -169,6 +170,82 @@ async def test_bug_c_heartbeat_written():
     assert len(heartbeat_updates) == len(sources)
     for payload in heartbeat_updates:
         datetime.fromisoformat(payload["heartbeat_at"].replace("Z", "+00:00"))
+
+
+def test_reingest_preserves_admin_moderation_fields():
+    """Re-scraping an existing tender must not re-activate it or reset its
+    authenticity verdict — admins deactivate fraudulent tenders and the daily
+    pipeline sees the same PDF again the next night."""
+    supabase = MagicMock()
+    query = MagicMock()
+    supabase.table.return_value = query
+    for m in ("select", "eq", "limit", "update", "insert"):
+        getattr(query, m).return_value = query
+
+    existing_row = MagicMock()
+    existing_row.data = [{"id": "row-1", "document_urls": [{"name": "old", "url": "u1"}]}]
+    update_result = MagicMock()
+    update_result.data = [{"id": "row-1"}]
+    query.execute.side_effect = [existing_row, update_result]
+
+    payload = {
+        "title": "Supply of X",
+        "procuring_entity": "Ministry of Health",
+        "reference_number": "MOH/2026/001",
+        "closing_date": "2026-08-01",
+        "document_urls": [{"name": "new", "url": "u2"}],
+        "is_active": True,
+        "authenticity_status": "unverified",
+        "authenticity_notes": None,
+        "procuring_entity_verified": False,
+    }
+    result = _upsert_ingested_tender(supabase, payload)
+
+    assert result == "updated"
+    sent = query.update.call_args[0][0]
+    for admin_field in (
+        "is_active",
+        "authenticity_status",
+        "authenticity_notes",
+        "procuring_entity_verified",
+    ):
+        assert admin_field not in sent, f"{admin_field} must not be overwritten on update"
+    # Non-moderation fields still refresh, and document_urls merge
+    assert sent["title"] == "Supply of X"
+    assert sent["document_urls"] == [
+        {"name": "old", "url": "u1"},
+        {"name": "new", "url": "u2"},
+    ]
+
+
+def test_first_insert_keeps_moderation_defaults():
+    """The INSERT path must still carry is_active/authenticity defaults."""
+    supabase = MagicMock()
+    query = MagicMock()
+    supabase.table.return_value = query
+    for m in ("select", "eq", "limit", "update", "insert"):
+        getattr(query, m).return_value = query
+
+    no_existing = MagicMock()
+    no_existing.data = []
+    insert_result = MagicMock()
+    insert_result.data = [{"id": "row-new"}]
+    query.execute.side_effect = [no_existing, insert_result]
+
+    payload = {
+        "title": "Supply of Y",
+        "procuring_entity": "ZESCO",
+        "reference_number": None,
+        "closing_date": "2026-09-01",
+        "is_active": True,
+        "authenticity_status": "unverified",
+    }
+    result = _upsert_ingested_tender(supabase, payload)
+
+    assert result == "inserted"
+    sent = query.insert.call_args[0][0]
+    assert sent["is_active"] is True
+    assert sent["authenticity_status"] == "unverified"
 
 
 def test_startup_cleanup():

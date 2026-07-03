@@ -122,6 +122,21 @@ def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
                 merged_urls.append(u)
         payload["document_urls"] = merged_urls
 
+        # Never overwrite admin-owned moderation fields on re-scrape: a tender
+        # deactivated or marked fraudulent by an admin must not be republished
+        # as active/unverified just because the source PDF is still online.
+        payload = {
+            k: v
+            for k, v in payload.items()
+            if k
+            not in (
+                "is_active",
+                "authenticity_status",
+                "authenticity_notes",
+                "procuring_entity_verified",
+            )
+        }
+
         upd = supabase.table("tenders").update(payload).eq("id", row_id).execute()
         if not upd.data:
             raise RuntimeError("UPDATE returned empty.")
