@@ -93,3 +93,52 @@ async def test_generate_json_quota_raises():
             )
             with pytest.raises(QuotaExhaustedError):
                 await gemini_direct.generate_json("hi", feature="test")
+
+
+def test_gemini_schema_converted_to_json_schema():
+    from app.services.gemini_direct import _gemini_schema_to_json_schema
+
+    gemini_schema = {
+        "type": "OBJECT",
+        "properties": {
+            "tenders": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {"Title": {"type": "STRING", "description": "d"}},
+                    "required": ["Title"],
+                },
+            }
+        },
+        "required": ["tenders"],
+    }
+    converted = _gemini_schema_to_json_schema(gemini_schema)
+    assert converted["type"] == "object"
+    tenders = converted["properties"]["tenders"]
+    assert tenders["type"] == "array"
+    assert tenders["items"]["type"] == "object"
+    assert tenders["items"]["properties"]["Title"] == {"type": "string", "description": "d"}
+    assert converted["required"] == ["tenders"]
+
+
+def test_coerce_json_object_wraps_bare_array():
+    """OpenRouter fallback previously died with 'expected JSON object' on bare arrays."""
+    from app.services.gemini_direct import _coerce_json_object
+
+    schema = {"type": "OBJECT", "properties": {"tenders": {"type": "ARRAY"}}}
+    result = _coerce_json_object('[{"Title": "T1"}, {"Title": "T2"}]', schema)
+    assert result == {"tenders": [{"Title": "T1"}, {"Title": "T2"}]}
+
+
+def test_coerce_json_object_strips_fences_and_repairs():
+    from app.services.gemini_direct import _coerce_json_object
+
+    assert _coerce_json_object('```json\n{"a": 1}\n```', None) == {"a": 1}
+    assert _coerce_json_object('{"a": [1, 2,]}', None) == {"a": [1, 2]}
+
+
+def test_coerce_json_object_raises_on_garbage():
+    from app.services.gemini_direct import _coerce_json_object
+
+    with pytest.raises(ValueError):
+        _coerce_json_object("not json at all", None)
