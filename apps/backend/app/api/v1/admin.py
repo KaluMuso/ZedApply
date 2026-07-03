@@ -201,7 +201,7 @@ async def get_funnel(
     since = datetime.now(timezone.utc) - timedelta(days=days)
     since_iso = since.isoformat()
 
-    def _event_counts(event: str) -> tuple[int, int]:
+    def _event_rows(event: str) -> list[dict]:
         try:
             res = (
                 supabase.table("analytics_events")
@@ -213,22 +213,30 @@ async def get_funnel(
             )
         except Exception:
             logger.warning("funnel: analytics read failed for %s", event, exc_info=True)
-            return 0, 0
-        rows = res.data or []
-        users = {r["user_id"] for r in rows if r.get("user_id")}
-        return len(users), len(rows)
+            return []
+        return res.data or []
 
+    # Stage 1 is the registration COHORT for the window. Every later stage is
+    # scoped to that cohort and intersected with the previous stage, so the
+    # funnel is monotonic by construction. (Previously stages 2-5 counted raw
+    # event activity across ALL users in the window, so a long-registered
+    # user clicking apply inflated late stages past early ones — the panel
+    # showed 12 → 2 → 1 → 2 → 4.)
     try:
         reg = (
             supabase.table("users")
-            .select("id", count="exact")
+            .select("id")
             .gte("created_at", since_iso)
+            .limit(50000)
             .execute()
         )
-        registered = int(reg.count or 0)
+        cohort: set[str] = {
+            str(r["id"]) for r in (reg.data or []) if isinstance(r, dict) and r.get("id")
+        }
     except Exception:
-        logger.warning("funnel: users count failed", exc_info=True)
-        registered = 0
+        logger.warning("funnel: users cohort read failed", exc_info=True)
+        cohort = set()
+    registered = len(cohort)
 
     steps: list[AdminFunnelStep] = [
         AdminFunnelStep(
@@ -239,10 +247,17 @@ async def get_funnel(
             conversion_from_prev=None,
         )
     ]
-    prev_users = registered
+    prev_set = cohort
     for event, label in _FUNNEL_EVENT_STEPS:
-        users, events = _event_counts(event)
-        conversion = (users / prev_users) if prev_users > 0 else None
+        rows = _event_rows(event)
+        step_set = {
+            str(r["user_id"]) for r in rows if isinstance(r, dict) and r.get("user_id")
+        } & prev_set
+        events = sum(
+            1 for r in rows if isinstance(r, dict) and str(r.get("user_id")) in step_set
+        )
+        users = len(step_set)
+        conversion = (users / len(prev_set)) if prev_set else None
         steps.append(
             AdminFunnelStep(
                 step=event,
@@ -252,7 +267,7 @@ async def get_funnel(
                 conversion_from_prev=round(conversion, 4) if conversion is not None else None,
             )
         )
-        prev_users = users
+        prev_set = step_set
 
     return AdminFunnel(days=days, since=since_iso, steps=steps)
 

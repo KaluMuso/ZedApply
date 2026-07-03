@@ -7,15 +7,14 @@ import io
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
-import httpx
-from bs4 import BeautifulSoup
 from fastapi.concurrency import run_in_threadpool
 from PyPDF2 import PdfReader
 from supabase import Client
 
 from app.services.gemini_direct import generate_json
+from app.services.tender_link_scraper import download_pdf, fetch_pdf_links
 from app.services.tenders_csv import tender_row_to_upsert
 
 logger = logging.getLogger(__name__)
@@ -69,10 +68,20 @@ async def fetch_pdf_links(url: str) -> list[str]:
     """Scrape the target URL for links ending in .pdf or containing 'tender' and '.pdf'."""
     links: set[str] = set()
 
-    # 1. Standard fetch
+    # 1. Standard fetch (browser-ish UA — gov sites 403 the httpx default)
     html_text = ""
     try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            timeout=30.0,
+            follow_redirects=True,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (compatible; ZedApplyTenderBot/1.0; "
+                    "+https://www.zedapply.com)"
+                ),
+                "Accept": "text/html,application/xhtml+xml",
+            },
+        ) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             html_text = resp.text
@@ -108,7 +117,15 @@ async def fetch_pdf_links(url: str) -> list[str]:
         abs_url = urljoin(url, md_link)
         links.add(abs_url)
 
-    return list(links)
+    # Keep only plausibly tender-related PDFs (falls back to all links when
+    # nothing matches, so single-purpose tender pages still work), capped so
+    # one link-heavy portal page can't fan out into dozens of downloads.
+    ordered = sorted(links)
+    keywords = ("tender", "procure", "bid", "rfq", "rfp", "eoi", "invitation")
+    keyword_links = [
+        link for link in ordered if any(k in link.lower() for k in keywords)
+    ]
+    return (keyword_links or ordered)[:10]
 
 
 async def download_pdf(url: str) -> bytes | None:
@@ -194,13 +211,14 @@ def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
     return "inserted"
 
 
-async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple[int, int]:
+async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple[int, int, int]:
     """Download, mirror, extract, and upsert from a single PDF url.
-    Returns (inserted_count, updated_count).
+    Returns (inserted_count, updated_count, errors_count) — failures at any
+    stage count as errors instead of silently yielding zeros.
     """
     pdf_bytes = await download_pdf(pdf_url)
     if not pdf_bytes:
-        return 0, 0
+        return 0, 0, 1
 
     # Mirror to Supabase Storage and Extract Text synchronously in threadpool
     def _upload_and_extract() -> tuple[str, str]:
@@ -226,7 +244,8 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
 
     public_url, text = await run_in_threadpool(_upload_and_extract)
     if not text:
-        return 0, 0
+        logger.warning("No extractable text in PDF %s (scanned document?)", pdf_url)
+        return 0, 0, 1
 
     # Gemini Extraction
     try:
@@ -238,11 +257,12 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
         )
     except Exception as exc:
         logger.warning("Gemini extraction failed for %s: %s", pdf_url, exc)
-        return 0, 0
+        return 0, 0, 1
 
     tenders = result.get("tenders") or []
     inserted = 0
     updated = 0
+    errors = 0
 
     for raw_tender in tenders:
         # Map Gemini's schema output back to the "Tenders CSV" format so we can
@@ -270,8 +290,9 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
                 updated += 1
         except Exception as exc:
             logger.warning("Failed to upsert extracted tender %r: %s", csv_row.get("Title"), exc)
+            errors += 1
 
-    return inserted, updated
+    return inserted, updated, errors
 
 
 async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = None, run_id: str | None = None) -> dict[str, Any]:
@@ -321,20 +342,27 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
                 except Exception as e:
                     logger.warning("run-status update failed: %s", e)
 
-            pdf_links = await fetch_pdf_links(url)
-            
+            pdf_links, fetch_error = await fetch_pdf_links(url)
+            if fetch_error:
+                logger.error("Source %s fetch failed: %s", slug, fetch_error)
+                errors_count += 1
+
             source_inserted = 0
             source_updated = 0
-            
+            source_errors = 1 if fetch_error else 0
+
             for link in pdf_links:
                 try:
-                    inserted, updated = await process_pdf(link, slug, supabase)
+                    inserted, updated, pdf_errors = await process_pdf(link, slug, supabase)
                     source_inserted += inserted
                     source_updated += updated
+                    source_errors += pdf_errors
+                    errors_count += pdf_errors
                 except Exception as e:
                     logger.error("Pipeline process_pdf failed for %s: %s", link, e)
+                    source_errors += 1
                     errors_count += 1
-                
+
             total_inserted += source_inserted
             total_updated += source_updated
             
@@ -354,7 +382,9 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
                 "source": slug,
                 "pdf_links_found": len(pdf_links),
                 "inserted": source_inserted,
-                "updated": source_updated
+                "updated": source_updated,
+                "errors": source_errors,
+                "fetch_error": fetch_error,
             })
             
             # Rate limit between sources
@@ -388,6 +418,7 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
         "sources_processed": len(sources),
         "total_inserted": total_inserted,
         "total_updated": total_updated,
+        "errors_count": errors_count,
         "results": results
     }
 

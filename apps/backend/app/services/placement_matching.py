@@ -33,15 +33,28 @@ STUDENT_BONUS = 5.0
 
 
 async def user_is_institution_student(user_id: str, supabase: Client) -> bool:
-    res = (
-        supabase.table("institution_members")
-        .select("id")
-        .eq("user_id", user_id)
-        .eq("role", "student")
-        .eq("status", "active")
-        .limit(1)
-        .execute()
-    )
+    # The placement boost is an optional enhancement on top of core matching.
+    # A failure here (e.g. institution_members missing on an environment that
+    # hasn't applied the skills-pipeline migrations) must not break matching —
+    # this exact failure took nightly batch matching down for every user
+    # between 2026-06-25 and 2026-07-02.
+    try:
+        res = (
+            supabase.table("institution_members")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("role", "student")
+            .eq("status", "active")
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning(
+            "institution_members lookup failed for user=%s; skipping placement boost",
+            user_id,
+            exc_info=True,
+        )
+        return False
     return bool(res.data)
 
 

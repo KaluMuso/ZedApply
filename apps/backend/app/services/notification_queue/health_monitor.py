@@ -1,6 +1,7 @@
 """WAHA health monitoring — 5-minute checks with admin alerts."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -22,28 +23,38 @@ def _utcnow() -> datetime:
 
 
 async def _fetch_sessions(settings: Settings) -> tuple[bool, str | None, list[dict]]:
-    """Return (reachable, session_status, sessions_list)."""
+    """Return (reachable, session_status, sessions_list).
+
+    Retries once before reporting "unreachable" — a single 8s timeout blip
+    would otherwise flip the snapshot and page the admin (most observed
+    outages recover within one 5-minute check interval).
+    """
     if not settings.waha_api_url:
         return False, None, []
-    try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            r = await client.get(
-                f"{settings.waha_api_url.rstrip('/')}/api/sessions",
-                headers={"X-Api-Key": settings.waha_api_key},
-            )
-            if r.status_code != 200:
-                return True, "http_error", []
-            sessions = r.json()
-            if not isinstance(sessions, list) or not sessions:
-                return True, "no_sessions", []
-            working = [s for s in sessions if s.get("status") == "WORKING"]
-            if working:
-                return True, "WORKING", sessions
-            statuses = {s.get("status") for s in sessions}
-            return True, ",".join(sorted(str(x) for x in statuses if x)), sessions
-    except Exception as exc:
-        logger.warning("waha health fetch failed: %s", exc)
-        return False, "unreachable", []
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.get(
+                    f"{settings.waha_api_url.rstrip('/')}/api/sessions",
+                    headers={"X-Api-Key": settings.waha_api_key},
+                )
+                if r.status_code != 200:
+                    return True, "http_error", []
+                sessions = r.json()
+                if not isinstance(sessions, list) or not sessions:
+                    return True, "no_sessions", []
+                working = [s for s in sessions if s.get("status") == "WORKING"]
+                if working:
+                    return True, "WORKING", sessions
+                statuses = {s.get("status") for s in sessions}
+                return True, ",".join(sorted(str(x) for x in statuses if x)), sessions
+        except Exception as exc:
+            last_exc = exc
+            if attempt == 0:
+                await asyncio.sleep(2)
+    logger.warning("waha health fetch failed after retry: %s", last_exc)
+    return False, "unreachable", []
 
 
 async def _send_admin_email_alert(settings: Settings, message: str) -> None:

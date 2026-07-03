@@ -100,9 +100,10 @@ async def test_bug_a_storage_path_derived():
         ),
         patch("app.services.tender_ingestion.extract_text_from_pdf", return_value=""),
     ):
-        inserted, updated = await process_pdf(pdf_url, source_slug, supabase)  # type: ignore[arg-type]
+        inserted, updated, errors = await process_pdf(pdf_url, source_slug, supabase)  # type: ignore[arg-type]
 
     assert inserted == 0 and updated == 0
+    assert errors == 1  # empty extraction counts as an error, not a silent zero
     bucket.upload.assert_called_once()
     storage_path = bucket.upload.call_args[0][0]
     pattern = re.compile(
@@ -148,7 +149,7 @@ async def test_bug_c_heartbeat_written():
         patch(
             "app.services.tender_ingestion.fetch_pdf_links",
             new_callable=AsyncMock,
-            return_value=[],
+            return_value=([], None),
         ),
         patch(
             "app.services.tender_ingestion.run_in_threadpool",

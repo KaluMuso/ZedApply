@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from functools import lru_cache
 from typing import Any
 
@@ -14,6 +15,11 @@ from google import genai
 from google.genai import types
 
 from app.core.config import get_settings
+from app.lib.llm_json import (
+    build_json_schema_response_format,
+    is_response_format_rejected,
+    repair_llm_json,
+)
 from app.services.llm_provider_health import record_llm_provider_status
 
 logger = logging.getLogger(__name__)
@@ -76,27 +82,94 @@ def _parse_json_response(text: str | None) -> dict[str, Any]:
     return parsed
 
 
-async def _fallback_openrouter_json(prompt: str, max_tokens: int, feature: str) -> dict[str, Any]:
+def _gemini_schema_to_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Convert Gemini-style schema (uppercase type names) to standard JSON Schema."""
+    out: dict[str, Any] = {}
+    for key, value in schema.items():
+        if key == "type" and isinstance(value, str):
+            out[key] = value.lower()
+        elif key == "properties" and isinstance(value, dict):
+            out[key] = {k: _gemini_schema_to_json_schema(v) for k, v in value.items()}
+        elif key == "items" and isinstance(value, dict):
+            out[key] = _gemini_schema_to_json_schema(value)
+        else:
+            out[key] = value
+    return out
+
+
+def _coerce_json_object(content: str, schema: dict[str, Any] | None) -> dict[str, Any]:
+    """Parse fallback output tolerantly: strict → repaired → top-level-array wrap."""
+    try:
+        return _parse_json_response(content)
+    except ValueError:
+        pass
+    repaired = repair_llm_json(content)
+    if repaired is not None:
+        return repaired
+    # Models sometimes return a bare array; wrap it when the schema has a
+    # single wrapping property (e.g. {"tenders": [...]}).
+    if schema:
+        props = list((schema.get("properties") or {}).keys())
+        if len(props) == 1:
+            match = re.search(r"\[[\s\S]*\]", content)
+            if match:
+                try:
+                    parsed = json.loads(match.group(0))
+                    if isinstance(parsed, list):
+                        return {props[0]: parsed}
+                except json.JSONDecodeError:
+                    pass
+    raise ValueError("expected JSON object")
+
+
+async def _fallback_openrouter_json(
+    prompt: str,
+    max_tokens: int,
+    feature: str,
+    schema: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     from openai import AsyncOpenAI
     settings = get_settings()
     if not settings.openrouter_api_key.strip():
         raise QuotaExhaustedError("Gemini direct quota exhausted, and OpenRouter not configured")
-        
-    client = AsyncOpenAI(
-        api_key=settings.openrouter_api_key,
-        base_url="https://openrouter.ai/api/v1",
+
+    # Cheap and fast model on OpenRouter since it's for background scraping
+    model = settings.llm_model
+    strict_prompt = (
+        prompt
+        + "\n\nIMPORTANT: Respond with ONLY a single valid JSON object "
+        "(not a bare array, no markdown fences)."
     )
-    
-    # We use a cheap and fast model on OpenRouter since it's for background scraping
-    model = "google/gemini-2.5-flash"
-    
+
     try:
-        response = await client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
-            max_tokens=max_tokens,
+        client = AsyncOpenAI(
+            api_key=settings.openrouter_api_key,
+            base_url=settings.openrouter_base_url,
         )
+
+        async def _create(response_format: dict[str, Any]):
+            return await client.chat.completions.create(
+                model=model,
+                messages=[{"role": "user", "content": strict_prompt}],
+                response_format=response_format,
+                max_tokens=max_tokens,
+            )
+
+        if schema is not None:
+            response_format = build_json_schema_response_format(
+                name=feature or "structured_output",
+                schema=_gemini_schema_to_json_schema(schema),
+            )
+            try:
+                response = await _create(response_format)
+            except Exception as exc:
+                if not is_response_format_rejected(exc):
+                    raise
+                logger.info("OpenRouter rejected json_schema format, retrying with json_object")
+                response = await _create({"type": "json_object"})
+        else:
+            response = await _create({"type": "json_object"})
+
         content = response.choices[0].message.content or "{}"
         sentry_sdk.add_breadcrumb(
             category="llm",
@@ -104,7 +177,7 @@ async def _fallback_openrouter_json(prompt: str, max_tokens: int, feature: str) 
             level="info",
             data={"provider": "openrouter", "model": model},
         )
-        return _parse_json_response(content)
+        return _coerce_json_object(content, schema)
     except Exception as exc:
         logger.warning("OpenRouter fallback failed: %s", exc)
         raise QuotaExhaustedError(f"Gemini quota exhausted and OpenRouter fallback failed: {exc}") from exc
@@ -121,7 +194,7 @@ async def generate_json(
     settings = get_settings()
     if not settings.gemini_api_key.strip():
         logger.warning("GEMINI_API_KEY missing, bypassing directly to OpenRouter fallback")
-        return await _fallback_openrouter_json(prompt, max_tokens, feature)
+        return await _fallback_openrouter_json(prompt, max_tokens, feature, schema)
 
     client = _get_client()
     config = types.GenerateContentConfig(
@@ -156,8 +229,8 @@ async def generate_json(
         if _is_quota_error(exc):
             record_llm_provider_status("gemini_direct", "quota_exhausted")
             logger.info("Gemini direct quota exhausted (%s), falling back to OpenRouter", exc)
-            return await _fallback_openrouter_json(prompt, max_tokens, feature)
-            
+            return await _fallback_openrouter_json(prompt, max_tokens, feature, schema)
+
         record_llm_provider_status("gemini_direct", "error")
         logger.warning("gemini_direct.%s failed: %s", feature, exc)
         raise
@@ -169,14 +242,13 @@ async def _fallback_openrouter_text(prompt: str, max_tokens: int, feature: str) 
     if not settings.openrouter_api_key.strip():
         raise QuotaExhaustedError("Gemini direct quota exhausted, and OpenRouter not configured")
         
-    client = AsyncOpenAI(
-        api_key=settings.openrouter_api_key,
-        base_url="https://openrouter.ai/api/v1",
-    )
-    
-    model = "google/gemini-2.5-flash"
-    
+    model = settings.llm_model
+
     try:
+        client = AsyncOpenAI(
+            api_key=settings.openrouter_api_key,
+            base_url=settings.openrouter_base_url,
+        )
         response = await client.chat.completions.create(
             model=model,
             messages=[{"role": "user", "content": prompt}],

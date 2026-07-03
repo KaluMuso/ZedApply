@@ -3410,3 +3410,76 @@ export const apprenticeshipsApi = {
   },
 };
 
+
+export interface AdminContentPost {
+  id: string;
+  kind: string;
+  platform: string;
+  title: string | null;
+  body: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AdminSocialIntegration {
+  provider: string;
+  enabled: boolean;
+  model?: string;
+  configured_keys: Record<string, boolean>;
+}
+
+export interface AdminChannelPublishLogRow {
+  id?: string;
+  created_at?: string;
+  [key: string]: unknown;
+}
+
+export const adminSocial = {
+  listPosts: (
+    token: string,
+    params?: { limit?: number; kind?: string; platform?: string },
+  ) => {
+    const q = new URLSearchParams();
+    if (params?.limit) q.set("limit", String(params.limit));
+    if (params?.kind) q.set("kind", params.kind);
+    if (params?.platform) q.set("platform", params.platform);
+    const qs = q.toString();
+    return apiFetch<{ items: AdminContentPost[] }>(
+      `/admin/social/content-posts${qs ? `?${qs}` : ""}`,
+      { token },
+    );
+  },
+  setReviewStatus: (
+    token: string,
+    postId: string,
+    reviewStatus: "approved" | "skipped" | "pending",
+  ) =>
+    apiFetch<{ id: string; review_status: string }>(
+      `/admin/social/content-posts/${encodeURIComponent(postId)}`,
+      {
+        method: "PATCH",
+        token,
+        body: JSON.stringify({ review_status: reviewStatus }),
+      },
+    ),
+  publishToChannel: (token: string, postId: string) =>
+    apiFetch<{ id: string; result: Record<string, unknown> }>(
+      `/admin/social/content-posts/${encodeURIComponent(postId)}/publish-channel`,
+      { method: "POST", token },
+    ),
+  publishLog: (token: string, limit = 50) =>
+    apiFetch<{ items: AdminChannelPublishLogRow[] }>(
+      `/admin/social/publish-log?limit=${limit}`,
+      { token },
+    ),
+  integrations: (token: string) =>
+    apiFetch<{ integrations: AdminSocialIntegration[] }>(
+      "/admin/social/integrations",
+      { token },
+    ),
+  generateAsset: (token: string, postId: string) =>
+    apiFetch<{ id: string; asset: Record<string, unknown> }>(
+      `/admin/social/content-posts/${encodeURIComponent(postId)}/generate-asset`,
+      { method: "POST", token },
+    ),
+};
