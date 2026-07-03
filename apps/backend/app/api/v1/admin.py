@@ -1640,7 +1640,26 @@ async def create_admin_job(
     if body.source_platform:
         job_data["source_platform"] = body.source_platform
 
-    result = supabase.table("jobs").insert(job_data).execute()
+    try:
+        result = supabase.table("jobs").insert(job_data).execute()
+    except Exception as _db_exc:
+        # The fingerprint pre-check above only catches same-description
+        # duplicates. dedupe_key is GENERATED ALWAYS on (title, company,
+        # location) — a manual job duplicating an active listing with a
+        # different description violates idx_jobs_dedupe_key_active here.
+        # Same 409 contract as the PATCH handler below.
+        _msg = str(_db_exc).lower()
+        if "duplicate key" in _msg or "idx_jobs_dedupe_key_active" in _msg:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Duplicate active job listing: another active job already "
+                    "has the same title + company + location combination. "
+                    "Change one of those fields or deactivate the other "
+                    "listing first."
+                ),
+            )
+        raise
     if not result.data:
         raise HTTPException(status_code=500, detail="Failed to create job")
     job = result.data[0]
@@ -1848,11 +1867,13 @@ async def update_admin_job(
             supabase.table("jobs").update(update_payload).eq("id", job_id).execute()
         )
     except Exception as _db_exc:
-        # Belt-and-suspenders: if the DB trigger still recomputes dedupe_key
-        # and hits the partial unique index, surface a 409 instead of letting
-        # Uvicorn emit a bare text/plain 500 (which bypasses CORS middleware
-        # and makes the browser report a misleading "CORS error").
-        # Primary fix: migration 107 restricts the trigger to INSERT-only.
+        # dedupe_key is GENERATED ALWAYS (migration 169, canonicalising prod):
+        # it recomputes on UPDATE, so an edit landing on another active job's
+        # (title, company, location) triple violates idx_jobs_dedupe_key_active.
+        # This 409 is the intended contract for that collision — not a fallback.
+        # Without it Uvicorn emits a bare text/plain 500 that bypasses CORS
+        # middleware and shows up in browsers as a misleading "CORS error"
+        # (Sentry ZEDCV-BACKEND-1S).
         _msg = str(_db_exc).lower()
         if "duplicate key" in _msg or "idx_jobs_dedupe_key_active" in _msg:
             raise HTTPException(

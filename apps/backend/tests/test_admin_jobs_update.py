@@ -148,6 +148,8 @@ class _DQ:
             return _Result(data=copy.deepcopy(rows), count=len(rows))
 
         if self._op == "insert":
+            if self._t == "jobs" and self._p._raise_on_jobs_insert is not None:
+                raise self._p._raise_on_jobs_insert
             pls = self._pl if isinstance(self._pl, list) else [self._pl]
             ins = []
             for p in pls:
@@ -214,6 +216,7 @@ class _DS:
             "analytics_events": [],
         }
         self._raise_on_jobs_update: Exception | None = None
+        self._raise_on_jobs_insert: Exception | None = None
         self.storage = MagicMock()
         self.storage.from_ = MagicMock(return_value=MagicMock())
 
@@ -312,6 +315,7 @@ def _reset_db():
             "analytics_events": [],
         }
         _DS_INSTANCE._raise_on_jobs_update = None
+        _DS_INSTANCE._raise_on_jobs_insert = None
 
 
 def _jwt() -> str:
@@ -448,3 +452,65 @@ class TestPatchNoDedupeCollisionAfterMigration107:
             )
 
         assert r.status_code == 200, r.text
+
+
+class TestManualCreateDedupeKeyCollision:
+    """POST /admin/jobs/manual: the fingerprint pre-check only catches
+    same-description duplicates. A manual job duplicating an active listing
+    with a DIFFERENT description passes it, then violates
+    idx_jobs_dedupe_key_active (dedupe_key is GENERATED ALWAYS on
+    title|company|location, migration 169). The insert must surface 409,
+    not a bare 500."""
+
+    _BODY = {
+        "title": "Senior Engineer",
+        "company": "Acme Corp",
+        "location": "Lusaka",
+        "description": "A different description long enough to pass validation.",
+        "source": "manual",
+        "apply_email": "jobs@acme.com",
+    }
+
+    def test_manual_create_dedupe_collision_returns_409(self, dedupe_app):
+        _DS_INSTANCE._raise_on_jobs_insert = Exception(
+            "duplicate key value violates unique constraint "
+            '"idx_jobs_dedupe_key_active"'
+        )
+
+        with patch(
+            "app.api.v1.admin.generate_embedding",
+            new=AsyncMock(return_value=[0.0] * 768),
+        ):
+            r = dedupe_app.post(
+                "/api/v1/admin/jobs/manual", json=self._BODY, headers=_AH
+            )
+
+        assert r.status_code == 409, (
+            f"Expected 409 for dedupe collision, got {r.status_code}: {r.text}"
+        )
+        detail = r.json().get("detail", "").lower()
+        assert any(kw in detail for kw in ("duplicate", "title", "company", "location"))
+
+    def test_manual_create_non_dedupe_error_not_swallowed_as_409(self, dedupe_app):
+        _DS_INSTANCE._raise_on_jobs_insert = Exception("connection timeout")
+
+        with patch(
+            "app.api.v1.admin.generate_embedding",
+            new=AsyncMock(return_value=[0.0] * 768),
+        ):
+            r = dedupe_app.post(
+                "/api/v1/admin/jobs/manual", json=self._BODY, headers=_AH
+            )
+
+        assert r.status_code != 409, "Non-dedupe error must not return 409"
+
+    def test_manual_create_succeeds_without_collision(self, dedupe_app):
+        with patch(
+            "app.api.v1.admin.generate_embedding",
+            new=AsyncMock(return_value=[0.0] * 768),
+        ):
+            r = dedupe_app.post(
+                "/api/v1/admin/jobs/manual", json=self._BODY, headers=_AH
+            )
+
+        assert r.status_code == 201, r.text
