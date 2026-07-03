@@ -89,16 +89,18 @@ class TestAssertMatchDeliveryQuota:
 
 
 class TestRefreshEndpointQuota:
+    _QUOTA_SNAPSHOT = {
+        "matches_used": 14,
+        "credited_count": 14,
+        "matches_limit": 50,
+        "matches_unlimited": False,
+        "remaining_quota": 36,
+    }
+
     @patch(
         "app.api.v1.matches.build_match_quota_snapshot",
         new_callable=AsyncMock,
-        return_value={
-            "matches_used": 14,
-            "credited_count": 14,
-            "matches_limit": 50,
-            "matches_unlimited": False,
-            "remaining_quota": 36,
-        },
+        return_value=_QUOTA_SNAPSHOT,
     )
     @patch(
         "app.api.v1.matches.get_latest_batch_for_user",
@@ -108,7 +110,31 @@ class TestRefreshEndpointQuota:
     @patch(
         "app.api.v1.matches.fetch_cached_batch_matches",
         new_callable=AsyncMock,
-        return_value=[],
+        return_value=[
+            {
+                "id": "m1",
+                "job_id": "job-1",
+                "score": 61.0,
+                "vector_score": 30.0,
+                "skill_score": 16.0,
+                "bonus_score": 5.0,
+                "matched_skills": [],
+                "missing_skills": [],
+                "explanation": "fit",
+                "status": "new",
+                "created_at": "2026-05-22T10:00:00Z",
+                "jobs": {
+                    "id": "job-1",
+                    "title": "Analyst",
+                    "company": "Acme",
+                    "location": "Lusaka",
+                    "description": "x",
+                    "source": "manual",
+                    "posted_at": "2026-05-01T00:00:00Z",
+                    "is_active": True,
+                },
+            }
+        ],
     )
     @patch(
         "app.api.v1.matches.run_on_demand_match_for_user",
@@ -123,6 +149,7 @@ class TestRefreshEndpointQuota:
         client,
         auth_headers,
     ):
+        """Cached batch WITH rows is served as-is (no recompute)."""
         resp = client.post("/api/v1/matches/refresh", headers=auth_headers)
         assert resp.status_code == 200
         body = resp.json()
@@ -131,3 +158,47 @@ class TestRefreshEndpointQuota:
         assert body["matches_unlimited"] is False
         assert body["refresh_computing"] is False
         mock_on_demand.assert_not_called()
+
+    @patch(
+        "app.api.v1.matches.build_match_quota_snapshot",
+        new_callable=AsyncMock,
+        return_value=_QUOTA_SNAPSHOT,
+    )
+    @patch(
+        "app.api.v1.matches.get_latest_batch_for_user",
+        new_callable=AsyncMock,
+        return_value=("batch-x", "2026-05-22T10:00:00+00:00"),
+    )
+    @patch(
+        "app.api.v1.matches.fetch_cached_batch_matches",
+        new_callable=AsyncMock,
+        return_value=[],
+    )
+    @patch(
+        "app.api.v1.matches._primary_cv_id",
+        new_callable=AsyncMock,
+        return_value="cv-1",
+    )
+    @patch(
+        "app.api.v1.matches.run_on_demand_match_for_user",
+        new_callable=AsyncMock,
+    )
+    def test_refresh_recomputes_when_cached_batch_is_empty(
+        self,
+        mock_on_demand,
+        mock_cv,
+        mock_fetch,
+        mock_latest,
+        mock_quota,
+        client,
+        auth_headers,
+    ):
+        """Regression (2026-07-02): an existing-but-empty batch previously made
+        refresh a success-shaped no-op — the user stayed at zero matches while
+        the endpoint reported the queue was up to date. Empty cache must fall
+        through to the on-demand recompute."""
+        resp = client.post("/api/v1/matches/refresh", headers=auth_headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["refresh_computing"] is True
+        mock_on_demand.assert_awaited_once()

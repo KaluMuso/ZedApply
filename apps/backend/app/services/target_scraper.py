@@ -126,7 +126,12 @@ async def fetch_and_extract_tenders(company_name: str, url: str) -> list[dict[st
                 return result.get("tenders", [])
     except Exception as exc:
         logger.warning("Playwright fallback failed for %s: %s", url, exc)
-        return []
+    # Reached when the Playwright fallback rendered an empty page or found
+    # nothing — an implicit None here previously crashed the whole batch
+    # (len(None) in trigger_scrape_targets).
+    return []
+
+
 async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, str]]:
     # 1. Try standard HTTP fetch first
     html_text = ""
@@ -178,7 +183,8 @@ async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, 
                 return result.get("jobs", [])
     except Exception as exc:
         logger.warning("Playwright fallback failed for %s: %s", url, exc)
-        return []
+    # Same implicit-None guard as fetch_and_extract_tenders.
+    return []
 
 
 async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
@@ -208,18 +214,43 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
         url = target["url"]
         target_type = target.get("target_type", "jobs")
 
-        if target_type == "tenders":
-            items = await fetch_and_extract_tenders(company_name, url)
-        else:
-            items = await fetch_and_extract_jobs(company_name, url)
-        
+        # One bad target must not abort the whole batch: before this guard a
+        # single crash (e.g. the JS-heavy Standard Bank/StanChart targets)
+        # 500'd the run and left every remaining target unscraped.
+        try:
+            if target_type == "tenders":
+                items = await fetch_and_extract_tenders(company_name, url)
+            else:
+                items = await fetch_and_extract_jobs(company_name, url)
+        except Exception:
+            logger.exception(
+                "scrape target failed company=%s url=%s", company_name, url
+            )
+            # Stamp last_scraped_at so a poison target doesn't stay
+            # permanently due and re-crash at the top of every run.
+            supabase.table("scrape_targets").update(
+                {"last_scraped_at": now.isoformat()}
+            ).eq("id", target_id).execute()
+            results.append({
+                "company_name": company_name,
+                "target_type": target_type,
+                "items_found": 0,
+                "new_inserted": 0,
+                "error": "scrape_failed",
+            })
+            continue
+
         new_inserted = 0
         from urllib.parse import urlparse
-        
-        for item in items:
-            title = item.get("title", "").strip()
-            apply_url = item.get("apply_url", "").strip()
-            
+
+        for item in items or []:
+            try:
+                title = item.get("title", "").strip()
+                apply_url = item.get("apply_url", "").strip()
+            except AttributeError:
+                logger.warning("scrape target %s returned malformed item: %r", company_name, item)
+                continue
+
             if not title or not apply_url:
                 continue
 
@@ -291,7 +322,7 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
         results.append({
             "company_name": company_name,
             "target_type": target_type,
-            "items_found": len(items),
+            "items_found": len(items or []),
             "new_inserted": new_inserted
         })
 

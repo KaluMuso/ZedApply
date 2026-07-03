@@ -39,8 +39,8 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.INGEST_API_KEY }}"
+              "name": "X-INGEST-API-KEY",
+              "value": "={{ $env.INGEST_API_KEY }}"
             }
           ]
         },
@@ -73,8 +73,8 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.INGEST_API_KEY }}"
+              "name": "X-INGEST-API-KEY",
+              "value": "={{ $env.INGEST_API_KEY }}"
             }
           ]
         },

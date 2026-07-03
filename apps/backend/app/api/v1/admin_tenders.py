@@ -363,17 +363,28 @@ async def scrape_source(
         
     errors = []
     pdf_links = []
-    
+
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
+        async with httpx.AsyncClient(
+            follow_redirects=True,
+            timeout=30,
+            # Zambian gov/parastatal sites commonly 403 the default httpx UA.
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (compatible; ZedApplyTenderBot/1.0; "
+                    "+https://www.zedapply.com)"
+                ),
+                "Accept": "text/html,application/xhtml+xml",
+            },
+        ) as client:
             resp = await client.get(tender_url)
             resp.raise_for_status()
             html = resp.text
-            
+
             # Simple regex to find PDF links
             # We look for href="..." ending with .pdf (case insensitive)
             matches = re.findall(r'href=[\'"]([^\'"]+\.pdf)[\'"]', html, re.IGNORECASE)
-            
+
             for link in matches:
                 # Handle relative links
                 if link.startswith("http"):
@@ -387,9 +398,20 @@ async def scrape_source(
                     # just append to tender_url
                     base = tender_url.rstrip("/")
                     pdf_links.append(f"{base}/{link}")
-                    
-            # Remove duplicates
-            pdf_links = list(set(pdf_links))
+
+            # Remove duplicates, then keep only plausibly tender-related PDFs.
+            # Before this filter, any stray PDF on the page (stats bulletins,
+            # annual reports) was downloaded and LLM-processed for EVERY
+            # source sharing the page — 46 sources point at the ZPPA portal,
+            # so one bad footer link failed 46 times per run.
+            pdf_links = sorted(set(pdf_links))
+            keywords = ("tender", "procure", "bid", "rfq", "rfp", "eoi", "invitation")
+            keyword_links = [
+                link for link in pdf_links if any(k in link.lower() for k in keywords)
+            ]
+            if keyword_links:
+                pdf_links = keyword_links
+            pdf_links = pdf_links[:10]
     except Exception as exc:
         logger.error(f"Failed to scrape HTML from {tender_url}: {exc}")
         errors.append(f"Failed to fetch source HTML: {exc}")
@@ -457,7 +479,9 @@ async def scrape_source(
 class ActiveSourceInfo(BaseModel):
     id: str
     tender_url: str
-    priority_score: int
+    # Nullable in the DB (migration 127); a single NULL row must not 500 the
+    # whole active-sources list that the n8n tender pipeline depends on.
+    priority_score: int | None = None
 
 @router.get("/procurement-sources/active", response_model=list[ActiveSourceInfo])
 async def list_active_procurement_sources(

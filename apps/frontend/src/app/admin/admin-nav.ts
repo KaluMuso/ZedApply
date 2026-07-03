@@ -10,6 +10,7 @@ export type AdminSection =
   | "bwana"
   | "faqs"
   | "legal"
+  | "social"
   | "scrape-targets"
   | "data-ingest"
   | "referrals"
@@ -87,6 +88,12 @@ export const ADMIN_NAV: {
     label: "Legal Docs",
     description: "Edit privacy, terms, cookies, and refund pages",
     href: "/admin/legal",
+  },
+  {
+    slug: "social",
+    label: "Social",
+    description: "Content queue, channel publishing, and asset generation",
+    href: "/admin/social",
   },
   {
     slug: "scrape-targets",
