@@ -19,7 +19,7 @@ from app.services.notification_queue.constants import (
     STATUS_PROCESSING,
     STATUS_SENT,
 )
-from app.services.notification_queue.waha_client import waha_send_text
+from app.services.notification_queue.waha_client import waha_send_image, waha_send_text
 
 logger = logging.getLogger(__name__)
 
@@ -194,10 +194,19 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
         from app.services.whatsapp import ensure_session_started
 
         await ensure_session_started(timeout_seconds=20)
-        response = await waha_send_text(
-            chat_id=row["destination"],
-            text=row["body"],
-        )
+        image_url = (row.get("metadata") or {}).get("image_url")
+        if image_url:
+            # Image message with the body as the caption (job/countdown card).
+            response = await waha_send_image(
+                chat_id=row["destination"],
+                image_url=str(image_url),
+                caption=row["body"],
+            )
+        else:
+            response = await waha_send_text(
+                chat_id=row["destination"],
+                text=row["body"],
+            )
         waha_id = _extract_waha_message_id(response) or f"queue:{queue_id}"
         sent_at = _iso(_utcnow())
         supabase.table("notification_queue").update(

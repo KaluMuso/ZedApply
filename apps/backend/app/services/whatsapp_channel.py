@@ -23,8 +23,14 @@ def normalize_channel_chat_id(channel_id: str) -> str:
     return f"{raw}@newsletter"
 
 
-async def send_whatsapp_channel_message(channel_id: str, text: str) -> dict:
-    """Publish text to a WhatsApp Channel via the central notification queue."""
+async def send_whatsapp_channel_message(
+    channel_id: str, text: str, image_url: str | None = None
+) -> dict:
+    """Publish to a WhatsApp Channel via the central notification queue.
+
+    When ``image_url`` is set, the queue dispatches a WAHA image message with
+    ``text`` as the caption (the branded job/countdown card); otherwise text.
+    """
     settings = get_settings()
     chat_id = normalize_channel_chat_id(channel_id)
     if not chat_id:
@@ -39,6 +45,7 @@ async def send_whatsapp_channel_message(channel_id: str, text: str) -> dict:
         body=text,
         message_type="channel_publish",
         priority=40,
+        metadata={"image_url": image_url} if image_url else None,
     )
     return await wait_for_queue_delivery(supabase, queue_id, timeout_seconds=60.0)
 
