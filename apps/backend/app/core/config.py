@@ -231,6 +231,16 @@ class Settings(BaseSettings):
     seedance_base_url: str = "https://ark.ap-southeast.bytepluses.com/api/v3"
     seedance_model: str = "seedance-1-0-lite-t2v"
 
+    # Facebook Page + Instagram publishing via the Graph API. Optional and
+    # best-effort: unset -> those channels report disabled and are skipped.
+    # Instagram requires facebook_page_access_token + a linked IG business id
+    # and a public image URL (the social-cards bucket provides one).
+    social_graph_enabled: bool = True  # kill switch
+    facebook_page_id: str = ""
+    facebook_page_access_token: str = ""
+    instagram_business_id: str = ""
+    graph_api_version: str = "v21.0"
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
     @field_validator("admin_alert_phone", mode="before")

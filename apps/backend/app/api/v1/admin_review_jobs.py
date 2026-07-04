@@ -1,6 +1,7 @@
 """Admin review queue for jobs missing apply path or deadline (Track 4e)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from datetime import datetime, timezone
@@ -276,6 +277,25 @@ async def update_review_job(
     result = supabase.table("jobs").update(patch).eq("id", job_id).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Job not found")
+
+    # A job approved out of the review queue was never posted to the channel
+    # (the inline post at ingest is skipped while is_review_required). Post it
+    # once now — deduped against the new_job log so re-approval can't repost.
+    if can_publish:
+        try:
+            from app.services.channel_publisher import (
+                _already_published,
+                publish_job_to_channels,
+            )
+
+            if not await _already_published(supabase, str(job_id), "new_job"):
+                asyncio.get_running_loop().create_task(
+                    publish_job_to_channels(supabase, str(job_id))
+                )
+        except Exception:
+            logger.debug(
+                "approval channel publish failed job=%s", job_id, exc_info=True
+            )
     return {"id": job_id, "is_active": can_publish, "is_review_required": not can_publish}
 
 

@@ -22,6 +22,7 @@ from app.services.content_channel_publisher import (
 )
 from app.services.content_post_metadata import merge_content_post_metadata
 from app.services.job_card_renderer import local_card_status, render_job_card_local
+from app.services.social_graph_publisher import social_graph_status
 from app.services.seedance_api import (
     create_video_task,
     get_video_task,
@@ -145,7 +146,12 @@ async def publish_log(
 @router.get("/integrations")
 async def integrations_status():
     return {
-        "integrations": [canva_status(), seedance_status(), local_card_status()]
+        "integrations": [
+            canva_status(),
+            seedance_status(),
+            local_card_status(),
+            social_graph_status(),
+        ]
     }
 
 

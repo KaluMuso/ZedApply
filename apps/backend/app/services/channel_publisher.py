@@ -10,6 +10,12 @@ from supabase import Client
 
 from app.core.config import get_settings
 from app.services.automation_metrics import record_automation_failure, record_automation_success
+from app.services.social_graph_publisher import (
+    facebook_enabled,
+    instagram_enabled,
+    publish_to_facebook_page,
+    publish_to_instagram,
+)
 from app.services.whatsapp_channel import send_whatsapp_channel_message
 
 logger = logging.getLogger(__name__)
@@ -114,8 +120,13 @@ async def publish_text_to_channels(
     *,
     job_id: str | None = None,
     publish_kind: str = "new_job",
+    image_url: str | None = None,
 ) -> dict[str, bool]:
-    """Publish to WA Channel + optional Facebook webhook; log + metrics."""
+    """Publish to WA Channel + optional Facebook Page/Group + Instagram.
+
+    ``image_url`` (a public social-cards URL) is attached to the Facebook Page
+    post and is required for Instagram; WhatsApp stays text-only.
+    """
     settings = get_settings()
     results: dict[str, bool] = {"whatsapp_channel": False, "facebook_group": False}
 
@@ -156,6 +167,32 @@ async def publish_text_to_channels(
             error=None if fb_ok else "webhook_failed",
         )
 
+    if facebook_enabled():
+        page_ok = await publish_to_facebook_page(text, image_url)
+        results["facebook_page"] = page_ok
+        await _log_publish(
+            supabase,
+            job_id=job_id,
+            channel="facebook_page",
+            publish_kind=publish_kind,
+            success=page_ok,
+            text=text,
+            error=None if page_ok else "graph_failed",
+        )
+
+    if instagram_enabled() and image_url:
+        ig_ok = await publish_to_instagram(image_url, text)
+        results["instagram"] = ig_ok
+        await _log_publish(
+            supabase,
+            job_id=job_id,
+            channel="instagram",
+            publish_kind=publish_kind,
+            success=ig_ok,
+            text=text,
+            error=None if ig_ok else "graph_failed",
+        )
+
     if any(results.values()):
         record_automation_success(supabase, METRIC)
     return results
@@ -169,7 +206,12 @@ async def publish_job_to_channels(
 ) -> dict[str, bool]:
     """Load job row and publish if active + public."""
     settings = get_settings()
-    if not settings.whatsapp_channel_publish_enabled and not settings.facebook_group_webhook_url:
+    if not (
+        settings.whatsapp_channel_publish_enabled
+        or settings.facebook_group_webhook_url
+        or facebook_enabled()
+        or instagram_enabled()
+    ):
         return {}
 
     res = (
@@ -188,9 +230,37 @@ async def publish_job_to_channels(
     if not job.get("is_active") or job.get("is_review_required"):
         return {}
 
+    # Only render a branded card when a card-consuming channel (FB/IG) is on —
+    # WhatsApp posts stay text-only, so skip the render+upload otherwise.
+    image_url = None
+    if facebook_enabled() or instagram_enabled():
+        salary_bits = [
+            _format_kwacha(int(job[k]))
+            for k in ("salary_min", "salary_max")
+            if job.get(k)
+        ]
+        try:
+            from app.services.job_card_renderer import render_job_card_local
+
+            card = await render_job_card_local(
+                {
+                    "title": str(job.get("title") or ""),
+                    "company": str(job.get("company") or ""),
+                    "salary": " – ".join(salary_bits),
+                    "location": str(job.get("location") or ""),
+                    "deadline": str(job.get("closing_date") or ""),
+                    "category": "New Job",
+                },
+                supabase,
+                slug=str(job_id),
+            )
+            image_url = card.get("design_url")
+        except Exception:
+            logger.warning("job card render failed job=%s", job_id, exc_info=True)
+
     text = format_new_job_channel_post(job)
     return await publish_text_to_channels(
-        supabase, text, job_id=job_id, publish_kind=publish_kind
+        supabase, text, job_id=job_id, publish_kind=publish_kind, image_url=image_url
     )
 
 
@@ -263,8 +333,26 @@ async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
                 f"{job.get('title')} at {job.get('company')}\n"
                 f"👉 {_job_url(jid)}"
             )
+            image_url = None
+            if facebook_enabled() or instagram_enabled():
+                try:
+                    from app.services.social_cards import render_countdown_card
+
+                    card = await render_countdown_card(
+                        {
+                            "days": str(days),
+                            "title": str(job.get("title") or ""),
+                            "company": str(job.get("company") or ""),
+                            "closing_date": str(job.get("closing_date") or ""),
+                        },
+                        supabase,
+                        slug=jid,
+                    )
+                    image_url = card.get("design_url")
+                except Exception:
+                    logger.warning("countdown render failed job=%s", jid, exc_info=True)
             res = await publish_text_to_channels(
-                supabase, text, job_id=jid, publish_kind=kind
+                supabase, text, job_id=jid, publish_kind=kind, image_url=image_url
             )
             if any(res.values()):
                 sent += 1

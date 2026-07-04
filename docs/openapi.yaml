@@ -9367,8 +9367,9 @@ paths:
       tags:
       - Admin Social
       summary: Integrations Status
-      description: Configuration state of the Canva, Seedance, and always-on local
-        card-renderer asset integrations.
+      description: Configuration state of the Canva, Seedance, always-on local
+        card-renderer, and Meta Graph (Facebook Page + Instagram) asset
+        integrations.
       operationId: integrations_status_api_v1_admin_social_integrations_get
       responses:
         '200':
