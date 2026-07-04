@@ -20,6 +20,33 @@ def _iso_days_ago(days: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
 
 
+def _published_behavioral_today(supabase: Client) -> bool:
+    """True if a behavioral post already went out today.
+
+    The auto-publish cron fires every 5 minutes; behavioral market-insight
+    posts should go out once per day, so this gates re-publishing.
+    """
+    try:
+        start = (
+            datetime.now(timezone.utc)
+            .replace(hour=0, minute=0, second=0, microsecond=0)
+            .isoformat()
+        )
+        res = (
+            supabase.table("channel_publish_log")
+            .select("id")
+            .eq("publish_kind", "behavioral")
+            .eq("success", True)
+            .gte("published_at", start)
+            .limit(1)
+            .execute()
+        )
+        return bool(res.data)
+    except Exception:
+        logger.warning("behavioral once-per-day check failed", exc_info=True)
+        return False
+
+
 async def _applicant_counts_by_job(
     supabase: Client, *, since: str, limit: int = 20
 ) -> list[dict[str, Any]]:
@@ -186,6 +213,18 @@ async def run_behavioral_content_engine(supabase: Client) -> dict[str, int]:
     posts: list[str] = data.get("posts") or []
     if not posts and data.get("social_hooks"):
         posts = list(data["social_hooks"])
+
+    # Once-per-day gate — the auto-publish cron runs every 5 minutes.
+    if settings.behavioral_content_auto_publish and _published_behavioral_today(
+        supabase
+    ):
+        return {
+            "published": 0,
+            "failed": 0,
+            "skipped": len(posts),
+            "hooks": len(data.get("social_hooks") or []),
+            "reason": "already_published_today",
+        }
 
     for text in posts[:5]:
         if not text.strip():
