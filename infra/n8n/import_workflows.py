@@ -91,7 +91,7 @@ class N8nClient:
             query: dict[str, str] = {"limit": "250"}
             if cursor:
                 query["cursor"] = cursor
-            payload = self.request("GET", f"/rest/workflows?{urllib.parse.urlencode(query)}")
+            payload = self.request("GET", f"/api/v1/workflows?{urllib.parse.urlencode(query)}")
             rows: list[dict[str, Any]]
             next_cursor: str | None = None
             if isinstance(payload, dict):
@@ -112,16 +112,16 @@ class N8nClient:
         return by_name
 
     def create_workflow(self, body: dict[str, Any]) -> str:
-        payload = self.request("POST", "/rest/workflows", body)
+        payload = self.request("POST", "/api/v1/workflows", body)
         if not isinstance(payload, dict) or not payload.get("id"):
-            raise N8nSyncError("POST /rest/workflows did not return an id")
+            raise N8nSyncError("POST /api/v1/workflows did not return an id")
         return str(payload["id"])
 
     def update_workflow(self, workflow_id: str, body: dict[str, Any]) -> None:
-        self.request("PATCH", f"/rest/workflows/{workflow_id}", body)
+        self.request("PUT", f"/api/v1/workflows/{workflow_id}", body)
 
     def activate_workflow(self, workflow_id: str) -> None:
-        self.request("POST", f"/rest/workflows/{workflow_id}/activate")
+        self.request("POST", f"/api/v1/workflows/{workflow_id}/activate")
 
 
 def _create_payload(workflow: dict[str, Any]) -> dict[str, Any]:
@@ -136,8 +136,11 @@ def _create_payload(workflow: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _patch_payload(workflow: dict[str, Any]) -> dict[str, Any]:
+def _update_payload(workflow: dict[str, Any]) -> dict[str, Any]:
+    # PUT /api/v1/workflows/{id} requires the full object (name included) and
+    # rejects the read-only `active` field — activation is a separate call.
     return {
+        "name": workflow["name"],
         "nodes": workflow["nodes"],
         "connections": workflow["connections"],
         "settings": workflow.get("settings", {}),
@@ -172,7 +175,7 @@ def sync_workflows(client: N8nClient, workflow_dir: Path = N8N_DIR) -> dict[str,
             activate = workflow.get("active_on_import") is True
             existing_id = existing_by_name.get(name)
             if existing_id:
-                client.update_workflow(existing_id, _patch_payload(workflow))
+                client.update_workflow(existing_id, _update_payload(workflow))
                 workflow_id = existing_id
                 counts["updated"] += 1
             else:
@@ -198,7 +201,7 @@ def main() -> int:
         client = N8nClient(base_url, api_key, timeout_s)
         counts = sync_workflows(client)
     except N8nSyncError as exc:
-        print(f"n8n sync: imported=0 updated=0 activated=0 skipped=0 errors=1", file=sys.stderr)
+        print("n8n sync: imported=0 updated=0 activated=0 skipped=0 errors=1", file=sys.stderr)
         print(f"fatal: {exc}", file=sys.stderr)
         return 1
 

@@ -1,5 +1,5 @@
 {
-  "name": "Zed CV - CV Email Intake (apply@)",
+  "name": "Zed CV - CV Email Intake (info@)",
   "nodes": [
     {
       "parameters": {
@@ -8,11 +8,11 @@
         "format": "resolved",
         "options": { "allowUnauthorizedCerts": false }
       },
-      "name": "IMAP: apply@vergeo.company",
+      "name": "IMAP: info@vergeo.company",
       "type": "n8n-nodes-base.emailReadImap",
       "typeVersion": 2,
       "position": [240, 300],
-      "credentials": { "imap": { "id": "REPLACE_WITH_IMAP_CRED_ID", "name": "apply@ inbox" } }
+      "credentials": { "imap": { "id": "REPLACE_WITH_IMAP_CRED_ID", "name": "info@ inbox" } }
     },
     {
       "parameters": {
@@ -71,7 +71,7 @@
     }
   ],
   "connections": {
-    "IMAP: apply@vergeo.company": {
+    "IMAP: info@vergeo.company": {
       "main": [[{ "node": "Has attachment?", "type": "main", "index": 0 }]]
     },
     "Has attachment?": {
@@ -80,6 +80,6 @@
   },
   "settings": {},
   "meta": {
-    "description": "F6 CV intake: watch the apply@ inbox, forward the first attachment to POST /api/v1/intake/cv with the sender's email. The backend resolves the existing user, parses+matches the CV, and sends the WhatsApp 'your matches are in' congratulations. Env: FASTAPI_URL, INGEST_API_KEY. The 'file' part must carry the attachment binary; n8n names the first attachment 'attachment_0' when format=resolved."
+    "description": "F6 CV intake: watch the info@vergeo.company inbox (via Gmail IMAP on vergeosales@gmail.com, which info@ forwards to), forward the first attachment to POST /api/v1/intake/cv with the sender's email. The backend resolves the existing user, parses+matches the CV, and sends the WhatsApp 'your matches are in' congratulations. Env: FASTAPI_URL, INGEST_API_KEY. The 'file' part must carry the attachment binary; n8n names the first attachment 'attachment_0' when format=resolved. MANUAL: this export lives under infra/n8n/manual/ and is NOT auto-synced by CI (it carries an n8n IMAP credential that a node PATCH would clobber). Manage it in the n8n UI: attach the IMAP credential, then activate."
   }
 }

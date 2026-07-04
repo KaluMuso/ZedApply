@@ -602,3 +602,17 @@ Workflows are matched by NAME and imported/updated as inactive unless the
 JSON sets `"active_on_import": true`. The sync never deactivates a live
 workflow. Secrets were first configured 2026-07-04 — runs before that date
 failed with "N8N_URL environment variable is required".
+
+### `manual/` — credential-bearing workflows (NOT auto-synced)
+
+The importer PATCHes each matched workflow's `nodes` wholesale, so any node
+that references an n8n **credential** (rather than an `$env` header) would have
+its credential reference overwritten by the export's placeholder on every sync,
+breaking the live workflow. Every top-level export authenticates via `$env`
+for exactly this reason.
+
+`cv_email_intake.json` is the exception — IMAP requires a stored credential —
+so it lives in `infra/n8n/manual/`, which the top-level `*.json` glob does not
+descend into. These exports are documentation/templates only; manage them in
+the n8n UI: **Import from File**, attach the credential, then activate. Do not
+move them back to the top level unless you first remove the credential node.
