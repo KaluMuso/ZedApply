@@ -44,6 +44,28 @@ def _has_apply_path(
     )
 
 
+# Content-quality gates: jobs below these floors publish (when they have an
+# apply path) but land in the admin review queue instead of sailing through.
+MIN_SKILLS_COUNT = 3
+QUALITY_REVIEW_REASONS: frozenset[str] = frozenset(
+    {"thin_content", "insufficient_skills"}
+)
+
+
+def _quality_reasons(
+    description: str | None,
+    skills_count: int | None,
+) -> list[str]:
+    from app.services.job_quality import THIN_DESCRIPTION_THRESHOLD
+
+    reasons: list[str] = []
+    if description is not None and len(description.strip()) < THIN_DESCRIPTION_THRESHOLD:
+        reasons.append("thin_content")
+    if skills_count is not None and skills_count < MIN_SKILLS_COUNT:
+        reasons.append("insufficient_skills")
+    return reasons
+
+
 def compute_review_state(
     *,
     apply_url: str | None,
@@ -53,8 +75,14 @@ def compute_review_state(
     application_instructions: str | None = None,
     instructions_have_contact: bool = False,
     admin_published: bool | None = None,
+    description: str | None = None,
+    skills_count: int | None = None,
 ) -> ReviewState:
-    """Apply Track 4e visibility rules for ingest and admin promote."""
+    """Apply Track 4e visibility rules for ingest and admin promote.
+
+    ``description``/``skills_count`` are opt-in quality gates: ``None`` means
+    "not evaluated" so callers that never scrape content keep legacy behavior.
+    """
     has_instruction_contact = instructions_have_contact or instructions_text_has_contact(
         application_instructions
     )
@@ -70,16 +98,31 @@ def compute_review_state(
         reasons.append("no_apply_path")
     if not has_deadline:
         reasons.append("no_deadline")
+    quality = _quality_reasons(description, skills_count)
 
-    if not reasons:
+    if not reasons and not quality:
         return ReviewState()
 
+    if not reasons:
+        # Quality-only failure: the job is publishable (apply path + deadline
+        # present) so it stays live, but is queued for an admin content pass.
+        return ReviewState(
+            is_active=True,
+            is_review_required=True,
+            review_reason=quality[0],
+            admin_review_reason=",".join(quality),
+        )
+
+    # Legacy reasons keep their exact review_reason encoding — admin presets
+    # and auto-dismiss match on these values. Quality tokens ride along in
+    # the admin_review_reason CSV.
     review_reason = "both" if len(reasons) == 2 else reasons[0]
     legacy = {
         "no_apply_path": "missing_apply_link,missing_contact",
         "no_deadline": "missing_deadline",
         "both": "missing_apply_link,missing_contact,missing_deadline",
     }[review_reason]
+    admin_reason = ",".join([legacy, *quality]) if quality else legacy
 
     from app.services.job_publication import compute_contact_is_active
 
@@ -93,7 +136,7 @@ def compute_review_state(
         is_active=is_active,
         is_review_required=True,
         review_reason=review_reason,
-        admin_review_reason=legacy,
+        admin_review_reason=admin_reason,
     )
 
 

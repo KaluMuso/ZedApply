@@ -6126,7 +6126,11 @@ paths:
       tags:
       - Admin
       summary: List Review Jobs
-      description: Jobs pending review (is_review_required), newest first.
+      description: 'Jobs pending review (is_review_required), newest first. Row
+        `reasons` merge review_reason and admin_review_reason tokens; besides the
+        legacy apply-path/deadline tokens, content-quality gates emit
+        `thin_content` (description under 300 chars) and `insufficient_skills`
+        (fewer than 3 skills).'
       operationId: list_review_jobs_api_v1_admin_review_jobs_get
       security:
       - HTTPBearer: []

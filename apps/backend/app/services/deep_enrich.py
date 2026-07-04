@@ -443,6 +443,9 @@ def _role_to_job_patch(
         instructions_have_contact=instructions_text_has_contact(
             patch.get("application_instructions")
         ),
+        # Post-enrichment description so a successful enrich clears
+        # thin_content instead of silently keeping (or wiping) the flag.
+        description=description,
     )
     apply_review_state_to_row(patch, review)
     apply_contact_activation(patch)
