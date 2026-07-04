@@ -90,18 +90,46 @@ def test_unmatched_workflow_skipped_not_created(tmp_path: Path) -> None:
     assert counts["imported"] == 0
 
 
-def test_request_wraps_timeout_as_syncerror() -> None:
-    # A read timeout must become a catchable N8nSyncError, not an uncaught
-    # crash that aborts the whole sync run.
+def test_request_wraps_persistent_timeout_as_syncerror() -> None:
+    # A persistent read timeout must become a catchable N8nSyncError (after
+    # retries), not an uncaught crash that aborts the whole sync run.
     import pytest
     from unittest.mock import patch
 
     client = iw.N8nClient("https://n8n.example", "k", 1)
-    with patch.object(
+    with patch.object(iw.time, "sleep"), patch.object(
         iw.urllib.request, "urlopen", side_effect=TimeoutError("read timed out")
     ):
         with pytest.raises(iw.N8nSyncError):
             client.request("GET", "/api/v1/workflows")
+
+
+def test_request_retries_transient_timeout_then_succeeds() -> None:
+    # Two timeouts then a good response -> request recovers instead of failing.
+    from unittest.mock import MagicMock, patch
+
+    def _ok_response():
+        resp = MagicMock()
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        resp.read.return_value = b'{"data": [], "nextCursor": null}'
+        return resp
+
+    calls = {"n": 0}
+
+    def _flaky(req, timeout=None):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise TimeoutError("read timed out")
+        return _ok_response()
+
+    client = iw.N8nClient("https://n8n.example", "k", 1)
+    with patch.object(iw.time, "sleep"), patch.object(
+        iw.urllib.request, "urlopen", side_effect=_flaky
+    ):
+        result = client.request("GET", "/api/v1/workflows")
+    assert result == {"data": [], "nextCursor": None}
+    assert calls["n"] == 3
 
 
 def test_one_bad_workflow_does_not_abort_others(tmp_path: Path) -> None:
