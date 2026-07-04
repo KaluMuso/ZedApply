@@ -152,23 +152,40 @@ async def fetch_delivered_match_rows(
     min_score: float = 50.0,
     limit: int = 50,
     batch_run_id: str | None = None,
+    include_archived: bool = False,
 ) -> list[dict[str, Any]]:
-    """Matches delivered this billing period (credited_at set), tier-gated."""
-    period_start = await _billing_period_start(user_id, supabase)
+    """Delivered matches (credited_at set) whose job is still accepting
+    applications. Crediting stays month-scoped for quota purposes, but a
+    delivered match remains visible until its job closes (plus the standard
+    grace window) — not only for the calendar month it was credited in."""
+    from app.services.job_visibility import include_in_default_feed
+
+    # Fetch a wider window so closed-job matches don't starve open ones
+    # out of the score-ordered page before the visibility filter runs.
+    window = limit if include_archived else max(limit, min(limit * 3, 300))
     query = (
         supabase.table("matches")
         .select("*, jobs(*, companies(slug))")
         .eq("user_id", user_id)
         .in_("status", list(_MATCH_ACTIVE_STATUSES))
-        .gte("credited_at", period_start.isoformat())
+        .not_.is_("credited_at", "null")
         .gte("score", min_score)
         .order("score", desc=True)
-        .limit(limit)
+        .limit(window)
     )
     if batch_run_id:
         query = query.eq("batch_run_id", batch_run_id)
     result = query.execute()
-    return list(result.data or [])
+    rows = list(result.data or [])
+    if include_archived:
+        return rows[:limit]
+    visible = [
+        row
+        for row in rows
+        if isinstance(row.get("jobs"), dict)
+        and include_in_default_feed(row["jobs"], include_archived=False)
+    ]
+    return visible[:limit]
 
 
 async def get_credited_match_count(

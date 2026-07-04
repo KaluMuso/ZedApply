@@ -49,6 +49,80 @@ async def test_match_rpc_limit_zero_when_no_remaining():
 
 
 @pytest.mark.asyncio
+async def test_fetch_delivered_keeps_prior_month_credits_while_job_open():
+    """A match credited in a previous month stays visible while its job is
+    still open — the month window only governs quota, not display."""
+    supabase = MemorySupabase(
+        {
+            "matches": [
+                {
+                    "id": "m-old",
+                    "user_id": "u1",
+                    "job_id": "j-old",
+                    "score": 90,
+                    "status": "new",
+                    "credited_at": "2026-06-23T20:36:59+00:00",
+                    "jobs": {"id": "j-old", "title": "June role", "is_active": True},
+                },
+                {
+                    "id": "m-new",
+                    "user_id": "u1",
+                    "job_id": "j-new",
+                    "score": 80,
+                    "status": "new",
+                    "credited_at": "2026-07-02T22:00:27+00:00",
+                    "jobs": {"id": "j-new", "title": "July role", "is_active": True},
+                },
+            ],
+            "subscriptions": [{"user_id": "u1", "tier": "super_standard", "status": "active"}],
+        }
+    )
+    rows = await fetch_delivered_match_rows("u1", supabase, min_score=50, limit=50)
+    assert {r["job_id"] for r in rows} == {"j-old", "j-new"}
+
+
+@pytest.mark.asyncio
+async def test_fetch_delivered_excludes_matches_for_archived_jobs():
+    supabase = MemorySupabase(
+        {
+            "matches": [
+                {
+                    "id": "m-open",
+                    "user_id": "u1",
+                    "job_id": "j-open",
+                    "score": 90,
+                    "status": "new",
+                    "credited_at": "2026-06-01T00:00:00+00:00",
+                    "jobs": {"id": "j-open", "title": "Open", "is_active": True},
+                },
+                {
+                    "id": "m-closed",
+                    "user_id": "u1",
+                    "job_id": "j-closed",
+                    "score": 95,
+                    "status": "new",
+                    "credited_at": "2026-06-01T00:00:00+00:00",
+                    "jobs": {
+                        "id": "j-closed",
+                        "title": "Long closed",
+                        "is_active": False,
+                        "closing_date": "2026-01-31",
+                    },
+                },
+            ],
+            "subscriptions": [],
+        }
+    )
+    rows = await fetch_delivered_match_rows("u1", supabase, min_score=50, limit=50)
+    assert {r["job_id"] for r in rows} == {"j-open"}
+
+    rows_with_archived = await fetch_delivered_match_rows(
+        "u1", supabase, min_score=50, limit=50, include_archived=True
+    )
+    assert {r["job_id"] for r in rows_with_archived} == {"j-open", "j-closed"}
+
+
+@pytest.mark.asyncio
 async def test_fetch_delivered_excludes_uncredited_rows():
     now = datetime.now(timezone.utc)
     supabase = MemorySupabase(
