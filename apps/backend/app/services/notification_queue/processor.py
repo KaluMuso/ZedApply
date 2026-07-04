@@ -190,9 +190,12 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
     row = claimed
 
     attempt_number = int(row.get("attempt_count") or 0) + 1
-    try:
-        from app.services.whatsapp import ensure_session_started
+    from app.services.whatsapp import ensure_session_started
 
+    # The SEND is wrapped on its own — a bookkeeping error AFTER a successful
+    # send must never fall into the failure handler (that would reschedule and
+    # re-send the message, or false dead-letter it).
+    try:
         await ensure_session_started(timeout_seconds=20)
         image_url = (row.get("metadata") or {}).get("image_url")
         if image_url:
@@ -207,34 +210,6 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
                 chat_id=row["destination"],
                 text=row["body"],
             )
-        waha_id = _extract_waha_message_id(response) or f"queue:{queue_id}"
-        sent_at = _iso(_utcnow())
-        supabase.table("notification_queue").update(
-            {
-                "status": STATUS_SENT,
-                "attempt_count": attempt_number,
-                "waha_message_id": waha_id,
-                "sent_at": sent_at,
-                "last_error": None,
-                "updated_at": sent_at,
-            }
-        ).eq("id", queue_id).execute()
-        await _record_attempt(
-            supabase,
-            queue_id=queue_id,
-            attempt_number=attempt_number,
-            status="success",
-            waha_response=response,
-        )
-        await _record_receipt(
-            supabase,
-            queue_id=queue_id,
-            user_id=row.get("user_id"),
-            waha_message_id=waha_id,
-            status=RECEIPT_SENT,
-            raw_payload=response,
-        )
-        return {"status": "sent", "queue_id": queue_id, "waha_message_id": waha_id}
     except Exception as exc:
         error = str(exc)
         retryable = is_retryable_delivery_error(exc)
@@ -268,6 +243,49 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
             "error": error,
         }
 
+    # Delivered. Mark SENT first, then record attempt/receipt best-effort —
+    # neither bookkeeping step can reclassify a delivered message.
+    waha_id = _extract_waha_message_id(response) or f"queue:{queue_id}"
+    sent_at = _iso(_utcnow())
+    try:
+        supabase.table("notification_queue").update(
+            {
+                "status": STATUS_SENT,
+                "attempt_count": attempt_number,
+                "waha_message_id": waha_id,
+                "sent_at": sent_at,
+                "last_error": None,
+                "updated_at": sent_at,
+            }
+        ).eq("id", queue_id).execute()
+    except Exception:
+        logger.warning(
+            "queue mark-sent failed id=%s (message WAS delivered)", queue_id,
+            exc_info=True,
+        )
+    try:
+        await _record_attempt(
+            supabase,
+            queue_id=queue_id,
+            attempt_number=attempt_number,
+            status="success",
+            waha_response=response,
+        )
+        await _record_receipt(
+            supabase,
+            queue_id=queue_id,
+            user_id=row.get("user_id"),
+            waha_message_id=waha_id,
+            status=RECEIPT_SENT,
+            raw_payload=response,
+        )
+    except Exception:
+        logger.warning(
+            "queue attempt/receipt record failed id=%s (message WAS delivered)",
+            queue_id, exc_info=True,
+        )
+    return {"status": "sent", "queue_id": queue_id, "waha_message_id": waha_id}
+
 
 async def process_pending_notifications(
     supabase: Client,
@@ -297,12 +315,21 @@ async def process_pending_notifications(
         .limit(max(0, limit - len(pending.data or [])))
         .execute()
     )
+    stale_ids = [item["id"] for item in (stale_processing.data or [])]
+    if stale_ids:
+        # A worker crashed mid-dispatch and left these stuck in 'processing'.
+        # _claim_queue_item only re-claims pending/failed rows, so flip them
+        # back to 'failed' (due now) — otherwise they are never re-sent
+        # (silent message loss for OTP / payment / digest traffic).
+        supabase.table("notification_queue").update(
+            {
+                "status": STATUS_FAILED,
+                "next_attempt_at": now_iso,
+                "updated_at": now_iso,
+            }
+        ).in_("id", stale_ids).execute()
     queue_ids = [item["id"] for item in (pending.data or [])]
-    queue_ids.extend(
-        item["id"]
-        for item in (stale_processing.data or [])
-        if item["id"] not in queue_ids
-    )
+    queue_ids.extend(sid for sid in stale_ids if sid not in queue_ids)
     counts = {"sent": 0, "retry_scheduled": 0, "dead_letter": 0, "errors": 0}
     for queue_id in queue_ids:
         try:

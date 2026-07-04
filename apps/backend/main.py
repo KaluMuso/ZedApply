@@ -128,8 +128,11 @@ def create_app() -> FastAPI:
     application.include_router(student_verification.router, prefix="/api/v1")
     application.include_router(admin_student_verifications.router, prefix="/api/v1")
     application.include_router(companies.router, prefix="/api/v1")
-    application.include_router(institutions.router, prefix="/api/v1")
+    # institution_portal (/institutions/me/*) MUST be included before
+    # institutions (/institutions/{id}) so GET /institutions/me resolves to the
+    # portal instead of the public /{institution_id} lookup with id="me".
     application.include_router(institution_portal.router, prefix="/api/v1")
+    application.include_router(institutions.router, prefix="/api/v1")
     application.include_router(universities.router, prefix="/api/v1")
     application.include_router(student_profile.router, prefix="/api/v1")
     application.include_router(procurement_sources.router, prefix="/api/v1")

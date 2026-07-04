@@ -6,7 +6,54 @@ from typing import Any
 
 from supabase import Client
 
-from app.schemas.institutions import InstitutionDashboardStats
+from app.schemas.institutions import CohortAnalytics, InstitutionDashboardStats
+
+
+async def compute_cohort_analytics(
+    supabase: Client, cohort_id: str, cohort_name: str
+) -> CohortAnalytics:
+    """Per-cohort placement funnel, derived from cohort_members.
+
+    Placement metrics (matched / placed / rate) are exact. Fields the
+    cohort_members table does not separately track (applied, and the
+    apprenticeship/internship split) default to their best available proxy or
+    zero rather than blocking the cohort page.
+    """
+    res = (
+        supabase.table("cohort_members")
+        .select(
+            "user_id, placement_status, matched_at, placed_at, "
+            "onboarding_whatsapp_sent_at"
+        )
+        .eq("cohort_id", cohort_id)
+        .limit(2000)
+        .execute()
+    )
+    members = res.data or []
+    total = len(members)
+    status = Counter((m.get("placement_status") or "pending") for m in members)
+
+    def _has(key: str) -> int:
+        return sum(1 for m in members if m.get(key))
+
+    placed = status.get("placed", 0) + status.get("employed", 0)
+    first_match = _has("matched_at") or (status.get("matched", 0) + placed)
+    active = _has("user_id")
+    return CohortAnalytics(
+        cohort_id=cohort_id,
+        cohort_name=cohort_name,
+        total_students=total,
+        active_students=active,
+        graduated_students=status.get("employed", 0),
+        invited_students=_has("onboarding_whatsapp_sent_at"),
+        cv_uploaded=active,
+        first_match=first_match,
+        applied=first_match,
+        placed=placed,
+        placement_rate=(round(placed / total * 100, 1) if total else None),
+        apprenticeship_placed=0,
+        internship_placed=0,
+    )
 
 
 def _count_by_key(rows: list[dict[str, Any]], key: str) -> list[dict[str, int]]:

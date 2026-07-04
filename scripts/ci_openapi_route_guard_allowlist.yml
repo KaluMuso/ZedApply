@@ -23,6 +23,12 @@ allow_missing:
 
   # --- institution_portal (/institutions/me) ---
   - method: GET
+    path: "/api/v1/institutions/me"
+    reason: Wave 4b portal aggregate (audit fix); document in docs/openapi.yaml follow-up
+  - method: GET
+    path: "/api/v1/institutions/me/cohorts/{cohort_id}/analytics"
+    reason: Wave 4b cohort analytics (audit fix); document in docs/openapi.yaml follow-up
+  - method: GET
     path: "/api/v1/institutions/me/dashboard"
     reason: Wave 4b; document in docs/openapi.yaml follow-up
   - method: GET

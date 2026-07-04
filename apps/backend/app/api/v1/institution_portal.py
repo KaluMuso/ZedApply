@@ -9,11 +9,15 @@ from supabase import Client
 
 from app.core.deps import get_current_user_id, get_supabase
 from app.schemas.institutions import (
+    CohortAnalytics,
     CohortCreateBody,
     CohortImportResult,
     CohortMemberRow,
     InstitutionCohortRow,
     InstitutionDashboardStats,
+    InstitutionMeCohort,
+    InstitutionMeResponse,
+    InstitutionSummary,
 )
 from app.services.cohort_import import (
     create_import_record,
@@ -22,6 +26,7 @@ from app.services.cohort_import import (
 )
 from app.services.cohort_onboarding import onboard_cohort_batch
 from app.services.institution_analytics import (
+    compute_cohort_analytics,
     compute_employer_demand_gaps,
     compute_institution_dashboard,
 )
@@ -38,6 +43,77 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/institutions/me", tags=["Institution Portal"])
 
 _MAX_CSV_BYTES = 5 * 1024 * 1024
+
+
+@router.get("", response_model=InstitutionMeResponse)
+async def get_institution_me(
+    user_id: str = Depends(get_current_user_id),
+    supabase: Client = Depends(get_supabase),
+):
+    """Aggregate for the institution portal guard/landing: which institution
+    the caller belongs to, their role, and the institution's cohorts."""
+    inst_id, institution, seat = await load_any_institution_membership(user_id, supabase)
+    cohorts_res = (
+        supabase.table("institution_cohorts")
+        .select("*")
+        .eq("institution_id", inst_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    cohorts = [
+        InstitutionMeCohort(
+            id=str(c["id"]),
+            institution_id=str(c.get("institution_id") or inst_id),
+            name=str(c.get("name") or ""),
+            label=c.get("label"),
+            program_type=c.get("program_type") or c.get("program_name"),
+            graduation_date=(
+                str(c["graduation_year"])
+                if c.get("graduation_year")
+                else c.get("graduation_date")
+            ),
+            status=str(c.get("status") or "active"),
+            expected_headcount=c.get("expected_headcount") or c.get("expected_size"),
+        )
+        for c in (cohorts_res.data or [])
+    ]
+    return InstitutionMeResponse(
+        institution=InstitutionSummary(
+            id=str(institution.get("id") or inst_id),
+            name=str(institution.get("name") or ""),
+            slug=str(institution.get("slug") or ""),
+            institution_type=str(institution.get("institution_type") or ""),
+            province=institution.get("province"),
+            is_active=bool(institution.get("is_active", True)),
+        ),
+        my_role=str((seat or {}).get("role") or "member"),
+        cohorts=cohorts,
+    )
+
+
+@router.get("/cohorts/{cohort_id}/analytics", response_model=CohortAnalytics)
+async def get_cohort_analytics_route(
+    cohort_id: str,
+    user_id: str = Depends(get_current_user_id),
+    supabase: Client = Depends(get_supabase),
+):
+    """Per-cohort placement funnel — ownership-scoped to the caller's institution."""
+    inst_id, _institution, _seat = await load_any_institution_membership(
+        user_id, supabase
+    )
+    cohort = (
+        supabase.table("institution_cohorts")
+        .select("id, name")
+        .eq("id", cohort_id)
+        .eq("institution_id", inst_id)
+        .limit(1)
+        .execute()
+    )
+    if not cohort.data:
+        raise HTTPException(status_code=404, detail="Cohort not found")
+    return await compute_cohort_analytics(
+        supabase, cohort_id, str(cohort.data[0].get("name") or "")
+    )
 
 
 @router.get("/dashboard", response_model=InstitutionDashboardStats)
