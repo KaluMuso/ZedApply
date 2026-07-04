@@ -75,13 +75,57 @@ def test_existing_workflow_updated_with_put_and_name(tmp_path: Path) -> None:
     assert counts["updated"] == 1
 
 
-def test_new_workflow_created_with_post(tmp_path: Path) -> None:
+def test_unmatched_workflow_skipped_not_created(tmp_path: Path) -> None:
+    # Update-only: a name with no live match must be skipped, never created —
+    # creating on a name-miss produced duplicate live workflows.
     _write(tmp_path, "Brand New WF")
     client = RecordingClient()
     counts = iw.sync_workflows(client, tmp_path)
 
-    assert any(c[0] == "POST" and c[1] == "/api/v1/workflows" for c in client.calls)
-    assert counts["imported"] == 1
+    assert not any(
+        c[0] == "POST" and c[1] == "/api/v1/workflows" for c in client.calls
+    ), "must not create workflows on a name-miss"
+    assert not any(c[0] == "PUT" for c in client.calls)
+    assert counts["skipped"] == 1
+    assert counts["imported"] == 0
+
+
+def test_request_wraps_timeout_as_syncerror() -> None:
+    # A read timeout must become a catchable N8nSyncError, not an uncaught
+    # crash that aborts the whole sync run.
+    import pytest
+    from unittest.mock import patch
+
+    client = iw.N8nClient("https://n8n.example", "k", 1)
+    with patch.object(
+        iw.urllib.request, "urlopen", side_effect=TimeoutError("read timed out")
+    ):
+        with pytest.raises(iw.N8nSyncError):
+            client.request("GET", "/api/v1/workflows")
+
+
+def test_one_bad_workflow_does_not_abort_others(tmp_path: Path) -> None:
+    # If a per-file call fails, the loop counts an error and continues.
+    _write(tmp_path, "Existing WF")
+    _write(tmp_path, "Existing WF 2")
+
+    class FlakyClient(RecordingClient):
+        def request(self, method, path, body=None):
+            if method == "GET":
+                return {
+                    "data": [
+                        {"id": "w1", "name": "Existing WF"},
+                        {"id": "w2", "name": "Existing WF 2"},
+                    ],
+                    "nextCursor": None,
+                }
+            if method == "PUT" and path == "/api/v1/workflows/w1":
+                raise iw.N8nSyncError("simulated timeout")
+            return None
+
+    counts = iw.sync_workflows(FlakyClient(), tmp_path)
+    assert counts["errors"] == 1
+    assert counts["updated"] == 1
 
 
 def test_active_on_import_activates_via_public_api(tmp_path: Path) -> None:
