@@ -3333,7 +3333,7 @@ export interface CohortAnalytics {
 export const institution = {
   me: (token: string) => apiFetch<InstitutionMe>("/institutions/me", { token }),
   cohortAnalytics: (token: string, cohortId: string) =>
-    apiFetch<CohortAnalytics>(`/institutions/cohorts/${cohortId}/analytics`, { token }),
+    apiFetch<CohortAnalytics>(`/institutions/me/cohorts/${cohortId}/analytics`, { token }),
 };
 
 // ── Boosters ──

@@ -41,6 +41,12 @@ services:
       N8N_BLOCK_ENV_ACCESS_IN_EXPRESSIONS: "false"
       SUPABASE_URL: ${SUPABASE_URL}
       SUPABASE_KEY: ${SUPABASE_KEY}
+      # The Supabase n8n nodes read these service-role names in $env expressions
+      # (SUPABASE_KEY alone resolved empty -> apikey/Authorization blank -> 401
+      # on every direct-Supabase workflow, including the mandatory heartbeat).
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_KEY}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_KEY}
+      SUPABASE_ZEDCV_SERVICE_KEY: ${SUPABASE_KEY}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
       FASTAPI_URL: http://backend:8000
       INGEST_API_KEY: ${INGEST_API_KEY}

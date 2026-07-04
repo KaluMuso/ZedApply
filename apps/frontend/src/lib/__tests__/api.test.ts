@@ -897,7 +897,7 @@ describe("employer API", () => {
     );
     await institution.cohortAnalytics("tok", "c1");
     expect(fetch).toHaveBeenCalledWith(
-      `${API_BASE}/institutions/cohorts/c1/analytics`,
+      `${API_BASE}/institutions/me/cohorts/c1/analytics`,
       expect.objectContaining({ headers: expect.any(Object) }),
     );
   });

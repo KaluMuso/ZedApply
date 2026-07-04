@@ -170,6 +170,48 @@ class ApprenticeshipJobRow(BaseModel):
 class ApprenticeshipListResponse(BaseModel):
     items: list[ApprenticeshipJobRow]
     next_offset: int | None = None
+
+
+class InstitutionSummary(BaseModel):
+    id: str
+    name: str
+    slug: str
+    institution_type: str
+    province: str | None = None
+    is_active: bool = True
+
+
+class InstitutionMeCohort(BaseModel):
+    id: str
+    institution_id: str
+    name: str
+    label: str | None = None
+    program_type: str | None = None
+    graduation_date: str | None = None
+    status: str
+    expected_headcount: int | None = None
+
+
+class InstitutionMeResponse(BaseModel):
+    institution: InstitutionSummary
+    my_role: str
+    cohorts: list[InstitutionMeCohort] = Field(default_factory=list)
+
+
+class CohortAnalytics(BaseModel):
+    cohort_id: str
+    cohort_name: str
+    total_students: int
+    active_students: int
+    graduated_students: int
+    invited_students: int
+    cv_uploaded: int
+    first_match: int
+    applied: int
+    placed: int
+    placement_rate: float | None = None
+    apprenticeship_placed: int
+    internship_placed: int
     total: int | None = None
 
 
