@@ -9,11 +9,12 @@ import pytest
 
 N8N_DIR = Path(__file__).resolve().parents[3] / "infra" / "n8n"
 
+# subscription_renewal_reminder_daily.json was deleted (deprecated duplicate);
+# deep_enrich_cron_6h.json was re-enabled 2026-07-04 to drain the
+# pending_enrich backlog (post-ingest enrich only covers new ingests).
 DEPRECATED_WORKFLOWS = {
     "notification_digest_every_24h.json",
     "daily_digest_workflow.json",
-    "subscription_renewal_reminder_daily.json",
-    "deep_enrich_cron_6h.json",
 }
 
 CRON_HTTP_RETRY_FILES = {

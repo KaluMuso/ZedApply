@@ -165,19 +165,20 @@ Runbook for the recurring unreachable spikes:
 5. The backend now auto-restarts the *session*; the container/VM layer is the
    remaining manual dependency.
 
-### 1.8 Thin descriptions persist → the Deep Enrich cron is OFF ⚠️ action needed
+### 1.8 Thin descriptions persist → the Deep Enrich cron was OFF ✅ re-enabled
 
-Discovered from the **live n8n instance**: the workflow
-"ZedApply - Deep Enrich Cron" (POST `/api/v1/jobs/deep-enrich-tick` every 6h)
-has been **inactive since 2026-06-13**. Deep-enrich is the only process that
-fattens scraped stubs (its prompt demands ≥400-char descriptions and ≥5
-skills) — with it off, everything from the job scraper and scrape targets
-stays thin forever. Live DB: 60 jobs sit in `pending_enrich`.
+Discovered from the **live n8n instance**: the "Deep Enrich Cron" workflow
+(POST `/api/v1/jobs/deep-enrich-tick`, hourly with limit=3) had been
+**inactive since 2026-06-13**. The repo export marks it "optional — disable
+when POST_INGEST_DEEP_ENRICH_ENABLED=true", and that flag IS on, so *new*
+ingests do get enriched inline. But post-ingest only covers new jobs — the
+cron is the only thing that drains the **backlog** (60 jobs in
+`pending_enrich`, 196 thin actives), so with it off the backlog was frozen.
 
-**Recommendation (not changed by me — it may have been disabled deliberately,
-e.g. for LLM cost):** re-enable the workflow in n8n, or tell me and I'll
-re-enable it. If cost was the reason, adding ai_cache to the Gemini stack
-(1.6) is the mitigation.
+✅ **Re-enabled 2026-07-04** (follow-up commit): the cron drains the backlog
+at ~72 jobs/day; every LLM call is now ai_cache-backed (see 1.6, also fixed)
+so re-runs over unchanged pages cost nothing. Safe to switch off again once
+`pending_enrich` hits zero — the repo export's metadata now documents this.
 
 ### 1.9 Bwana `public-config` net::ERR_FAILED — transient/client-side, endpoint healthy
 
@@ -326,19 +327,24 @@ Retention Campaigns), `weekly_whatsapp_growth_loop`, `cv_email_intake`,
 
 ### 3.3 What's missing (prioritized)
 
-1. **Re-enable Deep Enrich cron** (or say the word and I will) — unblocks
-   content quality platform-wide. Pair with:
-2. **ai_cache for the Gemini batch stack** — makes re-enabling affordable;
-   currently every scrape re-pays extraction for unchanged pages/PDFs.
-3. **Push-subscription opt-in prompt** — broadcasts reach 2/30 users today.
+1. ~~Re-enable Deep Enrich cron~~ ✅ done 2026-07-04 (backlog drainer; see 1.8).
+2. ~~ai_cache for the Gemini batch stack~~ ✅ done 2026-07-04 — all
+   `generate_json` batch extraction (scrape targets, tender PDFs, deep
+   enrich, job enricher) is cached on content hash in `ai_cache`
+   (`cache_type=batch_extract`); unchanged pages/PDFs no longer re-bill.
+3. ~~Richer scrape prompt~~ ✅ done 2026-07-04 — `SCRAPE_PROMPT` now extracts
+   per-job description text when the listing page has it, and both scrape
+   insert paths store it.
+4. **Push-subscription opt-in prompt** — broadcasts reach 2/30 users today.
    Alternatively lean on WhatsApp for broadcast (full phone coverage).
-4. **Richer scrape prompt** — `SCRAPE_PROMPT` should request
-   `description`/`skills` when the listing page has them, reducing
-   deep-enrich dependence.
 5. **Email OTP fallback** — auth is single-homed on WAHA.
-6. **Repo↔live n8n reconciliation** — delete deprecated exports, export the
-   live 15m dispatch change, decide on the undeployed content/growth
-   workflows.
+6. **Repo↔live n8n reconciliation** — partially done 2026-07-04 (deprecated
+   duplicate renewal-reminder export deleted; dispatch export aligned to the
+   live 15m schedule; deep-enrich export un-deprecated). Still open: decide
+   on the undeployed content/growth workflow exports
+   (whatsapp_channel_auto_publish, behavioral engines, content_factory,
+   cv_email_intake, error_handler, weekly_whatsapp_growth_loop,
+   retention_engine_n8n).
 7. **Route cleanup** — duplicate SEO hub variants, duplicate legal pages,
    two institution trees, unmounted `growth_automation` router.
 8. Optional: backfill the 196 existing thin jobs into the review queue (I

@@ -18,6 +18,10 @@ Each object must have:
 - "title": The title of the job.
 - "apply_url": The specific URL or relative path to apply or read more about the job.
 - "location": The location of the job, or an empty string if not found.
+- "description": Any description text for this job that appears on the page
+  (summary, responsibilities, requirements) reproduced faithfully. Use an
+  empty string if the page only lists titles/links with no per-job text.
+  Never invent content that is not on the page.
 
 Raw Page Content:
 -------------------
@@ -35,8 +39,9 @@ JOB_LIST_SCHEMA = {
                     "title": {"type": "STRING"},
                     "apply_url": {"type": "STRING"},
                     "location": {"type": "STRING"},
+                    "description": {"type": "STRING"},
                 },
-                "required": ["title", "apply_url", "location"],
+                "required": ["title", "apply_url", "location", "description"],
             },
         }
     },
@@ -310,6 +315,7 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                     "title": title,
                     "company": company_name,
                     "location": location,
+                    "description": (item.get("description") or "").strip() or None,
                     "source_url": apply_url,
                     "is_review_required": True,
                     "is_active": False,

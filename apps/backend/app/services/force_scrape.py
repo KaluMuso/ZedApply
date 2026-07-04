@@ -107,6 +107,7 @@ def _insert_job(
             "title": title,
             "company": company_name,
             "location": item.get("location", "").strip(),
+            "description": (item.get("description") or "").strip() or None,
             "source_url": apply_url,
             "is_review_required": True,
             "is_active": False,
