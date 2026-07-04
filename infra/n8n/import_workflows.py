@@ -44,7 +44,7 @@ def _env_required(name: str) -> str:
 
 
 def _timeout_s() -> int:
-    raw = os.environ.get("N8N_TIMEOUT_S", "60").strip()
+    raw = os.environ.get("N8N_TIMEOUT_S", "90").strip()
     try:
         return max(1, int(raw))
     except ValueError as exc:
@@ -83,6 +83,10 @@ class N8nClient:
             raise N8nSyncError(f"{method} {path} failed with HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
             raise N8nSyncError(f"{method} {path} failed: {exc.reason}") from exc
+        except OSError as exc:
+            # TimeoutError/socket.timeout subclass OSError. A slow instance must
+            # surface as a per-file error, not an uncaught crash of the whole run.
+            raise N8nSyncError(f"{method} {path} failed: {exc}") from exc
 
     def list_workflows_by_name(self) -> dict[str, str]:
         by_name: dict[str, str] = {}
@@ -111,29 +115,11 @@ class N8nClient:
             cursor = str(next_cursor)
         return by_name
 
-    def create_workflow(self, body: dict[str, Any]) -> str:
-        payload = self.request("POST", "/api/v1/workflows", body)
-        if not isinstance(payload, dict) or not payload.get("id"):
-            raise N8nSyncError("POST /api/v1/workflows did not return an id")
-        return str(payload["id"])
-
     def update_workflow(self, workflow_id: str, body: dict[str, Any]) -> None:
         self.request("PUT", f"/api/v1/workflows/{workflow_id}", body)
 
     def activate_workflow(self, workflow_id: str) -> None:
         self.request("POST", f"/api/v1/workflows/{workflow_id}/activate")
-
-
-def _create_payload(workflow: dict[str, Any]) -> dict[str, Any]:
-    name = workflow.get("name")
-    if not isinstance(name, str) or not name.strip():
-        raise N8nSyncError("workflow export is missing a non-empty name")
-    return {
-        "name": name,
-        "nodes": workflow["nodes"],
-        "connections": workflow["connections"],
-        "settings": workflow.get("settings", {}),
-    }
 
 
 def _update_payload(workflow: dict[str, Any]) -> dict[str, Any]:
@@ -174,17 +160,22 @@ def sync_workflows(client: N8nClient, workflow_dir: Path = N8N_DIR) -> dict[str,
 
             activate = workflow.get("active_on_import") is True
             existing_id = existing_by_name.get(name)
-            if existing_id:
-                client.update_workflow(existing_id, _update_payload(workflow))
-                workflow_id = existing_id
-                counts["updated"] += 1
-            else:
-                workflow_id = client.create_workflow(_create_payload(workflow))
-                existing_by_name[name] = workflow_id
-                counts["imported"] += 1
-
+            if not existing_id:
+                # Update-only: create is disabled. Repo export names don't all
+                # match the live workflows (which are authored via the n8n UI /
+                # MCP), so creating on a name-miss produced duplicate workflows.
+                # Add genuinely-new workflows via the UI/MCP, not this sync.
+                counts["skipped"] += 1
+                print(
+                    f"[{filename}] no live workflow named {name!r}; skipped "
+                    "(create disabled to avoid duplicates)",
+                    file=sys.stderr,
+                )
+                continue
+            client.update_workflow(existing_id, _update_payload(workflow))
+            counts["updated"] += 1
             if activate:
-                client.activate_workflow(workflow_id)
+                client.activate_workflow(existing_id)
                 counts["activated"] += 1
         except N8nSyncError as exc:
             counts["errors"] += 1
