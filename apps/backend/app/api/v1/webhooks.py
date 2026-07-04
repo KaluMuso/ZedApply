@@ -83,7 +83,7 @@ async def _handle_channel_message(payload: dict, supabase, settings) -> dict:
     from app.api.v1.jobs import _ingest_one_job, _build_aggregator_blacklist
     from app.schemas.jobs import JobCreate, JobSource
 
-    raw_body = payload.get("body", "")
+    raw_body = payload.get("body") or ""
     msg_id = payload.get("id") or payload.get("messageId") or ""
 
     try:
@@ -218,8 +218,11 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
     ):
         return await _handle_channel_message(payload, supabase, settings)
 
-    message_body = payload.get("body", "").strip().lower()
-    from_number = payload.get("from", "").replace("@c.us", "")
+    # WAHA sends body/from as explicit null for media messages, reactions,
+    # and status updates — .get(key, "") returns None then (key IS present),
+    # which made .strip() the top backend error by volume (2.8k events).
+    message_body = (payload.get("body") or "").strip().lower()
+    from_number = (payload.get("from") or "").replace("@c.us", "")
     if not from_number or not message_body:
         return {"status": "ignored"}
 

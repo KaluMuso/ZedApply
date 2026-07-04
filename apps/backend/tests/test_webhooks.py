@@ -567,3 +567,35 @@ def test_whatsapp_channel_low_confidence_not_ingested(
     assert resp.status_code == 200
     assert resp.json()["status"] == "not_a_job"
     mock_embed.assert_not_called()
+
+
+def test_whatsapp_webhook_null_body_ignored(client, fake_supabase):
+    """WAHA sends body/from as explicit null for media messages, reactions,
+    and status updates. .get("body", "") returns None then (the key IS
+    present) — this was the top backend Sentry error by volume (2.8k
+    events of NoneType.strip). Must return ignored, not 500."""
+    resp = client.post(
+        "/api/v1/webhooks/whatsapp",
+        json={
+            "event": "message",
+            "payload": {
+                "from": "260971234567@c.us",
+                "id": "msg-null-body",
+                "body": None,
+            },
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ignored"
+
+
+def test_whatsapp_webhook_null_from_ignored(client, fake_supabase):
+    resp = client.post(
+        "/api/v1/webhooks/whatsapp",
+        json={
+            "event": "message",
+            "payload": {"from": None, "id": "msg-null-from", "body": "hello"},
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ignored"

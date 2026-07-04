@@ -236,3 +236,51 @@ class TestBeforeSend:
         assert (
             set(event["exception"]["values"][0].keys()) == original_value_keys
         )
+
+
+# ── genai quota noise suppression ───────────────────────────────────
+
+
+class TestGenaiQuotaNoiseDropped:
+    def _quota_event(self, mechanism_type: str = "google_genai"):
+        return {
+            "level": "error",
+            "exception": {
+                "values": [
+                    {
+                        "type": "ClientError",
+                        "value": (
+                            "You exceeded your current quota, please check "
+                            "your plan and billing details."
+                        ),
+                        "mechanism": {"type": mechanism_type, "handled": False},
+                    }
+                ]
+            },
+        }
+
+    def test_genai_quota_event_is_dropped(self):
+        """gemini_direct handles quota errors via the OpenRouter fallback;
+        the SDK integration's duplicate report must not reach Sentry."""
+        assert before_send(self._quota_event(), hint=None) is None
+
+    def test_same_error_via_other_mechanism_is_kept(self):
+        """A quota error escaping the app (e.g. QuotaExhaustedError re-raised
+        to the route) carries a non-genai mechanism and must be reported."""
+        event = self._quota_event(mechanism_type="logging")
+        assert before_send(event, hint=None) is not None
+
+    def test_non_quota_genai_error_is_kept(self):
+        event = {
+            "level": "error",
+            "exception": {
+                "values": [
+                    {
+                        "type": "ClientError",
+                        "value": "Invalid request: schema mismatch",
+                        "mechanism": {"type": "google_genai", "handled": False},
+                    }
+                ]
+            },
+        }
+        assert before_send(event, hint=None) is not None

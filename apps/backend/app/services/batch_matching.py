@@ -183,6 +183,16 @@ async def run_nightly_batch_match(
                 )
                 users_processed += 1
                 matches_created += stored
+            except ValueError as exc:
+                # Expected user state (e.g. primary CV exists but its
+                # embedding never completed) — skip without paging Sentry
+                # or tripping the error-count WhatsApp alert every night.
+                logger.info(
+                    "batch_match skipped user=%s batch_id=%s: %s",
+                    user_id,
+                    batch_id,
+                    exc,
+                )
             except Exception:
                 error_count += 1
                 logger.exception(

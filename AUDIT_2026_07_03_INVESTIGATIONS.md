@@ -378,3 +378,29 @@ Retention Campaigns), `weekly_whatsapp_growth_loop`, `cv_email_intake`,
 
 Verification: full backend pytest suite green; frontend vitest + Next build
 green; migrations 171/172 applied to the live database.
+
+---
+
+## Part 5 — Sentry triage (2026-07-04, after the connector was authorized)
+
+Sentry projects: `zedcv-backend`, `zedcv-frontend`, `zedapply-staging`
+(org `convergeo-w2`). Findings and actions:
+
+| Issue | Events | State | Action |
+|---|---|---|---|
+| `NoneType.strip` on `/webhooks/whatsapp` (BACKEND-7) | 2,801 | Top error by volume — WAHA sends `body: null` for media/reactions/status | ✅ Fixed (`or ""` guards + regression tests) |
+| `institution_members` missing → `/matches/cron-tick` (BACKEND-3B) | 95 | Broke nightly matching Jun 25–Jul 2; table now exists AND code now guarded | ✅ Resolved in Sentry with evidence comment |
+| `users.last_active_at` missing → `/admin/billing/health` (BACKEND-3A) | 61 | Column now exists (migration 149); errors stopped 7d ago | ✅ Resolved in Sentry |
+| `User has no primary CV with embedding` → `/admin/batch-match` (BACKEND-3H) | nightly | Expected user state was logged as exception → Sentry + WhatsApp error alert every night | ✅ Downgraded to info-level skip |
+| Gemini `ClientError` quota → scrape trigger (BACKEND-1K) | 734 | Double-report: app handles it via OpenRouter fallback but the SDK genai integration re-captures it | ✅ Dropped in `before_send` (real quota outages still surface via QuotaExhaustedError) |
+| WhatsApp webhook Read/ConnectTimeout (BACKEND-8/34/X) | ~1,065 | All inside the Jun 21–22 WAHA outage window; quiet since | No action — matches the WAHA flapping finding (1.7) |
+| `jobs/ingest` SSL EOF / connection errors (BACKEND-3V/43/3C/3D) | ~57 | External aggregator fetch flakiness, ongoing low-level | Left open — retry noise, revisit if volume grows |
+| Frontend `API 503 /auth/otp/request` (FRONTEND-3) | 3 users | **Real users failed to log in during the WAHA outage** | Left open — this is the concrete case for the email-OTP fallback (3.3 #5) |
+
+⚠️ **Config finding from BACKEND-1K**: the Gemini free-tier quota for
+`gemini-2.0-flash` reports **limit: 0** — Google no longer grants free-tier
+requests for this model, so every `gemini_direct` call fails into the
+OpenRouter fallback (which works, and is now ai_cache-backed). Either enable
+billing on the Google AI project or change `GEMINI_BATCH_MODEL` to a
+free-tier-eligible model; as-is the direct path is dead weight that adds one
+failed round-trip of latency per uncached call.
