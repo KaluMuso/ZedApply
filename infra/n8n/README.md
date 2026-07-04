@@ -587,3 +587,18 @@ Gemini scraper nodes use n8n credential type **Google PaLM/Gemini API** (`google
 4. Activate
 
 Or use n8n MCP `create_workflow_from_code` / `update_workflow` after `validate_workflow`.
+
+## CI sync (n8n Sync workflow)
+
+`.github/workflows/n8n-sync.yml` imports every `infra/n8n/*.json` into the
+live instance on master pushes touching `infra/n8n/**` (or manually via the
+Actions tab → n8n Sync → Run workflow). It requires two repository secrets
+(Settings → Secrets and variables → Actions):
+
+- `N8N_URL` — e.g. `https://automation.vergeo.company`
+- `N8N_API_KEY` — created in n8n under Settings → API
+
+Workflows are matched by NAME and imported/updated as inactive unless the
+JSON sets `"active_on_import": true`. The sync never deactivates a live
+workflow. Secrets were first configured 2026-07-04 — runs before that date
+failed with "N8N_URL environment variable is required".
