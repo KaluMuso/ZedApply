@@ -208,6 +208,9 @@ class Settings(BaseSettings):
     # Growth automation (Wave 2+)
     whatsapp_publish_channel_id: str = ""
     whatsapp_channel_publish_enabled: bool = False
+    # Attach the branded card image (as a WAHA image message + caption) to
+    # WhatsApp channel posts. Off falls back to text-only.
+    whatsapp_channel_image_enabled: bool = True
     facebook_group_webhook_url: str = ""
     retention_engine_enabled: bool = True
     weekly_growth_loop_enabled: bool = True

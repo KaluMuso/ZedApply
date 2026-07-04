@@ -34,3 +34,35 @@ async def waha_send_text(
         data = response.json()
         logger.debug("waha_send_text ok chat_id=%s", chat_id[:12])
         return data if isinstance(data, dict) else {"raw": data}
+
+
+async def waha_send_image(
+    *,
+    chat_id: str,
+    image_url: str,
+    caption: str = "",
+    session: str | None = None,
+    settings: Settings | None = None,
+) -> dict:
+    """POST /api/sendImage to WAHA (image by URL + caption). No retries."""
+    cfg = settings or get_settings()
+    if not cfg.waha_api_url:
+        raise RuntimeError("WAHA_API_URL is not configured")
+
+    session_name = session or cfg.waha_session_name or "default"
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f"{cfg.waha_api_url.rstrip('/')}/api/sendImage",
+            json={
+                "chatId": chat_id,
+                "file": {"url": image_url},
+                "caption": caption,
+                "session": session_name,
+            },
+            headers={"X-Api-Key": cfg.waha_api_key},
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        data = response.json()
+        logger.debug("waha_send_image ok chat_id=%s", chat_id[:12])
+        return data if isinstance(data, dict) else {"raw": data}

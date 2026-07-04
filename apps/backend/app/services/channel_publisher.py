@@ -28,6 +28,17 @@ def _job_url(job_id: str) -> str:
     return f"{base}/jobs/{job_id}"
 
 
+def _wants_card_image() -> bool:
+    """True when any enabled channel consumes the branded card image."""
+    settings = get_settings()
+    wa_image = (
+        settings.whatsapp_channel_publish_enabled
+        and settings.whatsapp_publish_channel_id
+        and settings.whatsapp_channel_image_enabled
+    )
+    return bool(wa_image) or facebook_enabled() or instagram_enabled()
+
+
 def _format_kwacha(ngwee: int | None) -> str:
     if not ngwee:
         return ""
@@ -124,15 +135,19 @@ async def publish_text_to_channels(
 ) -> dict[str, bool]:
     """Publish to WA Channel + optional Facebook Page/Group + Instagram.
 
-    ``image_url`` (a public social-cards URL) is attached to the Facebook Page
-    post and is required for Instagram; WhatsApp stays text-only.
+    ``image_url`` (a public social-cards URL) is sent as the WhatsApp channel
+    image (caption = text) when whatsapp_channel_image_enabled, attached to the
+    Facebook Page post, and is required for Instagram.
     """
     settings = get_settings()
     results: dict[str, bool] = {"whatsapp_channel": False, "facebook_group": False}
 
     if settings.whatsapp_channel_publish_enabled and settings.whatsapp_publish_channel_id:
         try:
-            await send_whatsapp_channel_message(settings.whatsapp_publish_channel_id, text)
+            wa_image = image_url if settings.whatsapp_channel_image_enabled else None
+            await send_whatsapp_channel_message(
+                settings.whatsapp_publish_channel_id, text, image_url=wa_image
+            )
             results["whatsapp_channel"] = True
             await _log_publish(
                 supabase,
@@ -230,10 +245,10 @@ async def publish_job_to_channels(
     if not job.get("is_active") or job.get("is_review_required"):
         return {}
 
-    # Only render a branded card when a card-consuming channel (FB/IG) is on —
-    # WhatsApp posts stay text-only, so skip the render+upload otherwise.
+    # Only render a branded card when a card-consuming channel (WA image /
+    # FB / IG) is on — skip the render+upload otherwise.
     image_url = None
-    if facebook_enabled() or instagram_enabled():
+    if _wants_card_image():
         salary_bits = [
             _format_kwacha(int(job[k]))
             for k in ("salary_min", "salary_max")
@@ -334,7 +349,7 @@ async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
                 f"👉 {_job_url(jid)}"
             )
             image_url = None
-            if facebook_enabled() or instagram_enabled():
+            if _wants_card_image():
                 try:
                     from app.services.social_cards import render_countdown_card
 
