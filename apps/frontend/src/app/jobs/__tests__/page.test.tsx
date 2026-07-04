@@ -167,10 +167,10 @@ describe("/jobs page filters", () => {
   });
 
   // Skipped while FILTERS_AVAILABLE.employmentType is false in
-  // jobs/page.tsx — the dropdown isn't rendered today because every
-  // active job has NULL for employment_type. Re-enable when Path B
-  // ships and the flag flips to true.
-  it("selecting an employment type forwards `employment_type`", async () => {
+  // JobsPageClient.tsx — the dropdown isn't rendered today because the
+  // employment_type column is ~100% NULL in the live corpus. Re-enable
+  // when the deep-enrich backfill ships and the flag flips to true.
+  it.skip("selecting an employment type forwards `employment_type`", async () => {
     const user = userEvent.setup();
     renderJobsPage();
     await waitFor(() => expect(requestedUrls.length).toBeGreaterThan(0));
@@ -188,8 +188,8 @@ describe("/jobs page filters", () => {
   });
 
   // Skipped while FILTERS_AVAILABLE.workArrangement is false in
-  // jobs/page.tsx (see sibling skip above).
-  it("selecting a work arrangement forwards `work_arrangement`", async () => {
+  // JobsPageClient.tsx (see sibling skip above).
+  it.skip("selecting a work arrangement forwards `work_arrangement`", async () => {
     const user = userEvent.setup();
     renderJobsPage();
     await waitFor(() => expect(requestedUrls.length).toBeGreaterThan(0));
@@ -205,9 +205,9 @@ describe("/jobs page filters", () => {
   });
 
   // Skipped while FILTERS_AVAILABLE.{employmentType,workArrangement}
-  // are false in jobs/page.tsx. The location-only composition path is
-  // already covered by the location test above.
-  it("multiple filters compose into a single request", async () => {
+  // are false in JobsPageClient.tsx. The location-only composition path
+  // is already covered by the location test above.
+  it.skip("multiple filters compose into a single request", async () => {
     const user = userEvent.setup();
     renderJobsPage();
     await waitFor(() => expect(requestedUrls.length).toBeGreaterThan(0));

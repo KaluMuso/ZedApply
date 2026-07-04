@@ -3,6 +3,28 @@
 import { useEffect, useState, useCallback } from "react";
 import { admin, type ScrapeTarget } from "@/lib/api";
 import { notify } from "@/lib/toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Pill } from "@/components/ui/pill";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrapeRunHistory, relativeTime } from "./ScrapeRunHistory";
+
+/** Due when last_scraped_at + cron_interval_hours is in the past. */
+function isOverdue(t: ScrapeTarget): boolean {
+  if (!t.is_active) return false;
+  if (!t.last_scraped_at) return true;
+  const due =
+    new Date(t.last_scraped_at).getTime() + t.cron_interval_hours * 3_600_000;
+  return due < Date.now();
+}
 
 export function ScrapeTargetsTab({ token }: { token: string }) {
   const [targets, setTargets] = useState<ScrapeTarget[]>([]);
@@ -14,6 +36,8 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
   const [adding, setAdding] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [forcingId, setForcingId] = useState<string | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<ScrapeTarget | null>(null);
+  const [runsRefreshKey, setRunsRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,14 +88,16 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
     }
   };
 
-  const onDelete = async (id: string) => {
-    if (!window.confirm("Delete this target?")) return;
+  const onConfirmDelete = async () => {
+    if (!deleteCandidate) return;
     try {
-      await admin.scrapeTargets.delete(id, token);
+      await admin.scrapeTargets.delete(deleteCandidate.id, token);
       notify.success("Target deleted");
       load();
     } catch (error) {
       notify.error((error instanceof Error && error.message) || "Failed to delete target");
+    } finally {
+      setDeleteCandidate(null);
     }
   };
 
@@ -81,6 +107,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
       const res = await admin.scrapeTargets.trigger(token);
       notify.success(`Processed ${res.processed} targets`);
       load();
+      setRunsRefreshKey((k) => k + 1);
     } catch (e) {
       notify.error((e instanceof Error && e.message) || "Failed to trigger");
     } finally {
@@ -104,16 +131,19 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
             `Found ${run.items_found} items, inserted ${run.new_inserted}`
           );
           load();
+          setRunsRefreshKey((k) => k + 1);
           return;
         }
         if (run.status === "failed") {
           notify.error(`Scrape failed: ${run.error || "unknown error"}`);
           load();
+          setRunsRefreshKey((k) => k + 1);
           return;
         }
       }
       notify.error("Scrape is still running — check back shortly");
       load();
+      setRunsRefreshKey((k) => k + 1);
     } catch (e) {
       notify.error((e instanceof Error && e.message) || "Failed to force scrape");
     } finally {
@@ -125,13 +155,9 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
     <div className="space-y-8">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-semibold tracking-tight">Scrape Targets</h2>
-        <button
-          onClick={onTriggerAll}
-          disabled={triggering}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-        >
-          {triggering ? "Triggering..." : "Trigger Due Targets"}
-        </button>
+        <Button onClick={onTriggerAll} disabled={triggering}>
+          {triggering ? "Triggering…" : "Trigger Due Targets"}
+        </Button>
       </div>
 
       <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
@@ -139,20 +165,18 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
           <form onSubmit={onAdd} className="flex flex-col gap-4 md:flex-row md:items-end">
             <div className="flex-1 space-y-1">
               <label className="text-sm font-medium">Company Name</label>
-              <input
+              <Input
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="e.g. Bank of Zambia"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <div className="flex-1 space-y-1">
               <label className="text-sm font-medium">URL</label>
-              <input
+              <Input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://..."
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <div className="w-32 space-y-1">
@@ -160,7 +184,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
               <select
                 value={targetType}
                 onChange={(e) => setTargetType(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="jobs">Jobs</option>
                 <option value="tenders">Tenders</option>
@@ -168,21 +192,16 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
             </div>
             <div className="w-24 space-y-1">
               <label className="text-sm font-medium">Interval (h)</label>
-              <input
+              <Input
                 type="number"
                 value={interval}
                 onChange={(e) => setIntervalHours(Number(e.target.value))}
-                min="1"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                min={1}
               />
             </div>
-            <button
-              type="submit"
-              disabled={adding}
-              className="h-9 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-            >
+            <Button type="submit" disabled={adding}>
               Add Target
-            </button>
+            </Button>
           </form>
         </div>
       </div>
@@ -201,21 +220,32 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
           </thead>
           <tbody className="divide-y">
             {loading && targets.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="p-4 text-center text-muted-foreground">
-                  Loading...
-                </td>
-              </tr>
+              [0, 1, 2].map((i) => (
+                <tr key={i}>
+                  <td colSpan={6} className="p-3">
+                    <Skeleton className="h-8 w-full" />
+                  </td>
+                </tr>
+              ))
             ) : targets.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-4 text-center text-muted-foreground">
-                  No targets configured.
+                  No targets configured — add a careers or tenders page above.
                 </td>
               </tr>
             ) : (
               targets.map((t) => (
                 <tr key={t.id} className={!t.is_active ? "opacity-50 bg-muted/20" : ""}>
-                  <td className="p-3 font-medium">{t.company_name}</td>
+                  <td className="p-3 font-medium">
+                    <span className="flex items-center gap-2">
+                      {t.company_name}
+                      {!t.is_active ? (
+                        <Pill variant="muted">paused</Pill>
+                      ) : isOverdue(t) ? (
+                        <Pill variant="warning">due</Pill>
+                      ) : null}
+                    </span>
+                  </td>
                   <td className="p-3 capitalize text-muted-foreground">{t.target_type || "jobs"}</td>
                   <td className="p-3 max-w-[200px] sm:max-w-xs truncate" title={t.url}>
                     <a href={t.url} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">
@@ -223,24 +253,19 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                     </a>
                   </td>
                   <td className="p-3">{t.cron_interval_hours}h</td>
-                  <td className="p-3 text-muted-foreground">
-                    {t.last_scraped_at ? new Date(t.last_scraped_at).toLocaleString() : "Never"}
+                  <td
+                    className="p-3 text-muted-foreground"
+                    title={t.last_scraped_at ? new Date(t.last_scraped_at).toLocaleString() : undefined}
+                  >
+                    {relativeTime(t.last_scraped_at)}
                   </td>
-                  <td className="p-3 text-right space-x-2">
+                  <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     <button
                       onClick={() => onForceTarget(t.id)}
                       disabled={forcingId === t.id}
                       className="text-xs font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {forcingId === t.id ? (
-                        <span className="flex items-center gap-1">
-                          <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                          </svg>
-                          Scraping...
-                        </span>
-                      ) : "Force Scrape"}
+                      {forcingId === t.id ? "Scraping…" : "Force Scrape"}
                     </button>
                     <button
                       onClick={() => onToggle(t.id, t.is_active)}
@@ -249,7 +274,7 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                       {t.is_active ? "Disable" : "Enable"}
                     </button>
                     <button
-                      onClick={() => onDelete(t.id)}
+                      onClick={() => setDeleteCandidate(t)}
                       className="text-xs font-medium text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
                     >
                       Delete
@@ -261,6 +286,29 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
           </tbody>
         </table>
       </div>
+
+      <ScrapeRunHistory token={token} refreshKey={runsRefreshKey} />
+
+      <Dialog open={deleteCandidate !== null} onOpenChange={(open) => !open && setDeleteCandidate(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete scrape target?</DialogTitle>
+            <DialogDescription>
+              {deleteCandidate
+                ? `"${deleteCandidate.company_name}" will no longer be scraped. Existing jobs/tenders are kept.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => void onConfirmDelete()}>
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

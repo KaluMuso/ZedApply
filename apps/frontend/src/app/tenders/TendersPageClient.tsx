@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { authPath } from "@/lib/auth-paths";
 import TenderCard from "@/components/tenders/TenderCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Pagination } from "@/components/ui/Pagination";
 import {
   type TenderAuthenticityStatus,
   type TenderListItem,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/tenders-api";
 import { ApiError } from "@/lib/api";
 import { TendersFilters } from "./TendersFilters";
+import { TendersActiveFilterChips } from "./TendersActiveFilterChips";
 import { TenderListSkeleton } from "./TenderListSkeleton";
 
 const PAGE_SIZE = 20;
@@ -144,6 +146,17 @@ export default function TendersPageClient() {
       ? `${total.toLocaleString()} tender${total === 1 ? "" : "s"}`
       : `${items.length} result${items.length === 1 ? "" : "s"}`;
 
+  // Offset-based API → 1-indexed pages for the numbered Pagination
+  // control. When the backend omits `total`, fall back to what we can
+  // infer: there's at least one more page whenever next_offset is set.
+  const page = Math.floor(offset / PAGE_SIZE) + 1;
+  const totalPages =
+    total != null
+      ? Math.max(1, Math.ceil(total / PAGE_SIZE))
+      : nextOffset != null
+        ? page + 1
+        : page;
+
   return (
     <div className="container mx-auto max-w-6xl py-8 px-4 pb-16">
       <header className="mb-8">
@@ -203,6 +216,15 @@ export default function TendersPageClient() {
         onChange={patchFilters}
       />
 
+      <TendersActiveFilterChips
+        q={q}
+        sector={sector}
+        province={province}
+        authStatus={authStatus}
+        closingWithin={closingWithin}
+        onChange={patchFilters}
+      />
+
       <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
         <span aria-live="polite">{resultLabel}</span>
       </div>
@@ -245,32 +267,12 @@ export default function TendersPageClient() {
         </div>
       )}
 
-      {(offset > 0 || nextOffset != null) && !loading ? (
-        <nav
-          className="mt-8 flex items-center justify-between border-t pt-6"
-          aria-label="Tender list pagination"
-        >
-          <button
-            type="button"
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            className="h-10 px-4 rounded-lg border text-sm font-medium disabled:opacity-40 hover:bg-muted/50"
-          >
-            ← Previous
-          </button>
-          <span className="text-xs text-muted-foreground">
-            {offset + 1}–{offset + items.length}
-            {total != null ? ` of ${total.toLocaleString()}` : ""}
-          </span>
-          <button
-            type="button"
-            disabled={nextOffset == null}
-            onClick={() => setOffset(nextOffset ?? offset)}
-            className="h-10 px-4 rounded-lg border text-sm font-medium disabled:opacity-40 hover:bg-muted/50"
-          >
-            Next →
-          </button>
-        </nav>
+      {!loading && totalPages > 1 ? (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onChange={(p) => setOffset((p - 1) * PAGE_SIZE)}
+        />
       ) : null}
     </div>
   );

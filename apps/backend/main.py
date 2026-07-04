@@ -168,7 +168,7 @@ def create_app() -> FastAPI:
         admin_skills,
         admin_social,
         admin_whatsapp,
-        growth_automation,  # noqa: F401  -- imported for side effects; router not mounted (see STATUS_REPORT §12)
+        growth_automation,
         referrals,
     )
 
@@ -178,6 +178,9 @@ def create_app() -> FastAPI:
     application.include_router(admin_ingest.router, prefix="/api/v1")
     application.include_router(admin_automation.router, prefix="/api/v1")
     application.include_router(admin_growth.router, prefix="/api/v1")
+    # Cron endpoints for the growth/content n8n workflows (mounted after
+    # admin_growth; /insights lives there — see growth_automation.py).
+    application.include_router(growth_automation.router, prefix="/api/v1")
     application.include_router(admin_institutions.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
     application.include_router(admin_whatsapp.router, prefix="/api/v1")

@@ -166,6 +166,22 @@ def _retrying_kwargs() -> dict[str, Any]:
     }
 
 
+def _log_retry_exhausted(log_prefix: str, exc: Exception) -> None:
+    """Transient network/TLS/rate-limit failures log WARNING (Sentry
+    breadcrumb), everything else ERROR (Sentry event).
+
+    Callers of these helpers degrade gracefully (fallback provider, skip the
+    row) — an exhausted retry on a flaky external host was the top residual
+    Sentry noise on /jobs/ingest (SSL EOF / ConnectError / ReadTimeout), and
+    the embedding path even logged it when the OpenRouter fallback then
+    succeeded. Persistent transient failures still surface via the circuit
+    breaker and llm_provider_health."""
+    if is_retryable_llm_error(exc):
+        logger.warning("%s failed after retries (transient): %s", log_prefix, exc)
+    else:
+        logger.error("%s failed after retries: %s", log_prefix, exc)
+
+
 def call_with_llm_retry(
     fn: Callable[[], T],
     *,
@@ -182,7 +198,7 @@ def call_with_llm_retry(
                 result = fn()
     except Exception as exc:
         _circuit.record_failure()
-        logger.error("%s failed after retries: %s", log_prefix, exc)
+        _log_retry_exhausted(log_prefix, exc)
         raise
     _circuit.record_success()
     assert result is not None
@@ -205,7 +221,7 @@ async def async_call_with_llm_retry(
                 result = await fn()
     except Exception as exc:
         _circuit.record_failure()
-        logger.error("%s failed after retries: %s", log_prefix, exc)
+        _log_retry_exhausted(log_prefix, exc)
         raise
     _circuit.record_success()
     assert result is not None

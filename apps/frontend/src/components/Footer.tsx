@@ -26,7 +26,7 @@ const columns = [
       { label: "NGO Jobs Zambia", href: "/jobs/zambia/ngo-jobs-zambia" },
       { label: "Mining Jobs Zambia", href: "/jobs/zambia/mining-jobs-zambia" },
       { label: "Graduate Jobs", href: "/jobs/zambia/graduate-jobs-zambia" },
-      { label: "Jobs Closing Soon", href: "/jobs/category/fastest-closing-jobs" },
+      { label: "Jobs Closing Soon", href: "/opportunities/closing-this-week" },
       { label: "Scholarships", href: "/scholarships" },
     ],
   },

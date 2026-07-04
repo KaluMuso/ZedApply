@@ -1,46 +1,84 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Pill } from "@/components/ui/pill";
 import { notify } from "@/lib/toast";
-import { adminIngestApi, type TenderIngestPdfResponse } from "@/lib/admin-ingest-api";
+import {
+  adminIngestApi,
+  type AdminIngestUrlResponse,
+  type TenderIngestPdfResponse,
+  type TenderIngestPipelineStatusResponse,
+} from "@/lib/admin-ingest-api";
 import { CsvUploadCard } from "@/components/admin/CsvUploadCard";
 import { CompanyLogoUploadCard } from "@/components/admin/CompanyLogoUploadCard";
 import { PlayCircle, Link as LinkIcon, RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
+
+/** The start response has no counters yet — normalize into the status shape. */
+type PipelineView = Omit<
+  TenderIngestPipelineStatusResponse,
+  "tenders_inserted" | "tenders_updated" | "errors_count" | "finished_at"
+> &
+  Partial<
+    Pick<
+      TenderIngestPipelineStatusResponse,
+      "tenders_inserted" | "tenders_updated" | "errors_count" | "finished_at"
+    >
+  >;
+
+const PIPELINE_PILL: Record<string, "success" | "danger" | "warning"> = {
+  complete: "success",
+  failed: "danger",
+  running: "warning",
+};
+
+const MAX_POLL_FAILURES = 3;
 
 export function DataIngestTab({ token }: { token: string }) {
-  const router = useRouter();
-  
   // Pipeline State
   const [pipelineRunId, setPipelineRunId] = useState<string | null>(null);
-  const [pipelineStatus, setPipelineStatus] = useState<any>(null);
+  const [pipelineStatus, setPipelineStatus] = useState<PipelineView | null>(null);
   const [pipelineStarting, setPipelineStarting] = useState(false);
+  const [pollError, setPollError] = useState<string | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   // Single URL State
   const [jobUrl, setJobUrl] = useState("");
   const [ingestingJob, setIngestingJob] = useState(false);
-  
+  const [jobResult, setJobResult] = useState<AdminIngestUrlResponse | null>(null);
+
   const [tenderPdfUrl, setTenderPdfUrl] = useState("");
   const [tenderPdfEntity, setTenderPdfEntity] = useState("");
   const [ingestingTender, setIngestingTender] = useState(false);
   const [tenderPdfResult, setTenderPdfResult] = useState<TenderIngestPdfResponse | null>(null);
 
-  // Pipeline polling
+  // Pipeline polling — stops after MAX_POLL_FAILURES consecutive failures
+  // instead of console-erroring forever.
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
+    let failures = 0;
     if (pipelineRunId && pipelineStatus?.status === "running") {
       interval = setInterval(async () => {
         try {
           const res = await adminIngestApi.getTenderPipelineStatus(token, pipelineRunId);
+          failures = 0;
+          setPollError(null);
           setPipelineStatus(res);
           if (res.status !== "running") {
             clearInterval(interval);
           }
         } catch (e) {
-          console.error("Failed to poll pipeline status", e);
+          failures += 1;
+          if (failures >= MAX_POLL_FAILURES) {
+            clearInterval(interval);
+            setPollError(
+              e instanceof Error
+                ? `Status polling stopped: ${e.message}`
+                : "Status polling stopped — reload the page to resume.",
+            );
+          }
         }
       }, 10000); // 10s poll
     }
@@ -52,7 +90,8 @@ export function DataIngestTab({ token }: { token: string }) {
     try {
       const res = await adminIngestApi.startTenderPipeline(token);
       setPipelineRunId(res.run_id);
-      setPipelineStatus(res);
+      setPipelineStatus({ ...res, status: "running" });
+      setPollError(null);
       notify.success("Pipeline started!");
       setShowConfirmModal(false);
     } catch (e) {
@@ -65,11 +104,12 @@ export function DataIngestTab({ token }: { token: string }) {
   const handleJobIngest = async () => {
     if (!jobUrl) return;
     setIngestingJob(true);
+    setJobResult(null);
     try {
       const res = await adminIngestApi.ingestJobUrl(token, { url: jobUrl, parse_mode: "auto" });
+      setJobResult(res);
       notify.success("Job ingested successfully!");
       setJobUrl("");
-      router.push("/admin/jobs/review");
     } catch (e) {
       notify.error(e instanceof Error ? e.message : "Failed to ingest job");
     } finally {
@@ -82,7 +122,7 @@ export function DataIngestTab({ token }: { token: string }) {
     setIngestingTender(true);
     setTenderPdfResult(null);
     try {
-      const res = await adminIngestApi.ingestTenderPdf(token, { 
+      const res = await adminIngestApi.ingestTenderPdf(token, {
         pdf_url: tenderPdfUrl,
         procuring_entity: tenderPdfEntity || undefined
       });
@@ -140,13 +180,13 @@ export function DataIngestTab({ token }: { token: string }) {
             <div>
               <h4 className="font-medium text-lg">Batch Scrape All Sources</h4>
               <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-                This kicks off the background pipeline to visit all active procurement sources, 
+                This kicks off the background pipeline to visit all active procurement sources,
                 download new PDFs, and use LLMs to extract structured tender data.
               </p>
             </div>
             {!pipelineStatus || pipelineStatus.status !== "running" ? (
-              <Button 
-                variant="destructive" 
+              <Button
+                variant="destructive"
                 onClick={() => setShowConfirmModal(true)}
               >
                 <PlayCircle className="w-4 h-4 mr-2" /> Run pipeline now
@@ -165,13 +205,9 @@ export function DataIngestTab({ token }: { token: string }) {
                 <span className="font-medium">
                   Run ID: <span className="font-mono text-xs text-muted-foreground">{pipelineStatus.run_id}</span>
                 </span>
-                <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                  pipelineStatus.status === 'running' ? 'bg-blue-100 text-blue-700' :
-                  pipelineStatus.status === 'failed' ? 'bg-red-100 text-red-700' :
-                  'bg-green-100 text-green-700'
-                }`}>
-                  {pipelineStatus.status.toUpperCase()}
-                </span>
+                <Pill variant={PIPELINE_PILL[pipelineStatus.status] ?? "muted"}>
+                  {pipelineStatus.status === "complete" ? "COMPLETE" : pipelineStatus.status.toUpperCase()}
+                </Pill>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="flex flex-col">
@@ -180,17 +216,20 @@ export function DataIngestTab({ token }: { token: string }) {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-xs text-muted-foreground uppercase tracking-wider">Inserted</span>
-                  <span className="text-xl font-bold text-emerald-600">{pipelineStatus.tenders_inserted}</span>
+                  <span className="text-xl font-bold text-emerald-600">{pipelineStatus.tenders_inserted ?? 0}</span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-xs text-muted-foreground uppercase tracking-wider">Updated</span>
-                  <span className="text-xl font-bold text-blue-600">{pipelineStatus.tenders_updated}</span>
+                  <span className="text-xl font-bold text-blue-600">{pipelineStatus.tenders_updated ?? 0}</span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-xs text-muted-foreground uppercase tracking-wider">Errors</span>
-                  <span className="text-xl font-bold text-destructive">{pipelineStatus.errors_count}</span>
+                  <span className="text-xl font-bold text-destructive">{pipelineStatus.errors_count ?? 0}</span>
                 </div>
               </div>
+              {pollError && (
+                <p className="text-sm text-destructive">{pollError}</p>
+              )}
             </div>
           )}
         </div>
@@ -210,8 +249,8 @@ export function DataIngestTab({ token }: { token: string }) {
             </div>
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium">Job URL <span className="text-destructive">*</span></label>
-              <Input 
-                placeholder="https://..." 
+              <Input
+                placeholder="https://..."
                 value={jobUrl}
                 onChange={(e) => setJobUrl(e.target.value)}
                 disabled={ingestingJob}
@@ -220,6 +259,22 @@ export function DataIngestTab({ token }: { token: string }) {
             <Button onClick={handleJobIngest} disabled={!jobUrl || ingestingJob} className="w-fit">
               {ingestingJob ? "Ingesting..." : <><LinkIcon className="w-4 h-4 mr-2" /> Ingest Job</>}
             </Button>
+
+            {jobResult && (
+              <div className="mt-2 bg-muted p-3 rounded-md text-sm border border-border flex flex-col gap-1">
+                <p>
+                  <strong>{jobResult.title || "(untitled)"}</strong>
+                  {jobResult.company ? ` — ${jobResult.company}` : ""}
+                </p>
+                <p className="text-muted-foreground">Status: {jobResult.status}</p>
+                <Link
+                  href="/admin/jobs/review"
+                  className="text-blue-600 hover:underline dark:text-blue-400 w-fit"
+                >
+                  Open review queue →
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Tender PDF Ingest */}
@@ -232,8 +287,8 @@ export function DataIngestTab({ token }: { token: string }) {
             </div>
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium">PDF URL <span className="text-destructive">*</span></label>
-              <Input 
-                placeholder="https://..." 
+              <Input
+                placeholder="https://..."
                 value={tenderPdfUrl}
                 onChange={(e) => setTenderPdfUrl(e.target.value)}
                 disabled={ingestingTender}
@@ -241,8 +296,8 @@ export function DataIngestTab({ token }: { token: string }) {
             </div>
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium">Procuring Entity</label>
-              <Input 
-                placeholder="e.g. Ministry of Health" 
+              <Input
+                placeholder="e.g. Ministry of Health"
                 value={tenderPdfEntity}
                 onChange={(e) => setTenderPdfEntity(e.target.value)}
                 disabled={ingestingTender}
@@ -271,7 +326,7 @@ export function DataIngestTab({ token }: { token: string }) {
           <div className="bg-card border border-border rounded-xl p-6 max-w-md w-full shadow-lg flex flex-col gap-4">
             <h3 className="text-lg font-bold">Confirm Pipeline Run</h3>
             <p className="text-sm text-muted-foreground">
-              This will scrape all active procurement sources. Estimated runtime: 15-30 minutes. 
+              This will scrape all active procurement sources. Estimated runtime: 15-30 minutes.
               Are you sure you want to continue?
             </p>
             <div className="flex justify-end gap-2 mt-4">

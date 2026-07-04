@@ -27,6 +27,9 @@ N8N_API_KEY = os.environ.get("N8N_API_KEY")
 DEPRECATED_ACTIVE_FALSE = {
     "notification_digest_every_24h.json",
     "daily_digest_workflow.json",
+    # Duplicate of user_retention_daily.json (live "User Retention
+    # Campaigns"); activating both double-sends nudges.
+    "retention_engine_n8n.json",
 }
 
 

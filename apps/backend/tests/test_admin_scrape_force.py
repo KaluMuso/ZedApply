@@ -193,3 +193,50 @@ class TestRunForceScrape:
         assert run["status"] == "complete"
         assert run["new_inserted"] == 0
         assert len(supabase.rows("jobs")) == 1
+
+
+class TestListScrapeRuns:
+    def test_returns_runs_with_target_names(self, client, fake_supabase):
+        fake_supabase.set_table(
+            "scrape_target_runs",
+            FakeSupabaseQuery(
+                data=[
+                    {
+                        "id": "run-2",
+                        "target_id": "target-1",
+                        "target_type": "jobs",
+                        "status": "complete",
+                        "items_found": 5,
+                        "new_inserted": 2,
+                        "error": None,
+                        "started_at": "2026-07-04T09:00:00+00:00",
+                        "finished_at": "2026-07-04T09:01:00+00:00",
+                    },
+                    {
+                        "id": "run-1",
+                        "target_id": "target-1",
+                        "target_type": "jobs",
+                        "status": "failed",
+                        "items_found": 0,
+                        "new_inserted": 0,
+                        "error": "playwright timeout",
+                        "started_at": "2026-07-04T08:00:00+00:00",
+                        "finished_at": "2026-07-04T08:01:00+00:00",
+                    },
+                ]
+            ),
+        )
+        fake_supabase.set_table("scrape_targets", FakeSupabaseQuery(data=[TARGET]))
+
+        resp = client.get("/api/v1/admin/scrape-targets/runs", headers=ADMIN_HEADERS)
+        assert resp.status_code == 200
+        runs = resp.json()["runs"]
+        assert len(runs) == 2
+        assert runs[0]["company_name"] == "Bank of Zambia"
+        assert runs[1]["error"] == "playwright timeout"
+
+    def test_empty_history(self, client, fake_supabase):
+        fake_supabase.set_table("scrape_target_runs", FakeSupabaseQuery(data=[]))
+        resp = client.get("/api/v1/admin/scrape-targets/runs", headers=ADMIN_HEADERS)
+        assert resp.status_code == 200
+        assert resp.json()["runs"] == []
