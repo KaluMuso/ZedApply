@@ -211,10 +211,20 @@ class _CreditMatchesRpc:
 def _job(**overrides):
     from app.schemas.jobs import JobCreate, JobSource
 
+    # Description/skills pass the content-quality gates (>=300 chars,
+    # >=3 skills) so these tests isolate apply-path/deadline eligibility.
     data = {
         "title": "Accounts Officer at TEVETA",
         "company": "TEVETA",
-        "description": "Manage accounting records and monthly reporting for the finance team.",
+        "description": (
+            "Manage accounting records and monthly reporting for the finance "
+            "team. The Accounts Officer prepares journal entries, reconciles "
+            "bank statements, supports the annual audit, and maintains the "
+            "fixed asset register. The role also tracks budget variances, "
+            "processes supplier invoices and payments, and ensures statutory "
+            "returns (NAPSA, NHIMA, PAYE) are filed on time each month."
+        ),
+        "skills_required": ["accounting", "reporting", "reconciliation"],
         "source": JobSource.scraper,
         "source_url": "https://careers.teveta.org.zm/jobs/accounts-officer",
         "closing_date": "2026-06-30",
@@ -246,9 +256,14 @@ def test_ingest_sets_listing_eligibility(job, active):
     assert (status, detail) == ("ingested", "")
     inserted = supabase.rows("jobs")[0]
     assert inserted["is_active"] is active
+    eligibility_events = [
+        e
+        for e in supabase.rows("analytics_events")
+        if e.get("event") == "job_eligibility_flagged"
+    ]
     if active:
         assert inserted["admin_review_reason"] is None
-        assert supabase.rows("analytics_events") == []
+        assert eligibility_events == []
     elif job.closing_date is None:
         # PR #314: the ingest now defaults closing_date to today+14 when
         # the scraper + LLM both miss, so "missing_deadline" no longer
@@ -257,11 +272,11 @@ def test_ingest_sets_listing_eligibility(job, active):
         # it has neither an apply_url nor a recognised contact in
         # application_instructions.
         assert inserted["admin_review_reason"] == "missing_apply_link,missing_contact"
-        assert supabase.rows("analytics_events")[0]["event"] == "job_eligibility_flagged"
+        assert len(eligibility_events) == 1
     else:
         # Instructions-only contact no longer activates public listings.
         assert inserted.get("admin_review_reason") is None
-        assert supabase.rows("analytics_events") == []
+        assert eligibility_events == []
 
 
 def test_match_crediting_unique_pairs_and_new_only():
