@@ -2,7 +2,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from supabase import Client
 from typing import Any
@@ -164,4 +164,66 @@ async def force_scrape_status(
         error=row.get("error"),
         started_at=row["started_at"],
         finished_at=row.get("finished_at"),
+    )
+
+
+class ScrapeRunListItem(ForceScrapeStatusResponse):
+    company_name: str | None = None
+
+
+class ScrapeRunListResponse(BaseModel):
+    runs: list[ScrapeRunListItem]
+
+
+@router.get("/runs", response_model=ScrapeRunListResponse)
+async def list_scrape_runs(
+    limit: int = Query(20, ge=1, le=100),
+    target_id: str | None = Query(None),
+    supabase: Client = Depends(get_supabase),
+    _=Depends(require_admin),
+):
+    """Recent force-scrape runs, newest first (admin run-history panel)."""
+    query = (
+        supabase.table("scrape_target_runs")
+        .select("*")
+        .order("started_at", desc=True)
+        .limit(limit)
+    )
+    if target_id:
+        query = query.eq("target_id", target_id)
+    rows = [r for r in (query.execute().data or []) if isinstance(r, dict)]
+
+    # Resolve target names in one query (runs keep working if a target was
+    # deleted — company_name is simply null then).
+    names: dict[str, str] = {}
+    target_ids = sorted({str(r["target_id"]) for r in rows if r.get("target_id")})
+    if target_ids:
+        targets = (
+            supabase.table("scrape_targets")
+            .select("id, company_name")
+            .in_("id", target_ids)
+            .execute()
+        )
+        names = {
+            str(t["id"]): t.get("company_name")
+            for t in (targets.data or [])
+            if isinstance(t, dict)
+        }
+
+    return ScrapeRunListResponse(
+        runs=[
+            ScrapeRunListItem(
+                run_id=r["id"],
+                target_id=str(r.get("target_id") or ""),
+                target_type=r.get("target_type", "jobs"),
+                status=r["status"],
+                items_found=r.get("items_found", 0) or 0,
+                new_inserted=r.get("new_inserted", 0) or 0,
+                error=r.get("error"),
+                started_at=r["started_at"],
+                finished_at=r.get("finished_at"),
+                company_name=names.get(str(r.get("target_id") or "")),
+            )
+            for r in rows
+        ]
     )

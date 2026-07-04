@@ -1184,6 +1184,10 @@ export interface ForceScrapeStatus {
   finished_at?: string | null;
 }
 
+export interface ScrapeRun extends ForceScrapeStatus {
+  company_name?: string | null;
+}
+
 export const admin = {
   scrapeTargets: {
     list: (token: string) =>
@@ -1221,6 +1225,11 @@ export const admin = {
       apiFetch<ForceScrapeStatus>(`/admin/scrape-targets/force/${runId}`, {
         token,
       }),
+    runs: (token: string, limit = 20) =>
+      apiFetch<{ runs: ScrapeRun[] }>(
+        `/admin/scrape-targets/runs?limit=${limit}`,
+        { token },
+      ),
   },
   emailHealth: (token: string) =>
     apiFetch<AdminEmailHealth>("/admin/email/health", { token }),

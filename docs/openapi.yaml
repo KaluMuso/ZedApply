@@ -7203,6 +7203,47 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/admin/scrape-targets/runs:
+    get:
+      tags:
+      - Admin Scrape Targets
+      summary: List Scrape Runs
+      description: Recent force-scrape runs, newest first, with resolved target
+        company names (admin run-history panel).
+      operationId: list_scrape_runs_api_v1_admin_scrape_targets_runs_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+          title: Limit
+      - name: target_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScrapeRunListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /api/v1/interview-prep:
     get:
       tags:
@@ -14680,6 +14721,28 @@ components:
       - new_inserted
       - started_at
       title: ForceScrapeStatusResponse
+    ScrapeRunListItem:
+      allOf:
+      - $ref: '#/components/schemas/ForceScrapeStatusResponse'
+      - properties:
+          company_name:
+            anyOf:
+            - type: string
+            - type: 'null'
+            title: Company Name
+        type: object
+      title: ScrapeRunListItem
+    ScrapeRunListResponse:
+      properties:
+        runs:
+          items:
+            $ref: '#/components/schemas/ScrapeRunListItem'
+          type: array
+          title: Runs
+      type: object
+      required:
+      - runs
+      title: ScrapeRunListResponse
     HTTPValidationError:
       properties:
         detail:

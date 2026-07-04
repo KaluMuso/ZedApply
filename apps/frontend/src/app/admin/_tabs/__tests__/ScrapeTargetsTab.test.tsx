@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ScrapeTargetsTab } from "../ScrapeTargetsTab";
 
@@ -15,6 +15,7 @@ vi.mock("@/lib/api", () => ({
       add: vi.fn().mockResolvedValue({}),
       trigger: vi.fn().mockResolvedValue({ processed: 2 }),
       force: vi.fn().mockResolvedValue({ jobs_found: 5, new_inserted: 3 }),
+      runs: vi.fn().mockResolvedValue({ runs: [] }),
     }
   }
 }));
@@ -77,20 +78,22 @@ describe("ScrapeTargetsTab", () => {
     });
   });
 
-  it("can delete a target", async () => {
-    // mock window.confirm
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("can delete a target after confirming in the dialog", async () => {
     const user = userEvent.setup();
     render(<ScrapeTargetsTab token="fake" />);
-    
+
     await waitFor(() => {
       expect(screen.getByText("https://example.com")).toBeInTheDocument();
     });
-    
-    const deleteButton = screen.getByRole("button", { name: /Delete/i });
-    await user.click(deleteButton);
-    
-    expect(admin.scrapeTargets.delete).toHaveBeenCalledWith("1", "fake");
+
+    // Row action opens the confirm dialog (replaces window.confirm)
+    await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /^Delete$/ }));
+
+    await waitFor(() => {
+      expect(admin.scrapeTargets.delete).toHaveBeenCalledWith("1", "fake");
+    });
   });
 
   it("can trigger all due targets", async () => {
