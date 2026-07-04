@@ -42,13 +42,10 @@ export function getAllHubSitemapEntries(): SitemapHubEntry[] {
     ...SEO_INTELLIGENCE_PAGES.map((hub) =>
       hubSitemapEntry(hub, 0.78, "daily"),
     ),
-    // Legacy category URLs kept for index continuity.
-    ...SEO_INDUSTRIES.map((hub) => ({
-      path: `/jobs/category/${hub.slug}-jobs-zambia`,
-      url: buildCanonicalUrl(`/jobs/category/${hub.slug}-jobs-zambia`),
-      priority: 0.74,
-      changeFrequency: "daily" as const,
-    })),
+    // The "legacy category URLs" block that used to live here emitted
+    // /jobs/category/{industry}-jobs-zambia for every industry — but that
+    // route's data source uses bare slugs, so all 15 URLs returned 404
+    // straight from the sitemap. Removed 2026-07-04.
   ];
 }
 

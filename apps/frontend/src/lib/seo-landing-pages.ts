@@ -65,6 +65,51 @@ export const SEO_LOCATION_LANDINGS: SeoLocationLanding[] = [
     query: "Kasama",
     description: "Northern Province jobs in Kasama ΓÇö NGO, health, and public sector.",
   },
+  // Cities below complete the 16-city SEO registry (lib/seo/locations.ts) so
+  // every /jobs/location/* URL the hubs sitemap emits actually builds --
+  // previously 7 registry cities 404'd straight from the sitemap.
+  {
+    slug: "mansa",
+    label: "Mansa",
+    query: "Mansa",
+    description: "Luapula Province jobs in Mansa -- public sector, NGO, and services.",
+  },
+  {
+    slug: "chingola",
+    label: "Chingola",
+    query: "Chingola",
+    description: "Copperbelt roles in Chingola -- mining, engineering, and trades.",
+  },
+  {
+    slug: "kalumbila",
+    label: "Kalumbila",
+    query: "Kalumbila",
+    description: "North-Western Province jobs around the Kalumbila mine -- technical and support roles.",
+  },
+  {
+    slug: "mongu",
+    label: "Mongu",
+    query: "Mongu",
+    description: "Western Province jobs in Mongu -- education, health, and NGO programmes.",
+  },
+  {
+    slug: "luanshya",
+    label: "Luanshya",
+    query: "Luanshya",
+    description: "Copperbelt openings in Luanshya -- mining support, retail, and services.",
+  },
+  {
+    slug: "mazabuka",
+    label: "Mazabuka",
+    query: "Mazabuka",
+    description: "Southern Province jobs in Mazabuka -- agribusiness, sugar, and logistics.",
+  },
+  {
+    slug: "kapiri-mposhi",
+    label: "Kapiri Mposhi",
+    query: "Kapiri Mposhi",
+    description: "Central Province roles in Kapiri Mposhi -- transport, logistics, and trades.",
+  },
   {
     slug: "remote",
     label: "Remote",

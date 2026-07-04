@@ -21,14 +21,20 @@ logger = logging.getLogger(__name__)
 SITEMAP_NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 LOC_RE = re.compile(r"<loc>([^<]+)</loc>")
 
-# Footer + high-priority internal links (paths only).
+# Footer + high-priority internal links (paths only). Mirrors the real
+# footer (components/Footer.tsx Explore column) plus the canonical hub set —
+# updated 2026-07-04 when the SEO hub variants were consolidated.
 FOOTER_SEO_PATHS = {
     "/jobs/location/lusaka",
     "/jobs/location/kitwe",
+    "/jobs/zambia/ngo-jobs-zambia",
+    "/jobs/zambia/mining-jobs-zambia",
+    "/jobs/zambia/graduate-jobs-zambia",
     "/jobs/industry/ngo",
     "/jobs/industry/mining",
     "/jobs/experience/remote",
     "/opportunities/new-jobs-today",
+    "/opportunities/closing-this-week",
     "/internships",
     "/jobs",
     "/tenders",
