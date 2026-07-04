@@ -16,10 +16,40 @@ from app.services.notification_queue.processor import dispatch_queue_item
 logger = logging.getLogger(__name__)
 
 ALERT_COOLDOWN_HOURS = 1
+RECOVERY_COOLDOWN_MINUTES = 15
+
+# Process-local restart throttle (single prod instance, 300s check loop).
+_last_recovery_attempt_at: datetime | None = None
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _recovery_allowed(now: datetime) -> bool:
+    if _last_recovery_attempt_at is None:
+        return True
+    return now - _last_recovery_attempt_at >= timedelta(
+        minutes=RECOVERY_COOLDOWN_MINUTES
+    )
+
+
+async def _attempt_session_recovery(session_name: str, now: datetime) -> bool:
+    """Try to restart a reachable-but-stopped WAHA session.
+
+    WAHA persists creds but never auto-starts sessions, so STARTING/STOPPED/
+    FAILED states are usually fixable with the same start call the boot hook
+    uses. Returns True when the session reached WORKING.
+    """
+    global _last_recovery_attempt_at
+    _last_recovery_attempt_at = now
+    from app.services.whatsapp import ensure_session_started
+
+    try:
+        return await ensure_session_started(session_name, timeout_seconds=45)
+    except Exception:
+        logger.exception("waha auto-recovery attempt failed")
+        return False
 
 
 async def _fetch_sessions(settings: Settings) -> tuple[bool, str | None, list[dict]]:
@@ -116,11 +146,25 @@ async def run_waha_health_check(
     is_healthy = reachable and session_status == "WORKING"
     now = _utcnow()
 
+    # WAHA reachable but session not WORKING (STARTING/STOPPED/FAILED/...):
+    # try the same session start the boot hook uses before paging the admin.
+    # 'unreachable' means the container/VM is down — nothing we can restart
+    # from here, so that still alerts immediately.
+    recovery = None
+    if reachable and not is_healthy and _recovery_allowed(now):
+        recovered = await _attempt_session_recovery(session_name, now)
+        recovery = "auto_restarted" if recovered else "auto_restart_failed"
+        if recovered:
+            reachable, session_status, sessions = await _fetch_sessions(cfg)
+            is_healthy = reachable and session_status == "WORKING"
+
     snapshot = {
         "session_name": session_name,
         "is_healthy": is_healthy,
         "session_status": session_status,
-        "sessions_json": sessions,
+        "sessions_json": (
+            {"sessions": sessions, "recovery": recovery} if recovery else sessions
+        ),
         "checked_at": now.isoformat(),
         "dashboard_flag": not is_healthy,
     }
@@ -144,6 +188,8 @@ async def run_waha_health_check(
             f"WAHA session '{session_name}' is unhealthy "
             f"(status={session_status or 'unknown'}). OTP and WhatsApp digests may fail."
         )
+        if recovery == "auto_restart_failed":
+            msg += " Automatic session restart was attempted and failed."
         try:
             await _send_admin_email_alert(cfg, msg)
         except Exception:
@@ -168,6 +214,7 @@ async def run_waha_health_check(
         "session_status": session_status,
         "reachable": reachable,
         "alert_sent": alert_sent,
+        "recovery": recovery,
         "checked_at": now.isoformat(),
     }
 
