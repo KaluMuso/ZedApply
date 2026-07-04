@@ -3,6 +3,7 @@ on:
   push:
     branches: [master]
     paths: ['infra/n8n/**']
+  workflow_dispatch: {}
 jobs:
   sync:
     runs-on: ubuntu-latest
