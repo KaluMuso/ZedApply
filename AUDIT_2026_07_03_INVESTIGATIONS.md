@@ -290,9 +290,11 @@ exercisable from this environment (needs auth'd browser session).
   auto-recovery), tender + scrape-target zombie cleanup at startup.
 - `/api/v1/health` reports Supabase (via `heartbeat` RPC), WAHA, Redis,
   VAPID, Resend, Sentry, LLM provider.
-- Two migration files share prefix `170` (`170_content_post_metadata_merge`,
-  `170_dedupe_key_conversion_view_safe`) — harmless if both applied, but
-  keep prefixes unique going forward (new ones used 171/172).
+- Two migration files shared prefix `170` (from PRs #428 and #429, merged
+  the same day) — neither was applied to prod yet, and the repo's own
+  migration-prefix guard tests were failing on master because of it.
+  ✅ Fixed: `170_dedupe_key_conversion_view_safe` renumbered to `173`
+  (this branch's new migrations used 171/172).
 
 ### 3.2 Live n8n automations (checked on the live instance, not just repo)
 
