@@ -30,11 +30,15 @@ _FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 # Brand palette — mirrors apps/frontend/tailwind.config.ts.
 _GREEN = (14, 92, 58)       # primary #0E5C3A
 _GREEN_DARK = (7, 55, 36)   # primary.700 #073724
+_GREEN_SOFT = (20, 110, 71)  # lighter band accent
 _COPPER = (217, 119, 6)     # accent #D97706
 _COPPER_DARK = (180, 83, 9)  # accent.600 #B45309
+_COPPER_TINT = (247, 231, 205)  # soft copper wash for chips
 _OFFWHITE = (250, 250, 247)  # #FAFAF7
 _INK = (23, 37, 30)          # near-black green ink
-_MUTED = (110, 123, 114)     # muted label grey-green
+_MUTED = (120, 132, 124)     # muted label grey-green
+_RULE = (231, 229, 221)      # hairline divider
+_ON_GREEN = (206, 224, 214)  # muted text on the green band
 
 # Which field labels to show, in order, when present.
 _META_FIELDS: list[tuple[str, str]] = [
@@ -94,108 +98,127 @@ def _wrap(
     return lines
 
 
+def _initials(company: str) -> str:
+    parts = [p for p in company.split() if p[:1].isalnum()]
+    if not parts:
+        return "Z"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][:1] + parts[1][:1]).upper()
+
+
 def _render_png(fields: dict[str, str]) -> bytes:
-    img = Image.new("RGB", (_SIZE, _SIZE), _GREEN)
+    img = Image.new("RGB", (_SIZE, _SIZE), _OFFWHITE)
     draw = ImageDraw.Draw(img)
 
-    # Off-white panel inset inside a green frame.
-    pad = 56
-    draw.rounded_rectangle(
-        (pad, pad, _SIZE - pad, _SIZE - pad), radius=36, fill=_OFFWHITE
-    )
-
-    # Footer bar geometry — computed up front so the meta/body block can be
-    # clamped to stay clear of it (no clipped rows on dense job cards).
-    bar_h = 96
-    by = _SIZE - pad - bar_h
-    content_bottom = by - 28
-
-    left = pad + 64
-    right = _SIZE - pad - 64
+    left = 72
+    right = _SIZE - 72
     width = right - left
-    y = pad + 64
 
-    # Header: wordmark + copper dot, and the domain on the right.
-    wordmark_font = _font(True, 44)
-    draw.text((left, y), "ZedApply", font=wordmark_font, fill=_GREEN)
+    # ── Header band (brand + decorative discs) ───────────────────────────────
+    band_h = 178
+    draw.rectangle((0, 0, _SIZE, band_h), fill=_GREEN)
+    draw.ellipse((_SIZE - 150, -120, _SIZE + 130, 140), fill=_GREEN_SOFT)
+    draw.ellipse((_SIZE - 92, 62, _SIZE - 12, 142), fill=_COPPER)
+    wordmark_font = _font(True, 46)
+    draw.text((left, 54), "ZedApply", font=wordmark_font, fill=_OFFWHITE)
     mark_w = draw.textlength("ZedApply", font=wordmark_font)
-    draw.ellipse(
-        (left + mark_w + 14, y + 12, left + mark_w + 34, y + 32), fill=_COPPER
-    )
-    domain_font = _font(False, 28)
-    dom_w = draw.textlength("zedapply.com", font=domain_font)
-    draw.text((right - dom_w, y + 10), "zedapply.com", font=domain_font, fill=_MUTED)
-    y += 88
+    draw.ellipse((left + mark_w + 14, 68, left + mark_w + 36, 90), fill=_COPPER)
+    draw.text((left, 114), "zedapply.com", font=_font(False, 27), fill=_ON_GREEN)
 
-    # Category / kind pill.
-    label = (fields.get("category") or fields.get("kind") or "OPPORTUNITY").upper()
-    label = label[:28]
+    # Footer CTA button geometry — reserved up front so the body clamps above it.
+    btn_h = 106
+    btn_top = _SIZE - 54 - btn_h
+    content_bottom = btn_top - 30
+
+    y = band_h + 48
+
+    company = (fields.get("company") or "").strip()
+    meta = [(k, lbl) for k, lbl in _META_FIELDS if str(fields.get(k) or "").strip()]
+
+    # ── Category / kind pill ─────────────────────────────────────────────────
+    label = (fields.get("category") or fields.get("kind") or "OPPORTUNITY").upper()[:26]
     pill_font = _font(True, 26)
     tw = draw.textlength(label, font=pill_font)
-    draw.rounded_rectangle(
-        (left, y, left + tw + 44, y + 48), radius=24, fill=_COPPER
-    )
-    draw.text((left + 22, y + 10), label, font=pill_font, fill=_OFFWHITE)
-    y += 84
+    draw.rounded_rectangle((left, y, left + tw + 46, y + 50), radius=25, fill=_COPPER)
+    draw.text((left + 23, y + 11), label, font=pill_font, fill=_OFFWHITE)
+    y += 80
 
-    # Title — scale down font until it fits in <=3 lines.
+    # ── Title (auto-sized) + copper accent underline ─────────────────────────
+    # Structured job cards (company + meta) cap the title at 2 lines so the
+    # avatar + three meta rows always clear the footer; posters allow 3.
+    max_title_lines = 2 if (company and meta) else 3
     title = (fields.get("title") or "Opportunity").strip()
-    for size in (76, 68, 60, 52):
+    for size in (78, 70, 62, 54):
         title_font = _font(True, size)
-        lines = _wrap(draw, title, title_font, width, 3)
-        if len(lines) <= 3:
+        lines = _wrap(draw, title, title_font, width, max_title_lines)
+        if len(lines) <= max_title_lines:
             break
-    line_h = int(size * 1.12)
+    line_h = int(size * 1.1)
     for line in lines:
         draw.text((left, y), line, font=title_font, fill=_GREEN_DARK)
         y += line_h
-    y += 16
+    y += 14
+    draw.rounded_rectangle((left, y, left + 96, y + 8), radius=4, fill=_COPPER)
+    y += 38
 
-    # Company.
-    company = (fields.get("company") or "").strip()
+    # ── Company row (initials avatar) ────────────────────────────────────────
     if company:
-        company_font = _font(True, 40)
-        for line in _wrap(draw, company, company_font, width, 1):
-            draw.text((left, y), line, font=company_font, fill=_COPPER_DARK)
-        y += 60
+        av = 62
+        draw.ellipse((left, y, left + av, y + av), fill=_GREEN)
+        ini = _initials(company)
+        ini_font = _font(True, 27)
+        iw_ = draw.textlength(ini, font=ini_font)
+        draw.text((left + (av - iw_) / 2, y + 15), ini, font=ini_font, fill=_OFFWHITE)
+        name_font = _font(True, 38)
+        for line in _wrap(draw, company, name_font, width - av - 24, 1):
+            draw.text((left + av + 24, y + 11), line, font=name_font, fill=_INK)
+        y += av + 22
 
-    # Divider.
-    y += 10
-    draw.line((left, y, right, y), fill=(226, 224, 216), width=3)
-    y += 34
-
-    # Meta rows (salary/location/deadline) or a body paragraph fallback — both
-    # clamped to the space above the footer so dense cards never clip.
-    meta = [(k, lbl) for k, lbl in _META_FIELDS if str(fields.get(k) or "").strip()]
+    # ── Meta rows (icon-chipped) or body paragraph fallback ──────────────────
+    draw.line((left, y, right, y), fill=_RULE, width=3)
+    y += 32
     if meta:
-        label_font = _font(True, 24)
-        value_font = _font(False, 36)
-        row_h = min(88, max(58, (content_bottom - y) // len(meta)))
+        label_font = _font(True, 23)
+        value_font = _font(False, 37)
+        row_h = min(94, max(76, (content_bottom - y) // len(meta)))
         for key, lbl in meta:
-            draw.text((left, y), lbl, font=label_font, fill=_MUTED)
+            chip = 44
+            cy = y + 4
+            draw.rounded_rectangle(
+                (left, cy, left + chip, cy + chip), radius=12, fill=_COPPER_TINT
+            )
+            draw.rounded_rectangle(
+                (left + 15, cy + 15, left + 29, cy + 29), radius=4, fill=_COPPER_DARK
+            )
+            tx = left + chip + 22
+            draw.text((tx, y), lbl, font=label_font, fill=_MUTED)
             value = str(fields[key]).strip()
-            vlines = _wrap(draw, value, value_font, width, 1)
-            draw.text((left, y + 30), vlines[0] if vlines else value,
+            vlines = _wrap(draw, value, value_font, width - chip - 22, 1)
+            draw.text((tx, y + 28), vlines[0] if vlines else value,
                       font=value_font, fill=_INK)
             y += row_h
     else:
         body = (fields.get("body") or "").strip()
         if body:
-            body_font = _font(False, 38)
-            body_line_h = 52
+            body_font = _font(False, 39)
+            body_line_h = 54
             max_lines = max(1, min(6, (content_bottom - y) // body_line_h))
             for line in _wrap(draw, body, body_font, width, max_lines):
                 draw.text((left, y), line, font=body_font, fill=_INK)
                 y += body_line_h
 
-    # Footer call-to-action bar.
+    # ── Footer CTA button ────────────────────────────────────────────────────
     draw.rounded_rectangle(
-        (pad, by, _SIZE - pad, _SIZE - pad), radius=36, fill=_GREEN
+        (left, btn_top, right, btn_top + btn_h), radius=26, fill=_GREEN
     )
-    cta_font = _font(True, 36)
-    cta = "Apply free on zedapply.com"
+    cta_font = _font(True, 37)
+    cta = "Apply free  →  zedapply.com"
     cw = draw.textlength(cta, font=cta_font)
-    draw.text(((_SIZE - cw) / 2, by + 28), cta, font=cta_font, fill=_OFFWHITE)
+    draw.text(
+        ((_SIZE - cw) / 2, btn_top + (btn_h - 46) / 2), cta, font=cta_font,
+        fill=_OFFWHITE,
+    )
 
     from io import BytesIO
 

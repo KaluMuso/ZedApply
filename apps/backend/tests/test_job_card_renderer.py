@@ -81,9 +81,11 @@ class TestRenderPng:
             }
         )
         img = _decode(png).convert("RGB")
-        # Sample a pixel in the footer bar centre — should be brand green.
-        r, g, b = img.getpixel((540, 1080 - 56 - 48))
-        assert g > r and g > b  # green-dominant footer, not off-white/ink text
+        # Sample a pixel inside the footer CTA button, left of its centred text
+        # — should be brand green (proves the button rendered and no meta row
+        # clipped down into it).
+        r, g, b = img.getpixel((110, 965))
+        assert g > r and g > b  # green-dominant button, not off-white/ink text
 
 
 class TestWrap:
