@@ -106,6 +106,11 @@ class N8nClient:
             else:
                 rows = []
             for row in rows:
+                # Archived workflows can't be updated (n8n 400s) and often
+                # share a name with an active twin — skip them so the active
+                # workflow wins the name match.
+                if row.get("isArchived") or row.get("archived"):
+                    continue
                 name = row.get("name")
                 workflow_id = row.get("id")
                 if name and workflow_id and name not in by_name:
@@ -122,6 +127,29 @@ class N8nClient:
         self.request("POST", f"/api/v1/workflows/{workflow_id}/activate")
 
 
+# The public API's settings schema is strict (additionalProperties: false).
+# n8n's UI export sneaks in extra keys (binaryMode, availableInMCP, …) that a
+# PUT rejects — keep only the documented, writable settings fields.
+_ALLOWED_SETTINGS = frozenset(
+    {
+        "saveExecutionProgress",
+        "saveManualExecutions",
+        "saveDataErrorExecution",
+        "saveDataSuccessExecution",
+        "executionTimeout",
+        "errorWorkflow",
+        "timezone",
+        "executionOrder",
+    }
+)
+
+
+def _clean_settings(settings: Any) -> dict[str, Any]:
+    if not isinstance(settings, dict):
+        return {}
+    return {k: v for k, v in settings.items() if k in _ALLOWED_SETTINGS}
+
+
 def _update_payload(workflow: dict[str, Any]) -> dict[str, Any]:
     # PUT /api/v1/workflows/{id} requires the full object (name included) and
     # rejects the read-only `active` field — activation is a separate call.
@@ -129,7 +157,7 @@ def _update_payload(workflow: dict[str, Any]) -> dict[str, Any]:
         "name": workflow["name"],
         "nodes": workflow["nodes"],
         "connections": workflow["connections"],
-        "settings": workflow.get("settings", {}),
+        "settings": _clean_settings(workflow.get("settings", {})),
     }
 
 
@@ -178,8 +206,14 @@ def sync_workflows(client: N8nClient, workflow_dir: Path = N8N_DIR) -> dict[str,
                 client.activate_workflow(existing_id)
                 counts["activated"] += 1
         except N8nSyncError as exc:
-            counts["errors"] += 1
-            print(f"[{filename}] error: {exc}", file=sys.stderr)
+            # An archived live workflow that slipped through the list filter is
+            # not an error we can fix from here — treat it as a skip.
+            if "archived" in str(exc).lower():
+                counts["skipped"] += 1
+                print(f"[{filename}] skipped: target workflow is archived", file=sys.stderr)
+            else:
+                counts["errors"] += 1
+                print(f"[{filename}] error: {exc}", file=sys.stderr)
 
     return counts
 
