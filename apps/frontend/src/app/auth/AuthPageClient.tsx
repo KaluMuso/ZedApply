@@ -53,14 +53,19 @@ export default function AuthPageClient() {
 
   const handleOtpRequestError = useCallback((err: unknown) => {
     if (err instanceof ApiError) {
-      if (err.code?.startsWith("email_") && isFreeTier) {
+      // Flip the channel toggle to the surviving delivery path so the next
+      // attempt/resend works — a WAHA outage locked paid users out of login
+      // entirely when the client still forced channel=whatsapp for them.
+      if (err.code?.startsWith("email_")) {
         setOtpChannel("whatsapp");
+      } else if (err.code?.startsWith("whatsapp_")) {
+        setOtpChannel("email");
       }
       setError(err.detail);
       return;
     }
     setError(err instanceof Error ? err.message : "Failed to send OTP");
-  }, [isFreeTier]);
+  }, []);
 
   // Where to send the user after sign-in. `?next=/path` (set by pages
   // that redirected here on 401) wins; otherwise we drop them on
@@ -147,8 +152,10 @@ export default function AuthPageClient() {
         }
       }
 
-      const channel = isFreeTier ? otpChannel : "whatsapp";
-      const otpResp = await auth.requestOTP(fullPhone, channel, fullName.trim(), email.trim() || undefined);
+      // The backend honors any explicitly requested channel regardless of
+      // tier (tier only picks the default) — forcing paid tiers to WhatsApp
+      // here made login impossible during WAHA outages (Sentry FRONTEND-3).
+      const otpResp = await auth.requestOTP(fullPhone, otpChannel, fullName.trim(), email.trim() || undefined);
       if (otpResp.tier) {
         setUserTier(otpResp.tier);
       }
@@ -169,8 +176,7 @@ export default function AuthPageClient() {
     setError("");
     setLoading(true);
     try {
-      const channel = isFreeTier ? otpChannel : "whatsapp";
-      await auth.requestOTP(fullPhone, channel, fullName.trim(), email.trim() || undefined);
+      await auth.requestOTP(fullPhone, otpChannel, fullName.trim(), email.trim() || undefined);
       setResendIn(30);
       setOtpCode("");
     } catch (err) {

@@ -345,7 +345,12 @@ Retention Campaigns), `weekly_whatsapp_growth_loop`, `cv_email_intake`,
    and a manual "Enable on this device" card was added to
    /settings/notifications for declined-cooldown and new-device cases.
    Remaining option: lean on WhatsApp for broadcast (full phone coverage).
-5. **Email OTP fallback** — auth is single-homed on WAHA.
+5. ~~Email OTP fallback~~ ✅ done 2026-07-04 — discovery: the backend
+   already fully supported email OTP (Resend), but the frontend hard-forced
+   paid tiers to `channel=whatsapp`, which is exactly why 3 users got 503s
+   and couldn't log in during the WAHA outage (Sentry FRONTEND-3). The
+   channel toggle now shows for every tier (tier only picks the default),
+   and a delivery failure on one channel auto-flips the toggle to the other.
 6. **Repo↔live n8n reconciliation** — partially done 2026-07-04 (deprecated
    duplicate renewal-reminder export deleted; dispatch export aligned to the
    live 15m schedule; deep-enrich export un-deprecated). Still open: decide
