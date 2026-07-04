@@ -128,6 +128,67 @@ def test_one_bad_workflow_does_not_abort_others(tmp_path: Path) -> None:
     assert counts["updated"] == 1
 
 
+def test_clean_settings_strips_disallowed_keys() -> None:
+    cleaned = iw._clean_settings(
+        {"executionOrder": "v1", "binaryMode": "separate", "availableInMCP": True}
+    )
+    assert cleaned == {"executionOrder": "v1"}
+
+
+def test_update_payload_sanitizes_settings() -> None:
+    payload = iw._update_payload(
+        {
+            "name": "W",
+            "nodes": [],
+            "connections": {},
+            "settings": {"timezone": "Africa/Lusaka", "binaryMode": "separate"},
+        }
+    )
+    assert payload["settings"] == {"timezone": "Africa/Lusaka"}
+
+
+def test_list_skips_archived_rows(tmp_path: Path) -> None:
+    _write(tmp_path, "Shared Name")
+
+    class ArchivedTwinClient(RecordingClient):
+        def request(self, method, path, body=None):
+            self.calls.append((method, path, body))
+            if method == "GET":
+                # Archived row first, active twin second (same name).
+                return {
+                    "data": [
+                        {"id": "arch", "name": "Shared Name", "isArchived": True},
+                        {"id": "live", "name": "Shared Name"},
+                    ],
+                    "nextCursor": None,
+                }
+            return None
+
+    client = ArchivedTwinClient()
+    iw.sync_workflows(client, tmp_path)
+    puts = [c for c in client.calls if c[0] == "PUT"]
+    assert puts and puts[0][1] == "/api/v1/workflows/live"
+
+
+def test_archived_update_error_counts_as_skip(tmp_path: Path) -> None:
+    _write(tmp_path, "Existing WF")
+
+    class ArchivedErrorClient(RecordingClient):
+        def request(self, method, path, body=None):
+            if method == "GET":
+                return {"data": [{"id": "w1", "name": "Existing WF"}], "nextCursor": None}
+            if method == "PUT":
+                raise iw.N8nSyncError(
+                    "PUT /api/v1/workflows/w1 failed with HTTP 400: "
+                    '{"message":"Cannot update an archived workflow."}'
+                )
+            return None
+
+    counts = iw.sync_workflows(ArchivedErrorClient(), tmp_path)
+    assert counts["errors"] == 0
+    assert counts["skipped"] == 1
+
+
 def test_active_on_import_activates_via_public_api(tmp_path: Path) -> None:
     _write(tmp_path, "Existing WF", active_on_import=True)
     client = RecordingClient()
