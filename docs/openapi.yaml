@@ -6620,7 +6620,8 @@ paths:
       - Admin Scrape Targets
       summary: Force Scrape Target
       description: Force an immediate scrape for a specific target, regardless of
-        interval.
+        interval. The scrape runs as a background task; poll
+        /admin/scrape-targets/force/{run_id} for the outcome.
       operationId: force_scrape_target_api_v1_admin_scrape_targets_force_post
       requestBody:
         content:
@@ -6634,9 +6635,40 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                title: Response Force Scrape Target Api V1 Admin Scrape Targets Force
-                  Post
+                $ref: '#/components/schemas/ForceScrapeStartResponse'
+        '404':
+          description: Target not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/scrape-targets/force/{run_id}:
+    get:
+      tags:
+      - Admin Scrape Targets
+      summary: Force Scrape Status
+      description: Status of a background force-scrape run.
+      operationId: force_scrape_status_api_v1_admin_scrape_targets_force__run_id__get
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Run Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForceScrapeStatusResponse'
+        '404':
+          description: Run not found
         '422':
           description: Validation Error
           content:
@@ -14050,6 +14082,78 @@ components:
       required:
       - id
       title: ForceScrapeRequest
+    ForceScrapeStartResponse:
+      properties:
+        run_id:
+          type: string
+          title: Run Id
+        status:
+          type: string
+          title: Status
+        company_name:
+          type: string
+          title: Company Name
+        target_type:
+          type: string
+          title: Target Type
+        started_at:
+          type: string
+          title: Started At
+      type: object
+      required:
+      - run_id
+      - status
+      - company_name
+      - target_type
+      - started_at
+      title: ForceScrapeStartResponse
+    ForceScrapeStatusResponse:
+      properties:
+        run_id:
+          type: string
+          title: Run Id
+        target_id:
+          type: string
+          title: Target Id
+        target_type:
+          type: string
+          title: Target Type
+        status:
+          type: string
+          enum:
+          - running
+          - complete
+          - failed
+          title: Status
+        items_found:
+          type: integer
+          title: Items Found
+        new_inserted:
+          type: integer
+          title: New Inserted
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        started_at:
+          type: string
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finished At
+      type: object
+      required:
+      - run_id
+      - target_id
+      - target_type
+      - status
+      - items_found
+      - new_inserted
+      - started_at
+      title: ForceScrapeStatusResponse
     HTTPValidationError:
       properties:
         detail:

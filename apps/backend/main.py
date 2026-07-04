@@ -298,6 +298,15 @@ def create_app() -> FastAPI:
             log = logging.getLogger(__name__)
             log.warning("tender_ingestion_runs zombie cleanup skipped: %s", exc)
 
+        try:
+            from app.core.deps import get_supabase
+            from app.services.force_scrape import cleanup_zombie_scrape_runs
+
+            cleanup_zombie_scrape_runs(get_supabase())
+        except Exception as exc:
+            log = logging.getLogger(__name__)
+            log.warning("scrape_target_runs zombie cleanup skipped: %s", exc)
+
     if settings.debug:
 
         @application.get("/api/v1/test-error")

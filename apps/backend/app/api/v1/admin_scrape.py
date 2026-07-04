@@ -1,11 +1,14 @@
 import logging
+import uuid
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from supabase import Client
 from typing import Any
 
 from app.core.deps import get_supabase, require_admin, require_admin_or_ingest_key
+from app.services.force_scrape import run_force_scrape
 from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs  # noqa: F401  -- patch point for tests
 
 logger = logging.getLogger(__name__)
@@ -78,104 +81,87 @@ async def trigger_scrape(
 class ForceScrapeRequest(BaseModel):
     id: str
 
-@router.post("/force", response_model=dict[str, Any])
+
+class ForceScrapeStartResponse(BaseModel):
+    run_id: str
+    status: str
+    company_name: str
+    target_type: str
+    started_at: str
+
+
+class ForceScrapeStatusResponse(BaseModel):
+    run_id: str
+    target_id: str
+    target_type: str
+    status: str
+    items_found: int
+    new_inserted: int
+    error: str | None = None
+    started_at: str
+    finished_at: str | None = None
+
+
+@router.post("/force", response_model=ForceScrapeStartResponse)
 async def force_scrape_target(
     req: ForceScrapeRequest,
+    background_tasks: BackgroundTasks,
     supabase: Client = Depends(get_supabase),
     _=Depends(require_admin),
 ):
-    """Force an immediate scrape for a specific target, regardless of interval."""
+    """Force an immediate scrape for a specific target, regardless of interval.
+
+    The scrape (Playwright fallback can take ~50s) runs as a background task;
+    poll GET /admin/scrape-targets/force/{run_id} for the outcome.
+    """
     target_res = supabase.table("scrape_targets").select("*").eq("id", req.id).execute()
     if not target_res.data:
-        return {"error": "Target not found"}
-        
+        raise HTTPException(status_code=404, detail="Target not found")
+
     target = target_res.data[0]
-    company_name = target["company_name"]
-    url = target["url"]
     target_type = target.get("target_type", "jobs")
+    run_id = str(uuid.uuid4())
+    started_at = datetime.now(timezone.utc).isoformat()
+    supabase.table("scrape_target_runs").insert(
+        {
+            "id": run_id,
+            "target_id": str(target["id"]),
+            "target_type": target_type,
+            "status": "running",
+            "started_at": started_at,
+        }
+    ).execute()
 
-    from app.services.target_scraper import fetch_and_extract_jobs, fetch_and_extract_tenders
-    
-    if target_type == "tenders":
-        items = await fetch_and_extract_tenders(company_name, url)
-    else:
-        items = await fetch_and_extract_jobs(company_name, url)
-    
-    new_inserted = 0
-    from datetime import datetime, timezone
-    now = datetime.now(timezone.utc)
-    from urllib.parse import urlparse
-    
-    for item in items:
-        title = item.get("title", "").strip()
-        apply_url = item.get("apply_url", "").strip()
-        
-        if not title or not apply_url:
-            continue
+    background_tasks.add_task(run_force_scrape, supabase, run_id, target)
 
-        if apply_url.startswith("/"):
-            parsed_base = urlparse(url)
-            base = f"{parsed_base.scheme}://{parsed_base.netloc}"
-            apply_url = f"{base}{apply_url}"
+    return ForceScrapeStartResponse(
+        run_id=run_id,
+        status="started",
+        company_name=target["company_name"],
+        target_type=target_type,
+        started_at=started_at,
+    )
 
-        if target_type == "tenders":
-            category = item.get("category", "")
-            province = item.get("province", "National")
-            closing_date_str = item.get("closing_date", "")
-            
-            dup_url = supabase.table("tenders").select("id").eq("source_url", apply_url).execute()
-            if dup_url.data:
-                continue
-                
-            dup_title = supabase.table("tenders").select("id").eq("title", title).eq("procuring_entity", company_name).execute()
-            if dup_title.data:
-                continue
 
-            try:
-                dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
-                cd_iso = dt.isoformat()
-            except Exception as e:
-                from datetime import timedelta
-                logger.warning("tender closing_date parse failed (%r), defaulting to +14 days: %s", closing_date_str, e)
-                cd_iso = (now + timedelta(days=14)).isoformat()
-
-            supabase.table("tenders").insert({
-                "title": title,
-                "procuring_entity": company_name,
-                "category": category,
-                "province": province,
-                "closing_date": cd_iso,
-                "source_url": apply_url,
-                "authenticity_status": "unverified",
-                "is_active": False,
-            }).execute()
-            new_inserted += 1
-        else:
-            location = item.get("location", "").strip()
-
-            dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
-            if dup_url.data:
-                continue
-                
-            dup_title = supabase.table("jobs").select("id").eq("title", title).eq("company", company_name).execute()
-            if dup_title.data:
-                continue
-
-            supabase.table("jobs").insert({
-                "title": title,
-                "company": company_name,
-                "location": location,
-                "source_url": apply_url,
-                "is_review_required": True,
-                "is_active": False,
-            }).execute()
-            new_inserted += 1
-
-    supabase.table("scrape_targets").update({"last_scraped_at": now.isoformat()}).eq("id", req.id).execute()
-    
-    return {
-        "company_name": company_name,
-        "target_type": target_type,
-        "items_found": len(items),
-        "new_inserted": new_inserted
-    }
+@router.get("/force/{run_id}", response_model=ForceScrapeStatusResponse)
+async def force_scrape_status(
+    run_id: str,
+    supabase: Client = Depends(get_supabase),
+    _=Depends(require_admin),
+):
+    """Status of a background force-scrape run."""
+    res = supabase.table("scrape_target_runs").select("*").eq("id", run_id).execute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Run not found")
+    row = res.data[0]
+    return ForceScrapeStatusResponse(
+        run_id=row["id"],
+        target_id=row["target_id"],
+        target_type=row.get("target_type", "jobs"),
+        status=row["status"],
+        items_found=row.get("items_found", 0) or 0,
+        new_inserted=row.get("new_inserted", 0) or 0,
+        error=row.get("error"),
+        started_at=row["started_at"],
+        finished_at=row.get("finished_at"),
+    )

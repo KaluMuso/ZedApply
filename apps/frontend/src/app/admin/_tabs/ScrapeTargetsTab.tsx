@@ -91,8 +91,28 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
   const onForceTarget = async (id: string) => {
     setForcingId(id);
     try {
-      const res = await admin.scrapeTargets.force(id, token);
-      notify.success(`Found ${res.items_found} items, inserted ${res.new_inserted}`);
+      const start = await admin.scrapeTargets.force(id, token);
+      notify.success(`Scrape started for ${start.company_name}…`);
+      // Poll the background run until it settles (scrapes can take ~1 min).
+      const POLL_MS = 5_000;
+      const MAX_POLLS = 36; // 3 minutes
+      for (let i = 0; i < MAX_POLLS; i++) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+        const run = await admin.scrapeTargets.forceStatus(start.run_id, token);
+        if (run.status === "complete") {
+          notify.success(
+            `Found ${run.items_found} items, inserted ${run.new_inserted}`
+          );
+          load();
+          return;
+        }
+        if (run.status === "failed") {
+          notify.error(`Scrape failed: ${run.error || "unknown error"}`);
+          load();
+          return;
+        }
+      }
+      notify.error("Scrape is still running — check back shortly");
       load();
     } catch (e) {
       notify.error((e instanceof Error && e.message) || "Failed to force scrape");
