@@ -22,6 +22,7 @@ import {
 } from "@/components/jobs/JobsSidebar";
 import { SaveSearchButton } from "@/components/jobs/SaveSearchButton";
 import { MobileFilterShell } from "@/components/jobs/MobileFilterShell";
+import { JobListSkeleton } from "@/components/jobs/JobListSkeleton";
 import { countActiveJobFilters } from "@/lib/jobsFilterCount";
 import { authPath } from "@/lib/auth-paths";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -70,15 +71,16 @@ const WORK_ARRANGEMENT_OPTIONS: { value: "" | WorkArrangement; label: string }[]
   { value: "on_site", label: "On-site" },
 ];
 
-// Toggle for the structural-filter dropdowns. As of 2026-05-19 every
-// active job in the DB has NULL for both employment_type and
-// work_arrangement (310/310 rows), so the dropdowns just guarantee a
-// zero-result page for any user who touches them. Flip these to `true`
-// once Path B (scraper + admin-wizard backfill that populates the
-// columns) ships, then this flag can be removed entirely.
+// Toggle for the structural-filter dropdowns. Hidden until the
+// deep-enrich pipeline backfills employment_type / work_arrangement —
+// the live corpus is ~100% NULL for both columns today, so any
+// selection here produces a guaranteed-empty results page. All the
+// state / URL / API plumbing below stays wired up, so re-enabling is a
+// one-line flip back to `true` once the backfill lands (also un-skip
+// the matching tests in __tests__/page.test.tsx).
 const FILTERS_AVAILABLE = {
-  employmentType: true,
-  workArrangement: true,
+  employmentType: false,
+  workArrangement: false,
 } as const;
 
 // Curated chip-row of skills most commonly tagged on Zambian listings.
@@ -650,11 +652,12 @@ export default function JobsPageClient({
         ) : null}
 
         {/* task #60: employment type + work arrangement filters.
-            Hidden today via FILTERS_AVAILABLE because the columns are
-            100% NULL in the active-jobs corpus — selecting anything
-            here would just give the user a zero-result page. State
-            stays at the default empty string, so the API client drops
-            the params from the request entirely. */}
+            Hidden today via FILTERS_AVAILABLE until deep-enrich
+            backfills the employment_type / work_arrangement columns —
+            they are ~100% NULL in the live corpus, so selecting
+            anything here would just give the user a zero-result page.
+            State stays at the default empty string, so the API client
+            drops the params from the request entirely. */}
         {FILTERS_AVAILABLE.employmentType && (
           <select
             value={employmentType}
@@ -780,11 +783,7 @@ export default function JobsPageClient({
 
       {/* Results */}
       {loading ? (
-        <div className="space-y-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="skeleton h-28 w-full" />
-          ))}
-        </div>
+        <JobListSkeleton />
       ) : listPreset === "saved" && !token ? (
         <div className="text-center py-20">
           <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>

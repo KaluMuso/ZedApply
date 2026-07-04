@@ -4,14 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  CalendarDays,
   Lock,
   MapPin,
   Mail,
   Phone,
   User as UserIcon,
-  ShieldCheck,
-  ShieldAlert,
   FileText,
   ExternalLink,
   ArrowLeft,
@@ -19,9 +16,12 @@ import {
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import {
+  AuthenticityBadge,
+  ClosingCountdownPill,
+} from "@/components/tenders/tenderBadges";
+import {
   type TenderPublicPreview,
   type TenderResponse,
-  daysUntil,
   formatNgwee,
   formatRange,
   tenders as tendersApi,
@@ -175,18 +175,6 @@ export default function TenderDetailClient({ tenderId, initialPublic = null }: P
 
   if (!view) return null;
 
-  const closingDays = daysUntil(view.closing_date);
-  const closingLabel =
-    closingDays == null
-      ? "Date TBC"
-      : closingDays < 0
-        ? `Closed ${Math.abs(closingDays)} day${closingDays === -1 ? "" : "s"} ago`
-        : closingDays === 0
-          ? "Closes today"
-          : `Closes in ${closingDays} day${closingDays === 1 ? "" : "s"}`;
-
-  const isVerified = view.authenticity_status === "verified";
-  const isUnverified = view.authenticity_status === "unverified";
   const showTierGated = Boolean(tender?.tier_gated);
   const showSignInGate = !isAuthenticated && !tender;
 
@@ -215,32 +203,12 @@ export default function TenderDetailClient({ tenderId, initialPublic = null }: P
               ) : null}
             </p>
           </div>
-          {isVerified ? (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 px-2.5 py-1 text-xs font-medium">
-              <ShieldCheck className="h-3 w-3" /> Verified
-            </span>
-          ) : isUnverified ? (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2.5 py-1 text-xs font-medium">
-              <ShieldAlert className="h-3 w-3" /> Pending verification
-            </span>
-          ) : null}
+          <AuthenticityBadge status={view.authenticity_status} className="px-2.5 py-1" />
         </div>
 
         {/* Quick chips */}
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={
-              "inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium " +
-              (closingDays != null && closingDays >= 0 && closingDays <= 7
-                ? "bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
-                : closingDays != null && closingDays < 0
-                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
-                  : "bg-muted text-foreground/70")
-            }
-          >
-            <CalendarDays className="h-3 w-3" />
-            {closingLabel}
-          </span>
+          <ClosingCountdownPill closingDate={view.closing_date} format="long" />
           <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-foreground/70">
             <MapPin className="h-3 w-3" />
             {view.province}
