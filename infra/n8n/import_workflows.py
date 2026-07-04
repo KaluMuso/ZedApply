@@ -7,11 +7,14 @@ import glob
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+_MAX_ATTEMPTS = 3
 
 N8N_DIR = Path(__file__).resolve().parent
 REPO_ONLY_KEYS = frozenset(
@@ -71,22 +74,30 @@ class N8nClient:
         data = None
         if body is not None:
             data = json.dumps(body).encode("utf-8")
-        req = urllib.request.Request(url, data=data, headers=self.headers, method=method)
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as response:
-                raw = response.read().decode("utf-8")
-                if not raw:
-                    return None
-                return json.loads(raw)
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            raise N8nSyncError(f"{method} {path} failed with HTTP {exc.code}: {detail}") from exc
-        except urllib.error.URLError as exc:
-            raise N8nSyncError(f"{method} {path} failed: {exc.reason}") from exc
-        except OSError as exc:
-            # TimeoutError/socket.timeout subclass OSError. A slow instance must
-            # surface as a per-file error, not an uncaught crash of the whole run.
-            raise N8nSyncError(f"{method} {path} failed: {exc}") from exc
+        last_exc: Exception | None = None
+        for attempt in range(_MAX_ATTEMPTS):
+            req = urllib.request.Request(
+                url, data=data, headers=self.headers, method=method
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as response:
+                    raw = response.read().decode("utf-8")
+                    return json.loads(raw) if raw else None
+            except urllib.error.HTTPError as exc:
+                # Deterministic (4xx/5xx body) — retrying won't help.
+                detail = exc.read().decode("utf-8", errors="replace")
+                raise N8nSyncError(
+                    f"{method} {path} failed with HTTP {exc.code}: {detail}"
+                ) from exc
+            except OSError as exc:
+                # Transient: timeout / connection reset (TimeoutError and
+                # URLError both subclass OSError). The n8n box also runs the
+                # backend + WAHA, so the workflows list occasionally stalls —
+                # retry with backoff before surfacing a per-file error.
+                last_exc = exc
+                if attempt < _MAX_ATTEMPTS - 1:
+                    time.sleep(2 * (attempt + 1))
+        raise N8nSyncError(f"{method} {path} failed after retries: {last_exc}")
 
     def list_workflows_by_name(self) -> dict[str, str]:
         by_name: dict[str, str] = {}
