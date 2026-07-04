@@ -5730,7 +5730,10 @@ paths:
       - Admin Notifications
       summary: Create Admin Notification
       description: "Compose a broadcast push \u2014 target all users or one subscription\
-        \ tier."
+        \ tier. Send-now campaigns return status 'sending' and deliver in the\
+        \ background; poll GET /admin/notifications/campaigns for the final\
+        \ sent/skipped/failed counts. Only users with an active web push\
+        \ subscription receive the push; others are marked skipped."
       operationId: create_admin_notification_api_v1_admin_notifications_post
       security:
       - HTTPBearer: []
@@ -5833,6 +5836,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminNotificationDispatchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/notifications/campaigns:
+    get:
+      tags:
+      - Admin Notifications
+      summary: List Admin Notification Campaigns
+      description: Recent broadcast campaigns with queued/sent/skipped/failed counters,
+        newest first. Poll after a send-now compose to observe delivery progress.
+      operationId: list_admin_notification_campaigns_api_v1_admin_notifications_campaigns_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+          title: Limit
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminNotificationCampaignList'
         '422':
           description: Validation Error
           content:
@@ -10062,6 +10114,11 @@ components:
         recipients_sent:
           type: integer
           title: Recipients Sent
+        recipients_skipped:
+          type: integer
+          title: Recipients Skipped
+          description: Recipients with no active web push subscription.
+          default: 0
         recipients_failed:
           type: integer
           title: Recipients Failed
@@ -10071,6 +10128,88 @@ components:
       - recipients_sent
       - recipients_failed
       title: AdminNotificationDispatchResponse
+    AdminNotificationCampaignSummary:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        status:
+          type: string
+          enum:
+          - pending
+          - scheduled
+          - sending
+          - completed
+          - failed
+          - cancelled
+          title: Status
+        target_audience:
+          $ref: '#/components/schemas/NotificationTargetAudience'
+        target_tier:
+          anyOf:
+          - $ref: '#/components/schemas/SubscriptionTier'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        scheduled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Scheduled At
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        recipients_queued:
+          type: integer
+          title: Recipients Queued
+          default: 0
+        recipients_sent:
+          type: integer
+          title: Recipients Sent
+          default: 0
+        recipients_skipped:
+          type: integer
+          title: Recipients Skipped
+          description: Recipients with no active web push subscription.
+          default: 0
+        recipients_failed:
+          type: integer
+          title: Recipients Failed
+          default: 0
+      type: object
+      required:
+      - id
+      - title
+      - status
+      - target_audience
+      - created_at
+      title: AdminNotificationCampaignSummary
+    AdminNotificationCampaignList:
+      properties:
+        campaigns:
+          items:
+            $ref: '#/components/schemas/AdminNotificationCampaignSummary'
+          type: array
+          title: Campaigns
+      type: object
+      required:
+      - campaigns
+      title: AdminNotificationCampaignList
     AdminParserStats:
       properties:
         parser:

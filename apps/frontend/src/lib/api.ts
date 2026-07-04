@@ -2808,6 +2808,34 @@ export interface AdminNotificationCreateResponse {
   message: string;
 }
 
+export type AdminNotificationCampaignStatus =
+  | "pending"
+  | "scheduled"
+  | "sending"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface AdminNotificationCampaignSummary {
+  id: string;
+  title: string;
+  status: AdminNotificationCampaignStatus;
+  target_audience: AdminNotificationTargetAudience;
+  target_tier?: string | null;
+  created_at: string;
+  scheduled_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  recipients_queued: number;
+  recipients_sent: number;
+  recipients_skipped: number;
+  recipients_failed: number;
+}
+
+export interface AdminNotificationCampaignList {
+  campaigns: AdminNotificationCampaignSummary[];
+}
+
 export const adminNotifications = {
   create: (token: string, body: AdminNotificationCreate) =>
     apiFetch<AdminNotificationCreateResponse>("/admin/notifications", {
@@ -2815,6 +2843,11 @@ export const adminNotifications = {
       token,
       body: JSON.stringify(body),
     }),
+  listCampaigns: (token: string, limit = 20) =>
+    apiFetch<AdminNotificationCampaignList>(
+      `/admin/notifications/campaigns?limit=${limit}`,
+      { token },
+    ),
 };
 
 export const bwana = {

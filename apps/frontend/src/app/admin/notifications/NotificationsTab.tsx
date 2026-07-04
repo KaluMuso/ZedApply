@@ -1,11 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { adminNotifications, type AdminNotificationCreate } from "@/lib/api";
+import { useCallback, useMemo, useState } from "react";
+import {
+  adminNotifications,
+  type AdminNotificationCampaignSummary,
+  type AdminNotificationCreate,
+} from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/toast";
+import { CampaignHistory } from "./CampaignHistory";
 
 const TIERS = [
   { value: "free", label: "Free" },
@@ -26,6 +31,26 @@ export function NotificationsTab({ token }: { token: string }) {
   const [scheduledAt, setScheduledAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [watchCampaignId, setWatchCampaignId] = useState<string | null>(null);
+
+  const handleCampaignSettled = useCallback(
+    (campaign: AdminNotificationCampaignSummary) => {
+      setWatchCampaignId(null);
+      const summary =
+        `Sent ${campaign.recipients_sent} · ` +
+        `Skipped ${campaign.recipients_skipped} (no push subscription)` +
+        (campaign.recipients_failed > 0
+          ? ` · Failed ${campaign.recipients_failed}`
+          : "");
+      setLastResult(summary);
+      if (campaign.status === "failed") {
+        notify.error(`Campaign failed — ${summary}`);
+      } else {
+        notify.success(summary);
+      }
+    },
+    []
+  );
 
   const preview = useMemo(
     () => ({
@@ -70,6 +95,9 @@ export function NotificationsTab({ token }: { token: string }) {
       const result = await adminNotifications.create(token, payload);
       setLastResult(result.message);
       notify.success(result.message);
+      if (result.status === "sending") {
+        setWatchCampaignId(result.campaign_id);
+      }
     } catch (err) {
       notify.error(err instanceof Error ? err.message : "Failed to send notification");
     } finally {
@@ -213,6 +241,14 @@ export function NotificationsTab({ token }: { token: string }) {
           </p>
         </CardContent>
       </Card>
+
+      <div className="lg:col-span-2">
+        <CampaignHistory
+          token={token}
+          watchCampaignId={watchCampaignId}
+          onSettled={handleCampaignSettled}
+        />
+      </div>
     </div>
   );
 }

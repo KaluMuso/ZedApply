@@ -1,19 +1,23 @@
 """Admin broadcast notification compose + cron dispatch."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, status
 
 from app.core.admin_auth import require_cron_api_key
 from app.core.config import Settings, get_settings
 from app.core.deps import get_supabase, require_admin_api_key_or_superadmin
 from app.schemas.admin_notifications import (
+    AdminNotificationCampaignList,
+    AdminNotificationCampaignSummary,
     AdminNotificationCreate,
     AdminNotificationCreateResponse,
     AdminNotificationDispatchResponse,
 )
 from app.services.admin_notifications import (
     create_admin_notification_campaign,
+    deliver_campaign,
     dispatch_due_campaigns,
+    list_campaigns,
 )
 
 router = APIRouter(prefix="/admin/notifications", tags=["Admin Notifications"])
@@ -26,17 +30,36 @@ router = APIRouter(prefix="/admin/notifications", tags=["Admin Notifications"])
 )
 async def create_admin_notification(
     body: AdminNotificationCreate,
+    background_tasks: BackgroundTasks,
     auth: dict = Depends(require_admin_api_key_or_superadmin),
     supabase=Depends(get_supabase),
     settings: Settings = Depends(get_settings),
 ):
     """Compose a broadcast push — target all users or one subscription tier."""
     created_by = None if auth.get("auth") == "api_key" else auth.get("id")
-    return await create_admin_notification_campaign(
+    result = await create_admin_notification_campaign(
         body,
         supabase,
         settings=settings,
         created_by=created_by,
+    )
+    if result.status == "sending":
+        background_tasks.add_task(
+            deliver_campaign, result.campaign_id, supabase, settings=settings
+        )
+    return result
+
+
+@router.get("/campaigns", response_model=AdminNotificationCampaignList)
+async def list_admin_notification_campaigns(
+    limit: int = Query(20, ge=1, le=100),
+    auth: dict = Depends(require_admin_api_key_or_superadmin),
+    supabase=Depends(get_supabase),
+):
+    """Recent campaigns with queued/sent/skipped/failed counters."""
+    rows = list_campaigns(supabase, limit=limit)
+    return AdminNotificationCampaignList(
+        campaigns=[AdminNotificationCampaignSummary(**row) for row in rows]
     )
 
 
