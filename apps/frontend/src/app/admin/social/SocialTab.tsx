@@ -33,7 +33,8 @@ function channelPublishedAt(post: AdminContentPost): string | null {
 }
 
 function assetLink(post: AdminContentPost): string | null {
-  const design = post.metadata?.canva_design_url;
+  const design =
+    post.metadata?.asset_image_url ?? post.metadata?.canva_design_url;
   const video = post.metadata?.seedance_video_url;
   if (typeof design === "string" && design) return design;
   if (typeof video === "string" && video) return video;

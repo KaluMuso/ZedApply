@@ -9367,7 +9367,8 @@ paths:
       tags:
       - Admin Social
       summary: Integrations Status
-      description: Configuration state of the Canva and Seedance asset integrations.
+      description: Configuration state of the Canva, Seedance, and always-on local
+        card-renderer asset integrations.
       operationId: integrations_status_api_v1_admin_social_integrations_get
       responses:
         '200':
@@ -9380,7 +9381,9 @@ paths:
       tags:
       - Admin Social
       summary: Generate Asset
-      description: Generate a Canva card image or Seedance video for a queued post.
+      description: Generate a branded card image (free local Pillow renderer by
+        default, or Canva when Enterprise autofill is configured) or a Seedance
+        video for a queued post.
       operationId: generate_asset_api_v1_admin_social_content_posts__post_id__generate_asset_post
       parameters:
       - name: post_id
@@ -9400,7 +9403,8 @@ paths:
       tags:
       - Admin Social
       summary: Asset Status
-      description: Poll asset generation status (Seedance video task or Canva design).
+      description: Poll asset generation status (Seedance video task, or the card
+        image URL from the local renderer / Canva design).
       operationId: asset_status_api_v1_admin_social_content_posts__post_id__asset_status_get
       parameters:
       - name: post_id

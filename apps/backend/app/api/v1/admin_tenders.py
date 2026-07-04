@@ -24,6 +24,7 @@ Limit: 5 MB CSV per upload — matches companies endpoint.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
@@ -454,11 +455,36 @@ async def scrape_source(
                 tender_dict["procuring_entity"] = source["name"]
                 tender_dict["source_url"] = tender_url
                 tender_dict["authenticity_status"] = "unverified"
-                
+                # tenders.category is NOT NULL but the LLM often omits it for
+                # inline listings — a null here 23502'd the whole insert
+                # (Sentry ZEDCV-BACKEND-4B).
+                if not tender_dict.get("category"):
+                    tender_dict["category"] = "General"
+
                 if not tender_dict.get("title") or not tender_dict.get("procuring_entity") or not tender_dict.get("closing_date") or not tender_dict.get("province"):
                     errors.append(f"Skipped missing required fields: {tender_dict.get('title')}")
                     continue
-                    
+
+                # Pages often list historical awards; don't ingest tenders
+                # that closed long ago (the LLM once returned a 2022 notice).
+                try:
+                    closing = datetime.fromisoformat(
+                        str(tender_dict["closing_date"]).replace("Z", "+00:00")
+                    )
+                    if closing.tzinfo is None:
+                        closing = closing.replace(tzinfo=timezone.utc)
+                    if closing < datetime.now(timezone.utc) - timedelta(days=30):
+                        errors.append(
+                            f"Skipped stale tender (closed {closing.date()}): "
+                            f"{tender_dict.get('title')}"
+                        )
+                        continue
+                except ValueError:
+                    errors.append(
+                        f"Skipped unparseable closing_date: {tender_dict.get('title')}"
+                    )
+                    continue
+
                 result = await _upsert_tender(supabase, tender_dict)
                 if result == "inserted":
                     tenders_inserted += 1

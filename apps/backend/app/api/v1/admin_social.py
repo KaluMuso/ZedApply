@@ -21,6 +21,7 @@ from app.services.content_channel_publisher import (
     repost_unpublished_content_to_channel,
 )
 from app.services.content_post_metadata import merge_content_post_metadata
+from app.services.job_card_renderer import local_card_status, render_job_card_local
 from app.services.seedance_api import (
     create_video_task,
     get_video_task,
@@ -143,7 +144,9 @@ async def publish_log(
 
 @router.get("/integrations")
 async def integrations_status():
-    return {"integrations": [canva_status(), seedance_status()]}
+    return {
+        "integrations": [canva_status(), seedance_status(), local_card_status()]
+    }
 
 
 @router.post("/content-posts/{post_id}/generate-asset")
@@ -189,28 +192,38 @@ async def generate_asset(
         )
         return {"id": post_id, "asset": task}
 
-    if not canva_enabled():
-        raise HTTPException(
-            status_code=503,
-            detail="Canva is not configured. Set CANVA_API_TOKEN and "
-            "CANVA_BRAND_TEMPLATE_ID to generate card images.",
-        )
-    try:
-        card = await render_job_card(
-            {
-                "title": str(post.get("title") or ""),
-                "body": str(post.get("body") or "")[:280],
-            }
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    # Non-video kinds -> branded card image. Prefer Canva when fully configured
+    # (Enterprise autofill); otherwise render locally with Pillow for free.
+    card_fields = {
+        "title": str(post.get("title") or ""),
+        "company": str(metadata.get("company") or ""),
+        "salary": str(metadata.get("salary") or ""),
+        "location": str(metadata.get("location") or ""),
+        "deadline": str(metadata.get("deadline") or ""),
+        "category": str(metadata.get("category") or kind or ""),
+        "body": str(post.get("body") or "")[:280],
+    }
+    card: dict[str, Any] | None = None
+    if canva_enabled():
+        try:
+            card = await render_job_card(card_fields)
+        except ValueError as exc:
+            logger.warning("Canva render failed, falling back to local: %s", exc)
+    if card is None:
+        try:
+            card = await render_job_card_local(card_fields, supabase, slug=post_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
     merge_content_post_metadata(
         supabase,
         post_id,
         {
-            "canva_design_id": card.get("design_id"),
-            "canva_design_url": card.get("design_url"),
+            "asset_provider": card.get("provider", "canva"),
+            "asset_image_url": card.get("design_url"),
+            "asset_design_id": card.get("design_id"),
             "asset_status": card.get("status"),
+            # Legacy key kept in sync for older readers of the metadata.
+            "canva_design_url": card.get("design_url"),
         },
     )
     return {"id": post_id, "asset": card}
@@ -252,7 +265,9 @@ async def asset_status(
         "id": post_id,
         "asset": {
             "status": metadata.get("asset_status") or "none",
-            "design_url": metadata.get("canva_design_url"),
+            "provider": metadata.get("asset_provider"),
+            "design_url": metadata.get("asset_image_url")
+            or metadata.get("canva_design_url"),
             "video_url": metadata.get("seedance_video_url"),
         },
     }
