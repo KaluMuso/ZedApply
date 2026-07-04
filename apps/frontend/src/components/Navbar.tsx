@@ -34,7 +34,6 @@ type NavLink = {
 
 const SIGNED_IN_LINKS: NavLink[] = [
   { href: "/jobs", label: "Jobs" },
-  { href: "/internships", label: "Internships" },
   { href: "/tenders", label: "Tenders" },
   { href: "/matches", label: "Matches" },
   { href: "/applications", label: "Applications", authOnly: true },
@@ -43,7 +42,6 @@ const SIGNED_IN_LINKS: NavLink[] = [
 
 const SIGNED_OUT_LINKS: NavLink[] = [
   { href: "/jobs", label: "Jobs" },
-  { href: "/internships", label: "Internships" },
   { href: "/tenders", label: "Tenders" },
   { href: "/matches", label: "Matches" },
   { href: "/pricing", label: "Pricing" },
@@ -356,6 +354,13 @@ export function Navbar() {
                     >
                       <Icon name="home" size={16} /> Dashboard
                     </Link>
+                    <Link
+                      href="/internships"
+                      onClick={() => setMenuOpen(false)}
+                      className={cn(buttonVariants({ variant: "ghost" }), "w-full justify-start gap-2")}
+                    >
+                      <Icon name="briefcase" size={16} /> Internships
+                    </Link>
                     <div
                       className="px-3 py-2 rounded-xl"
                       style={{ background: "var(--bg-2)", border: "1px solid var(--line)" }}
@@ -367,16 +372,6 @@ export function Navbar() {
                         Notifications
                       </div>
                       <div className="flex flex-col gap-1">
-                        <Link
-                          href="/matches"
-                          onClick={() => setMenuOpen(false)}
-                          className={cn(
-                            buttonVariants({ variant: "ghost" }),
-                            "w-full justify-start gap-2 h-9",
-                          )}
-                        >
-                          <Icon name="sparkle" size={16} /> Match digests
-                        </Link>
                         <Link
                           href="/settings/notifications"
                           onClick={() => setMenuOpen(false)}

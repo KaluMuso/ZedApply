@@ -85,7 +85,6 @@ export function UserMenuDropdown({
   ];
 
   const notifications: MenuItem[] = [
-    { href: "/matches", label: "Match digests", icon: "sparkle" },
     {
       href: settingsPath("notifications"),
       label: "Channel preferences",
@@ -106,6 +105,7 @@ export function UserMenuDropdown({
         ]
       : []),
     { href: "/matches", label: "My matches", icon: "sparkle" },
+    { href: "/internships", label: "Internships", icon: "briefcase" },
   ];
 
   const account: MenuItem[] = [
