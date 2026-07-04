@@ -10,27 +10,14 @@ from app.services.behavioral_content import build_behavioral_payload, run_behavi
 from app.services.channel_publisher import publish_deadline_reminders, publish_job_to_channels
 from app.services.content_channel_publisher import repost_unpublished_content_to_channel
 from app.services.content_factory import run_content_factory
-from app.services.growth_insights import fetch_growth_insights
 from app.services.retention_engine import run_retention_nudges
 from app.services.weekly_growth_loop import run_weekly_whatsapp_growth_loop
 from app.services.referral_broadcast import run_weekly_referral_broadcast
 
+# GET /insights lives in admin_growth.py (identical fetch_growth_insights
+# call) — this router deliberately does not redeclare it to avoid a path
+# collision now that both routers are mounted under /admin/growth.
 router = APIRouter(prefix="/admin/growth", tags=["Admin Growth"])
-
-
-@router.get("/insights")
-async def growth_insights(
-    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
-    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
-    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
-    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
-    supabase=Depends(get_supabase),
-    settings: Settings = Depends(get_settings),
-):
-    _require_cron_auth(
-        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
-    )
-    return await fetch_growth_insights(supabase)
 
 
 @router.get("/behavioral-v2")

@@ -1,22 +1,35 @@
 {
   "name": "ZedApply - Retention Engine",
   "meta": {
-    "description": "Daily retention nudges for users inactive 3/7/14/30 days.",
-    "recommendedActive": true,
-    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"]
+    "description": "DEPRECATED duplicate: 'ZedApply - User Retention Campaigns (Daily)' (user_retention_daily.json) is the live retention automation hitting the same POST /admin/growth/trigger-retention. Activating both would double-send nudges. Kept for history only.",
+    "recommendedActive": false,
+    "requiredEnv": [
+      "FASTAPI_URL",
+      "INGEST_API_KEY"
+    ]
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1"
+  },
   "nodes": [
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "cronExpression", "expression": "0 11 * * *" }]
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11 * * *"
+            }
+          ]
         }
       },
       "name": "Daily 11:00 UTC",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [-400, 0]
+      "position": [
+        -400,
+        0
+      ]
     },
     {
       "parameters": {
@@ -25,7 +38,10 @@
       "name": "Load cron env",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-200, 0]
+      "position": [
+        -200,
+        0
+      ]
     },
     {
       "parameters": {
@@ -34,23 +50,49 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
-            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+            {
+              "name": "INGEST_API_KEY",
+              "value": "={{ $json.ingestKey }}"
+            },
+            {
+              "name": "X-ADMIN-API-KEY",
+              "value": "={{ $json.adminKey }}"
+            }
           ]
         }
       },
       "name": "Run Retention Nudges",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     }
   ],
   "connections": {
     "Daily 11:00 UTC": {
-      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Load cron env",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Load cron env": {
-      "main": [[{ "node": "Run Retention Nudges", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Run Retention Nudges",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
-  }
+  },
+  "active": false
 }
