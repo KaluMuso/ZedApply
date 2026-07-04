@@ -237,7 +237,9 @@ async def _jina_fallback(url: str) -> tuple[int, str]:
             resp = await client.get(jina_url, headers=headers)
             return resp.status_code, resp.text
     except Exception as exc:
-        logger.error("Jina fallback failed for %s: %s", url, exc)
+        # External-fetch failure of a fallback path: the caller degrades to
+        # the next fallback / skips the job — warning, not a Sentry event.
+        logger.warning("Jina fallback failed for %s: %s", url, exc)
         return 500, ""
 
 
@@ -252,7 +254,8 @@ async def _playwright_fallback(url: str) -> tuple[int, str]:
             await browser.close()
             return 200, playwright_text
     except Exception as exc:
-        logger.error("Playwright fallback failed for %s: %s", url, exc)
+        # Same rationale as the Jina fallback above: degraded, not broken.
+        logger.warning("Playwright fallback failed for %s: %s", url, exc)
         return 500, ""
 
 
@@ -683,7 +686,15 @@ async def enrich_job_deep(
         )
         return _job_result(row, "failed", detail=detail)
     except Exception as exc:
-        logger.exception("deep_enrich unexpected failure for %s", job_id)
+        from app.lib.retry import is_retryable_llm_error
+
+        # Transient network/TLS blips on external hosts are expected in a
+        # scraping pipeline — the row is recorded as failed and retried on a
+        # later tick, so don't page Sentry for them.
+        if is_retryable_llm_error(exc):
+            logger.warning("deep_enrich transient failure for %s: %s", job_id, exc)
+        else:
+            logger.exception("deep_enrich unexpected failure for %s", job_id)
         detail = f"llm: {type(exc).__name__}: {exc}"[:500]
         _log_enrich(
             supabase,
