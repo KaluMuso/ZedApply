@@ -5767,6 +5767,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/growth/weekly-roundup:
+    post:
+      tags:
+      - Admin Growth
+      summary: Weekly Roundup
+      description: Cron - post one branded roundup card (top jobs closing this week)
+        to the WhatsApp channel + Facebook/Instagram. Deduped to once per week.
+      operationId: weekly_roundup_api_v1_admin_growth_weekly_roundup_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/growth/weekly-referral-broadcast:
     post:
       tags:
