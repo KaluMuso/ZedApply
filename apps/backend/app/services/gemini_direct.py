@@ -4,6 +4,7 @@ User-facing flows (CV parse, cover letter, CV generator) stay on OpenRouter.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -66,6 +67,61 @@ def _get_client() -> genai.Client:
 
 def _tag_provider_gemini_direct() -> None:
     sentry_sdk.set_tag("provider", "gemini_direct")
+
+
+def _batch_cache_key(
+    prompt: str,
+    schema: dict[str, Any] | None,
+    feature: str,
+) -> tuple[str, str]:
+    """Cache key over the full extraction input (prompt + schema).
+
+    The prompt embeds the scraped page/PDF text, so identical content hits
+    the cache while any content change produces a fresh key.
+    """
+    payload = prompt + "\x00" + json.dumps(schema or {}, sort_keys=True)
+    input_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return f"batch_extract:{feature}:{GEMINI_BATCH_MODEL}:{input_hash}", input_hash
+
+
+def _batch_cache_get(cache_key: str) -> dict[str, Any] | None:
+    """Best-effort ai_cache lookup — any error means a real LLM call."""
+    try:
+        from app.core.deps import get_supabase
+
+        rows = (
+            get_supabase()
+            .table("ai_cache")
+            .select("result")
+            .eq("cache_key", cache_key)
+            .limit(1)
+            .execute()
+        )
+        if rows.data and isinstance(rows.data[0].get("result"), dict):
+            return rows.data[0]["result"]
+    except Exception:
+        return None
+    return None
+
+
+def _batch_cache_put(cache_key: str, input_hash: str, result: dict[str, Any]) -> None:
+    """Best-effort ai_cache write so re-runs over unchanged pages/PDFs
+    don't re-bill the LLM. Never raises into the extraction path."""
+    try:
+        from app.core.deps import get_supabase
+        from app.schemas.db_enums import CacheType, validate_cache_type
+
+        get_supabase().table("ai_cache").insert(
+            {
+                "cache_key": cache_key,
+                "cache_type": validate_cache_type(CacheType.batch_extract.value),
+                "input_hash": input_hash,
+                "result": result,
+                "model": GEMINI_BATCH_MODEL,
+            }
+        ).execute()
+    except Exception as exc:
+        logger.warning("ai_cache insert failed (cache_type=batch_extract): %s", exc)
 
 
 def _parse_json_response(text: str | None) -> dict[str, Any]:
@@ -189,12 +245,35 @@ async def generate_json(
     schema: dict[str, Any] | None = None,
     max_tokens: int = 4096,
     feature: str = "unknown",
+    use_cache: bool = True,
 ) -> dict[str, Any]:
-    """Structured JSON via Gemini direct API, with OpenRouter fallback."""
+    """Structured JSON via Gemini direct API, with OpenRouter fallback.
+
+    Results are cached in ai_cache keyed on the full prompt+schema hash, so
+    batch pipelines re-running over unchanged pages/PDFs don't re-bill the
+    LLM (CLAUDE.md: AI calls go through the cache layer).
+    """
+    cache_key = ""
+    input_hash = ""
+    if use_cache:
+        cache_key, input_hash = _batch_cache_key(prompt, schema, feature)
+        cached = _batch_cache_get(cache_key)
+        if cached is not None:
+            sentry_sdk.add_breadcrumb(
+                category="llm",
+                message=f"gemini_direct.{feature}",
+                level="info",
+                data={"provider": "ai_cache", "cache_hit": True},
+            )
+            return cached
+
     settings = get_settings()
     if not settings.gemini_api_key.strip():
         logger.warning("GEMINI_API_KEY missing, bypassing directly to OpenRouter fallback")
-        return await _fallback_openrouter_json(prompt, max_tokens, feature, schema)
+        result = await _fallback_openrouter_json(prompt, max_tokens, feature, schema)
+        if use_cache:
+            _batch_cache_put(cache_key, input_hash, result)
+        return result
 
     client = _get_client()
     config = types.GenerateContentConfig(
@@ -224,12 +303,18 @@ async def generate_json(
             data={"provider": "gemini_direct", "tokens": token_count},
         )
         record_llm_provider_status("gemini_direct", "ok")
-        return _parse_json_response(response.text)
+        result = _parse_json_response(response.text)
+        if use_cache:
+            _batch_cache_put(cache_key, input_hash, result)
+        return result
     except Exception as exc:
         if _is_quota_error(exc):
             record_llm_provider_status("gemini_direct", "quota_exhausted")
             logger.info("Gemini direct quota exhausted (%s), falling back to OpenRouter", exc)
-            return await _fallback_openrouter_json(prompt, max_tokens, feature, schema)
+            result = await _fallback_openrouter_json(prompt, max_tokens, feature, schema)
+            if use_cache:
+                _batch_cache_put(cache_key, input_hash, result)
+            return result
 
         record_llm_provider_status("gemini_direct", "error")
         logger.warning("gemini_direct.%s failed: %s", feature, exc)

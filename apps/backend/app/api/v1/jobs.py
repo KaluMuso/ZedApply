@@ -1187,6 +1187,9 @@ async def _ingest_one_job(
                 job_data.get("scraping_sources"),
                 job.source_url,
             )
+        # closing_date was defaulted above (PR #314), which deliberately
+        # neutralizes the no_deadline gate on this path — the content-quality
+        # gates below catch junk listings instead.
         review = compute_review_state(
             apply_url=job_data.get("apply_url"),
             apply_email=job_data.get("apply_email"),
@@ -1197,6 +1200,8 @@ async def _ingest_one_job(
                 job.application_instructions
             ),
             admin_published=job_data.get("admin_published"),
+            description=job_data.get("description") or job.description,
+            skills_count=len(skills_required),
         )
         apply_review_state_to_row(job_data, review)
         apply_contact_activation(job_data)

@@ -1,11 +1,11 @@
 {
-  "name": "Zed CV - Admin Notifications Dispatch (Hourly)",
+  "name": "ZedApply - Admin Notification Dispatch (Every 15m)",
   "nodes": [
     {
       "parameters": {
-        "rule": { "interval": [{ "field": "hours", "hoursInterval": 1 }] }
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 15 }] }
       },
-      "name": "Every Hour",
+      "name": "Every 15 Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [250, 300]
@@ -32,13 +32,13 @@
     }
   ],
   "connections": {
-    "Every Hour": {
+    "Every 15 Minutes": {
       "main": [[{ "node": "Dispatch Due Admin Notifications", "type": "main", "index": 0 }]]
     }
   },
   "meta": {
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "dependsOnMigrations": ["100_in_app_notifications", "101_admin_broadcast_notifications"],
-    "exportNote": "Hourly cron for admin_notification_campaigns whose scheduled_at is due. Auth: INGEST_API_KEY header (same as daily_digest_dual_channel). Apply Supabase migrations 100+101 before activating."
+    "exportNote": "Every-15m cron for admin_notification_campaigns whose scheduled_at is due (matches the live instance, which was changed from hourly). Auth: INGEST_API_KEY header (same as daily_digest_dual_channel). Apply Supabase migrations 100+101 before activating."
   }
 }

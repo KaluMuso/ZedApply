@@ -394,6 +394,7 @@ async def get_matches(
         supabase,
         min_score=min_score,
         limit=candidate_limit,
+        include_archived=show_archived,
     )
 
     preferences = await _load_user_preferences(user_id, supabase)

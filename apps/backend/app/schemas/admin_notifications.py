@@ -45,4 +45,27 @@ class AdminNotificationCreateResponse(BaseModel):
 class AdminNotificationDispatchResponse(BaseModel):
     campaigns_processed: int
     recipients_sent: int
+    recipients_skipped: int = 0
     recipients_failed: int
+
+
+class AdminNotificationCampaignSummary(BaseModel):
+    id: str
+    title: str
+    status: Literal[
+        "pending", "scheduled", "sending", "completed", "failed", "cancelled"
+    ]
+    target_audience: NotificationTargetAudience
+    target_tier: SubscriptionTier | None = None
+    created_at: datetime
+    scheduled_at: datetime | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    recipients_queued: int = 0
+    recipients_sent: int = 0
+    recipients_skipped: int = 0
+    recipients_failed: int = 0
+
+
+class AdminNotificationCampaignList(BaseModel):
+    campaigns: list[AdminNotificationCampaignSummary]

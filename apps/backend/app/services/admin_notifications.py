@@ -118,11 +118,11 @@ async def deliver_campaign(
     )
     rows = campaign_res.data or []
     if not rows or not isinstance(rows[0], dict):
-        return {"sent": 0, "failed": 0}
+        return {"sent": 0, "skipped": 0, "failed": 0}
 
     campaign = rows[0]
     if campaign.get("status") in ("completed", "cancelled"):
-        return {"sent": 0, "failed": 0}
+        return {"sent": 0, "skipped": 0, "failed": 0}
 
     now = _utc_now()
     supabase.table("admin_notification_campaigns").update(
@@ -136,71 +136,91 @@ async def deliver_campaign(
                 "completed_at": _iso(now),
             }
         ).eq("id", campaign_id).execute()
-        return {"sent": 0, "failed": 0}
+        return {"sent": 0, "skipped": 0, "failed": 0}
 
     payload = _build_push_payload(campaign)
-    pending_res = (
-        supabase.table("admin_notification_recipients")
-        .select("id, user_id")
-        .eq("campaign_id", campaign_id)
-        .eq("status", "pending")
-        .execute()
-    )
-    pending = [r for r in (pending_res.data or []) if isinstance(r, dict)]
-
     sent_count = 0
+    skipped_count = 0
     failed_count = 0
-    for row in pending:
-        recipient_id = str(row.get("id") or "")
-        user_id = str(row.get("user_id") or "")
-        if not recipient_id or not user_id:
-            continue
-        try:
-            devices = await send_payload_to_user(
-                user_id, payload, supabase, settings=settings
-            )
-            if devices > 0:
-                sent_count += 1
-                supabase.table("admin_notification_recipients").update(
-                    {
-                        "status": "sent",
-                        "devices_sent": devices,
-                        "sent_at": _iso(_utc_now()),
-                    }
-                ).eq("id", recipient_id).execute()
-                await record_in_app_notification(
-                    user_id,
-                    "admin_broadcast",
-                    {
-                        "title": payload["title"],
-                        "body": payload["body"],
-                        "url": payload["url"],
-                        "campaign_id": campaign_id,
-                    },
-                    supabase,
+    processed_ids: set[str] = set()
+    while True:
+        # Processed rows leave 'pending', so re-fetching the first page drains
+        # the full audience without offset drift (PostgREST caps unbounded
+        # selects, which used to truncate campaigns past ~1000 recipients).
+        # processed_ids guards against livelock if a status update is lost.
+        pending_res = (
+            supabase.table("admin_notification_recipients")
+            .select("id, user_id")
+            .eq("campaign_id", campaign_id)
+            .eq("status", "pending")
+            .order("id")
+            .limit(_USER_PAGE_SIZE)
+            .execute()
+        )
+        pending = [
+            r
+            for r in (pending_res.data or [])
+            if isinstance(r, dict) and str(r.get("id") or "") not in processed_ids
+        ]
+        if not pending:
+            break
+
+        made_progress = False
+        for row in pending:
+            recipient_id = str(row.get("id") or "")
+            user_id = str(row.get("user_id") or "")
+            if not recipient_id or not user_id:
+                continue
+            processed_ids.add(recipient_id)
+            made_progress = True
+            try:
+                devices = await send_payload_to_user(
+                    user_id, payload, supabase, settings=settings
                 )
-            else:
+                if devices > 0:
+                    sent_count += 1
+                    supabase.table("admin_notification_recipients").update(
+                        {
+                            "status": "sent",
+                            "devices_sent": devices,
+                            "sent_at": _iso(_utc_now()),
+                        }
+                    ).eq("id", recipient_id).execute()
+                    await record_in_app_notification(
+                        user_id,
+                        "admin_broadcast",
+                        {
+                            "title": payload["title"],
+                            "body": payload["body"],
+                            "url": payload["url"],
+                            "campaign_id": campaign_id,
+                        },
+                        supabase,
+                    )
+                else:
+                    skipped_count += 1
+                    supabase.table("admin_notification_recipients").update(
+                        {
+                            "status": "skipped",
+                            "skip_reason": "no_active_subscriptions",
+                        }
+                    ).eq("id", recipient_id).execute()
+            except Exception as exc:
                 failed_count += 1
                 supabase.table("admin_notification_recipients").update(
                     {
-                        "status": "skipped",
-                        "skip_reason": "no_active_subscriptions",
+                        "status": "failed",
+                        "error": str(exc)[:500],
                     }
                 ).eq("id", recipient_id).execute()
-        except Exception as exc:
-            failed_count += 1
-            supabase.table("admin_notification_recipients").update(
-                {
-                    "status": "failed",
-                    "error": str(exc)[:500],
-                }
-            ).eq("id", recipient_id).execute()
-            logger.warning(
-                "admin notification delivery failed campaign=%s user=%s",
-                campaign_id,
-                user_id,
-                exc_info=True,
-            )
+                logger.warning(
+                    "admin notification delivery failed campaign=%s user=%s",
+                    campaign_id,
+                    user_id,
+                    exc_info=True,
+                )
+        if not made_progress:
+            break
 
     finished = _utc_now()
     supabase.table("admin_notification_campaigns").update(
@@ -208,10 +228,11 @@ async def deliver_campaign(
             "status": "completed",
             "completed_at": _iso(finished),
             "recipients_sent": sent_count,
+            "recipients_skipped": skipped_count,
             "recipients_failed": failed_count,
         }
     ).eq("id", campaign_id).execute()
-    return {"sent": sent_count, "failed": failed_count}
+    return {"sent": sent_count, "skipped": skipped_count, "failed": failed_count}
 
 
 async def create_admin_notification_campaign(
@@ -274,11 +295,12 @@ async def create_admin_notification_campaign(
                 "delivery skipped"
             )
         else:
-            counts = await deliver_campaign(campaign_id, supabase, settings=settings)
-            response_status = "completed"
+            # Delivery runs in the background (route schedules deliver_campaign)
+            # so large audiences don't time out the compose request.
+            response_status = "sending"
             message = (
-                f"Delivered to {counts['sent']} user(s); "
-                f"{counts['failed']} skipped or failed"
+                f"Queued {len(user_ids)} recipient(s) — delivery running in "
+                "background"
             )
     else:
         response_status = "scheduled"
@@ -312,14 +334,36 @@ async def dispatch_due_campaigns(
     campaigns = [str(r["id"]) for r in (due_res.data or []) if isinstance(r, dict) and r.get("id")]
 
     total_sent = 0
+    total_skipped = 0
     total_failed = 0
     for campaign_id in campaigns:
         counts = await deliver_campaign(campaign_id, supabase, settings=settings)
         total_sent += counts["sent"]
+        total_skipped += counts["skipped"]
         total_failed += counts["failed"]
 
     return AdminNotificationDispatchResponse(
         campaigns_processed=len(campaigns),
         recipients_sent=total_sent,
+        recipients_skipped=total_skipped,
         recipients_failed=total_failed,
     )
+
+
+_CAMPAIGN_SUMMARY_FIELDS = (
+    "id, title, status, target_audience, target_tier, created_at, scheduled_at, "
+    "started_at, completed_at, recipients_queued, recipients_sent, "
+    "recipients_skipped, recipients_failed"
+)
+
+
+def list_campaigns(supabase: Client, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Recent campaigns with delivery counters, newest first."""
+    result = (
+        supabase.table("admin_notification_campaigns")
+        .select(_CAMPAIGN_SUMMARY_FIELDS)
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return [r for r in (result.data or []) if isinstance(r, dict)]

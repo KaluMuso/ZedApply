@@ -117,33 +117,34 @@ export function LoginPage({
           style={{ height: 44 }}
         />
 
-        {isFreeTier && (
-          <fieldset className="mt-5">
-            <legend className="mb-2 text-sm font-medium text-ink-2">Send code via</legend>
-            <div className="flex flex-col gap-2 text-sm">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="otp-channel"
-                  checked={otpChannel === "email"}
-                  onChange={() => onOtpChannelChange("email")}
-                  disabled={loading}
-                />
-                Email (default)
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="otp-channel"
-                  checked={otpChannel === "whatsapp"}
-                  onChange={() => onOtpChannelChange("whatsapp")}
-                  disabled={loading}
-                />
-                WhatsApp
-              </label>
-            </div>
-          </fieldset>
-        )}
+        {/* Visible for all tiers: either delivery channel can be down
+            (WAHA outage / email provider issues), so the user must always
+            be able to switch. Tier only picks the pre-selected default. */}
+        <fieldset className="mt-5">
+          <legend className="mb-2 text-sm font-medium text-ink-2">Send code via</legend>
+          <div className="flex flex-col gap-2 text-sm">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="otp-channel"
+                checked={otpChannel === "email"}
+                onChange={() => onOtpChannelChange("email")}
+                disabled={loading}
+              />
+              Email{isFreeTier ? " (default)" : ""}
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="otp-channel"
+                checked={otpChannel === "whatsapp"}
+                onChange={() => onOtpChannelChange("whatsapp")}
+                disabled={loading}
+              />
+              WhatsApp{isFreeTier ? "" : " (default)"}
+            </label>
+          </div>
+        </fieldset>
 
         <label
           className="mt-5 flex items-start gap-2.5 text-xs leading-relaxed cursor-pointer"

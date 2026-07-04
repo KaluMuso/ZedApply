@@ -1,4 +1,6 @@
--- 170_dedupe_key_conversion_view_safe.sql
+-- 173_dedupe_key_conversion_view_safe.sql
+-- (renumbered from 170 — it collided with 170_content_post_metadata_merge.sql
+-- before either was applied to prod; see tests/test_migration_prefixes_unique.py)
 --
 -- PURPOSE
 -- -------

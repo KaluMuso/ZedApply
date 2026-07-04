@@ -42,6 +42,19 @@ def _split_reasons(value: str | None) -> list[str]:
     return [p.strip() for p in value.replace(",", " ").split() if p.strip()]
 
 
+def _merged_reasons(row: dict) -> list[str]:
+    """Union of review_reason and admin_review_reason tokens (order-preserving)
+    so quality flags show even when a legacy reason occupies review_reason."""
+    merged: list[str] = []
+    for token in (
+        *_split_reasons(row.get("review_reason")),
+        *_split_reasons(row.get("admin_review_reason")),
+    ):
+        if token not in merged:
+            merged.append(token)
+    return merged
+
+
 @router.get("/review-jobs/overview", response_model=AdminReviewQueueOverview)
 async def review_jobs_overview(supabase=Depends(get_supabase)):
     """Need-review vs deactivated vs customer-visible job counts."""
@@ -162,7 +175,7 @@ async def list_review_jobs(
             description=j.get("description"),
             source=j["source"],
             source_url=j.get("source_url"),
-            reasons=_split_reasons(j.get("review_reason") or j.get("admin_review_reason")),
+            reasons=_merged_reasons(j),
             is_active=bool(j.get("is_active")),
             created_at=j.get("created_at"),
         )

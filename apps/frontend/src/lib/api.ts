@@ -1164,6 +1164,26 @@ export interface ScrapeTarget {
   is_active: boolean;
 }
 
+export interface ForceScrapeStart {
+  run_id: string;
+  status: string;
+  company_name: string;
+  target_type: string;
+  started_at: string;
+}
+
+export interface ForceScrapeStatus {
+  run_id: string;
+  target_id: string;
+  target_type: string;
+  status: "running" | "complete" | "failed";
+  items_found: number;
+  new_inserted: number;
+  error?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+}
+
 export const admin = {
   scrapeTargets: {
     list: (token: string) =>
@@ -1192,10 +1212,14 @@ export const admin = {
         token,
       }),
     force: (id: string, token: string) =>
-      apiFetch<{ company_name: string; target_type: string; items_found: number; new_inserted: number }>("/admin/scrape-targets/force", {
+      apiFetch<ForceScrapeStart>("/admin/scrape-targets/force", {
         method: "POST",
         token,
         body: { id },
+      }),
+    forceStatus: (runId: string, token: string) =>
+      apiFetch<ForceScrapeStatus>(`/admin/scrape-targets/force/${runId}`, {
+        token,
       }),
   },
   emailHealth: (token: string) =>
@@ -2808,6 +2832,34 @@ export interface AdminNotificationCreateResponse {
   message: string;
 }
 
+export type AdminNotificationCampaignStatus =
+  | "pending"
+  | "scheduled"
+  | "sending"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface AdminNotificationCampaignSummary {
+  id: string;
+  title: string;
+  status: AdminNotificationCampaignStatus;
+  target_audience: AdminNotificationTargetAudience;
+  target_tier?: string | null;
+  created_at: string;
+  scheduled_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  recipients_queued: number;
+  recipients_sent: number;
+  recipients_skipped: number;
+  recipients_failed: number;
+}
+
+export interface AdminNotificationCampaignList {
+  campaigns: AdminNotificationCampaignSummary[];
+}
+
 export const adminNotifications = {
   create: (token: string, body: AdminNotificationCreate) =>
     apiFetch<AdminNotificationCreateResponse>("/admin/notifications", {
@@ -2815,6 +2867,11 @@ export const adminNotifications = {
       token,
       body: JSON.stringify(body),
     }),
+  listCampaigns: (token: string, limit = 20) =>
+    apiFetch<AdminNotificationCampaignList>(
+      `/admin/notifications/campaigns?limit=${limit}`,
+      { token },
+    ),
 };
 
 export const bwana = {

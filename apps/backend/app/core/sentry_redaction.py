@@ -83,13 +83,35 @@ def _walk(obj: Any) -> Any:
     return obj
 
 
-def before_send(event: dict[str, Any], hint: Any = None) -> dict[str, Any]:
+def _is_handled_genai_quota_noise(event: dict[str, Any]) -> bool:
+    """True for quota errors auto-captured by the google_genai integration.
+
+    gemini_direct catches quota errors and falls back to OpenRouter, but the
+    SDK integration still reports the exception at the client boundary
+    (mechanism=google_genai, handled=no) — 700+ duplicate events. A quota
+    failure that actually breaks a request escapes as QuotaExhaustedError
+    with a different mechanism, so real outages stay visible.
+    """
+    values = (event.get("exception") or {}).get("values") or []
+    for exc in values:
+        mechanism = (exc or {}).get("mechanism") or {}
+        if mechanism.get("type") != "google_genai":
+            continue
+        text = f"{exc.get('type') or ''} {exc.get('value') or ''}"
+        low = text.lower()
+        if "quota" in low or "resource_exhausted" in low or "429" in text:
+            return True
+    return False
+
+
+def before_send(event: dict[str, Any], hint: Any = None) -> dict[str, Any] | None:
     """Sentry `before_send` hook. Mutates `event` in place and returns it.
 
     Idempotent: redacting an already-redacted event is a no-op (the
-    redaction tokens don't match any of the patterns). Returning `None`
-    here would drop the event entirely — we always want to keep the
-    breadcrumb trail, just with the PII stripped.
+    redaction tokens don't match any of the patterns). The only events
+    dropped (return None) are genai-integration quota duplicates that the
+    application already handles via the OpenRouter fallback — everything
+    else keeps its breadcrumb trail, just with the PII stripped.
 
     `hint` is unused — Sentry passes a dict with the original exception
     object when applicable, which we don't need for redaction. Kept in
@@ -97,5 +119,7 @@ def before_send(event: dict[str, Any], hint: Any = None) -> dict[str, Any]:
     and to allow tests to omit it.
     """
     del hint  # explicitly unused; named for the SDK contract.
+    if _is_handled_genai_quota_noise(event):
+        return None
     _walk(event)
     return event

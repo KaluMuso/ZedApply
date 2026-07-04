@@ -5730,7 +5730,10 @@ paths:
       - Admin Notifications
       summary: Create Admin Notification
       description: "Compose a broadcast push \u2014 target all users or one subscription\
-        \ tier."
+        \ tier. Send-now campaigns return status 'sending' and deliver in the\
+        \ background; poll GET /admin/notifications/campaigns for the final\
+        \ sent/skipped/failed counts. Only users with an active web push\
+        \ subscription receive the push; others are marked skipped."
       operationId: create_admin_notification_api_v1_admin_notifications_post
       security:
       - HTTPBearer: []
@@ -5833,6 +5836,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminNotificationDispatchResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/notifications/campaigns:
+    get:
+      tags:
+      - Admin Notifications
+      summary: List Admin Notification Campaigns
+      description: Recent broadcast campaigns with queued/sent/skipped/failed counters,
+        newest first. Poll after a send-now compose to observe delivery progress.
+      operationId: list_admin_notification_campaigns_api_v1_admin_notifications_campaigns_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+          title: Limit
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminNotificationCampaignList'
         '422':
           description: Validation Error
           content:
@@ -6074,7 +6126,11 @@ paths:
       tags:
       - Admin
       summary: List Review Jobs
-      description: Jobs pending review (is_review_required), newest first.
+      description: 'Jobs pending review (is_review_required), newest first. Row
+        `reasons` merge review_reason and admin_review_reason tokens; besides the
+        legacy apply-path/deadline tokens, content-quality gates emit
+        `thin_content` (description under 300 chars) and `insufficient_skills`
+        (fewer than 3 skills).'
       operationId: list_review_jobs_api_v1_admin_review_jobs_get
       security:
       - HTTPBearer: []
@@ -6564,7 +6620,8 @@ paths:
       - Admin Scrape Targets
       summary: Force Scrape Target
       description: Force an immediate scrape for a specific target, regardless of
-        interval.
+        interval. The scrape runs as a background task; poll
+        /admin/scrape-targets/force/{run_id} for the outcome.
       operationId: force_scrape_target_api_v1_admin_scrape_targets_force_post
       requestBody:
         content:
@@ -6578,9 +6635,40 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                title: Response Force Scrape Target Api V1 Admin Scrape Targets Force
-                  Post
+                $ref: '#/components/schemas/ForceScrapeStartResponse'
+        '404':
+          description: Target not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/scrape-targets/force/{run_id}:
+    get:
+      tags:
+      - Admin Scrape Targets
+      summary: Force Scrape Status
+      description: Status of a background force-scrape run.
+      operationId: force_scrape_status_api_v1_admin_scrape_targets_force__run_id__get
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Run Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForceScrapeStatusResponse'
+        '404':
+          description: Run not found
         '422':
           description: Validation Error
           content:
@@ -10062,6 +10150,11 @@ components:
         recipients_sent:
           type: integer
           title: Recipients Sent
+        recipients_skipped:
+          type: integer
+          title: Recipients Skipped
+          description: Recipients with no active web push subscription.
+          default: 0
         recipients_failed:
           type: integer
           title: Recipients Failed
@@ -10071,6 +10164,88 @@ components:
       - recipients_sent
       - recipients_failed
       title: AdminNotificationDispatchResponse
+    AdminNotificationCampaignSummary:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        status:
+          type: string
+          enum:
+          - pending
+          - scheduled
+          - sending
+          - completed
+          - failed
+          - cancelled
+          title: Status
+        target_audience:
+          $ref: '#/components/schemas/NotificationTargetAudience'
+        target_tier:
+          anyOf:
+          - $ref: '#/components/schemas/SubscriptionTier'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        scheduled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Scheduled At
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        recipients_queued:
+          type: integer
+          title: Recipients Queued
+          default: 0
+        recipients_sent:
+          type: integer
+          title: Recipients Sent
+          default: 0
+        recipients_skipped:
+          type: integer
+          title: Recipients Skipped
+          description: Recipients with no active web push subscription.
+          default: 0
+        recipients_failed:
+          type: integer
+          title: Recipients Failed
+          default: 0
+      type: object
+      required:
+      - id
+      - title
+      - status
+      - target_audience
+      - created_at
+      title: AdminNotificationCampaignSummary
+    AdminNotificationCampaignList:
+      properties:
+        campaigns:
+          items:
+            $ref: '#/components/schemas/AdminNotificationCampaignSummary'
+          type: array
+          title: Campaigns
+      type: object
+      required:
+      - campaigns
+      title: AdminNotificationCampaignList
     AdminParserStats:
       properties:
         parser:
@@ -13907,6 +14082,78 @@ components:
       required:
       - id
       title: ForceScrapeRequest
+    ForceScrapeStartResponse:
+      properties:
+        run_id:
+          type: string
+          title: Run Id
+        status:
+          type: string
+          title: Status
+        company_name:
+          type: string
+          title: Company Name
+        target_type:
+          type: string
+          title: Target Type
+        started_at:
+          type: string
+          title: Started At
+      type: object
+      required:
+      - run_id
+      - status
+      - company_name
+      - target_type
+      - started_at
+      title: ForceScrapeStartResponse
+    ForceScrapeStatusResponse:
+      properties:
+        run_id:
+          type: string
+          title: Run Id
+        target_id:
+          type: string
+          title: Target Id
+        target_type:
+          type: string
+          title: Target Type
+        status:
+          type: string
+          enum:
+          - running
+          - complete
+          - failed
+          title: Status
+        items_found:
+          type: integer
+          title: Items Found
+        new_inserted:
+          type: integer
+          title: New Inserted
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        started_at:
+          type: string
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Finished At
+      type: object
+      required:
+      - run_id
+      - target_id
+      - target_type
+      - status
+      - items_found
+      - new_inserted
+      - started_at
+      title: ForceScrapeStatusResponse
     HTTPValidationError:
       properties:
         detail:

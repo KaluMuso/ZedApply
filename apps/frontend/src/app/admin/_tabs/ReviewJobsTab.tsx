@@ -28,6 +28,15 @@ const PRESET_LABELS: Record<QueuePreset, string> = {
   active_no_deadline: "Active · no deadline · has apply path",
 };
 
+const REASON_LABELS: Record<string, string> = {
+  thin_content: "Thin description",
+  insufficient_skills: "< 3 skills",
+};
+
+function reasonLabel(token: string): string {
+  return REASON_LABELS[token] ?? token;
+}
+
 function emptyDraft(): Draft {
   return { title: "", company: "", description: "", apply_url: "", apply_email: "", closing_date: "", location: "", source_url: "", employment_type: "", salary_text: "" };
 }
@@ -442,7 +451,7 @@ export function ReviewJobsTab({ token }: { token: string }) {
                         {job.company || "—"} · {job.source}
                         {job.is_active ? " · active" : " · inactive"}
                         {job.reasons.length > 0 && (
-                          <> · Missing: {job.reasons.join(", ")}</>
+                          <> · Flags: {job.reasons.map(reasonLabel).join(", ")}</>
                         )}
                       </p>
                       {job.source_url && (

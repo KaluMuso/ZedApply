@@ -39,6 +39,7 @@ class CacheType(str, Enum):
     admin_alert = "admin_alert"              # admin_alerts.py — ops WhatsApp alerts
     bwana_chat = "bwana_chat"                # bwana.py — in-widget assistant history
     deep_link_parser = "deep_link_parser"    # deep_link_enricher.py — scrape telemetry
+    batch_extract = "batch_extract"          # gemini_direct.py — batch/cron structured extraction
 
 
 class QueueStatus(str, Enum):

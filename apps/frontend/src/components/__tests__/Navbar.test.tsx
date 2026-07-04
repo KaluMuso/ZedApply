@@ -77,7 +77,7 @@ describe("Navbar primary navigation", () => {
     });
   });
 
-  it("shows five task-focused links when signed in", () => {
+  it("shows task-focused links when signed in, without Internships", () => {
     mockedUseAuth.mockReturnValue({
       isAuthenticated: true,
       token: "tok",
@@ -93,7 +93,6 @@ describe("Navbar primary navigation", () => {
     const labels = links.map((l) => l.textContent?.trim());
     expect(labels).toEqual([
       "Jobs",
-      "Internships",
       "Tenders",
       "Matches",
       "Applications",
@@ -146,7 +145,6 @@ describe("Navbar primary navigation", () => {
       .map((l) => l.textContent?.trim());
     expect(labels).toEqual([
       "Jobs",
-      "Internships",
       "Tenders",
       "Matches",
       "Pricing",

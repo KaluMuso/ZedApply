@@ -45,10 +45,10 @@ describe("UserMenuDropdown", () => {
       "href",
       "/dashboard",
     );
-    expect(screen.getByRole("link", { name: /match digests/i })).toHaveAttribute(
-      "href",
-      "/matches",
-    );
+    // "Match digests" was removed — it duplicated "My matches" (both /matches).
+    expect(
+      screen.queryByRole("link", { name: /match digests/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /channel preferences/i }),
     ).toHaveAttribute("href", "/settings/notifications");
@@ -66,6 +66,10 @@ describe("UserMenuDropdown", () => {
     expect(screen.getByRole("link", { name: /my matches/i })).toHaveAttribute(
       "href",
       "/matches",
+    );
+    expect(screen.getByRole("link", { name: /internships/i })).toHaveAttribute(
+      "href",
+      "/internships",
     );
     expect(screen.getByRole("link", { name: /^settings$/i })).toHaveAttribute(
       "href",
