@@ -194,30 +194,78 @@ async def publish_job_to_channels(
     )
 
 
+def _deadline_offsets() -> list[int]:
+    raw = get_settings().deadline_reminder_days or "4,2,1"
+    days: list[int] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            days.append(int(part))
+        except ValueError:
+            continue
+    return days or [4, 2, 1]
+
+
+async def _already_published(
+    supabase: Client, job_id: str, publish_kind: str
+) -> bool:
+    """True if this (job, kind) was already published successfully.
+
+    Deadline reminders are driven by an every-5-minute cron; without this the
+    same job would be re-posted to the channel every 5 minutes on its
+    reminder day. A given (job, offset) only ever matches on one calendar day,
+    so a single successful row means "already sent".
+    """
+    try:
+        res = (
+            supabase.table("channel_publish_log")
+            .select("id")
+            .eq("job_id", job_id)
+            .eq("publish_kind", publish_kind)
+            .eq("success", True)
+            .limit(1)
+            .execute()
+        )
+        return bool(res.data)
+    except Exception:
+        logger.warning("deadline dedup check failed job=%s", job_id, exc_info=True)
+        return False
+
+
 async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
-    """Post deadline alerts for jobs closing in 7/3/1/0 days."""
+    """Post one deadline alert per job on each configured days-before offset.
+
+    Deduped per (job, offset) so the every-5-minute cron cannot re-spam.
+    """
     today = date.today()
-    offsets = {7: "deadline_alert", 3: "deadline_alert", 1: "deadline_alert", 0: "deadline_alert"}
     sent = skipped = 0
-    for days, kind in offsets.items():
+    for days in _deadline_offsets():
+        kind = f"deadline_{days}d"
         target = (today + timedelta(days=days)).isoformat()
         rows = (
             supabase.table("jobs")
             .select("id, title, company, closing_date")
             .eq("is_active", True)
             .eq("closing_date", target)
-            .limit(20)
+            .limit(50)
             .execute()
         )
         for job in rows.data or []:
             jid = str(job["id"])
-            label = "today" if days == 0 else f"in {days} day(s)"
+            if await _already_published(supabase, jid, kind):
+                skipped += 1
+                continue
+            label = "today" if days == 0 else f"in {days} day{'s' if days != 1 else ''}"
             text = (
-                f"⏰ *Deadline {label}*\n"
+                f"⏰ *Closing {label}*\n"
                 f"{job.get('title')} at {job.get('company')}\n"
                 f"👉 {_job_url(jid)}"
             )
-            res = await publish_text_to_channels(supabase, text, job_id=jid, publish_kind=kind)
+            res = await publish_text_to_channels(
+                supabase, text, job_id=jid, publish_kind=kind
+            )
             if any(res.values()):
                 sent += 1
             else:

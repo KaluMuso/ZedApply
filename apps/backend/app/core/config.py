@@ -213,6 +213,10 @@ class Settings(BaseSettings):
     weekly_growth_loop_enabled: bool = True
     behavioral_content_auto_publish: bool = True
     content_factory_daily_limit: int = 10
+    # Days-before-closing on which to post a deadline warning. Each (job, day)
+    # is posted at most once (dedup via channel_publish_log), so the every-5-min
+    # auto-publish cron is safe. CSV of ints.
+    deadline_reminder_days: str = "4,2,1"
 
     # Social asset generation integrations (admin > social postings).
     # All optional: when unset the integrations report disabled and the
