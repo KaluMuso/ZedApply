@@ -224,7 +224,7 @@ exercisable from this environment (needs auth'd browser session).
 | `/` landing | 🟢 | Solid. Consider surfacing live stats (299 active jobs) for social proof. |
 | `/pricing` | 🟢 | Reads `bwana.publicConfig` for yearly toggle; fails soft. |
 | `/about`, `/contact`, `/security` | 🟢 | Static, fine. |
-| `/legal/*` (+ legacy `/privacy`, `/terms`) | 🟡 | Duplicated legacy top-level routes; pick one canonical set and 301 the other to avoid SEO dilution. |
+| `/legal/*` (+ legacy `/privacy`, `/terms`) | 🟢 | Correction on re-check: the legacy top-level routes are already `permanentRedirect`s to `/legal/*` — no SEO dilution. |
 | SEO hubs (`/jobs/location/*`, `/jobs/industry/*`, `/explore/*`, etc.) | 🟡 | Two singular/plural variants exist for categories and locations (`/jobs/category` + `/jobs/categories`, `/jobs/location` + `/jobs/locations`) — consolidate or canonicalize. |
 | Sitemaps (5 dynamic) + robots + OG images | 🟢 | Good coverage. |
 | `/~offline` PWA fallback | 🟢 | Present. |
@@ -284,8 +284,12 @@ exercisable from this environment (needs auth'd browser session).
 
 ### 3.1 Backend surface
 - ~60 routers under `/api/v1` (`main.py:121-220`). One anomaly:
-  `growth_automation` is imported but **never mounted** (`main.py:171`) —
-  dead code or missing feature; decide and clean up.
+  `growth_automation` is imported but never mounted (`main.py:171`).
+  Correction on re-check: this is deliberate — it carries the endpoints for
+  the not-yet-deployed content/growth n8n workflows and would collide with
+  the mounted `admin_growth` router on `/admin/growth/insights`. Mount it
+  (after resolving the path collision) if/when those workflows are deployed;
+  delete it if they're abandoned.
 - In-process loops: WAHA session bootstrap, scrape-channels bootstrap,
   notification-queue drain (60s), WAHA health (300s, prod-only, now with
   auto-recovery), tender + scrape-target zombie cleanup at startup.
@@ -335,8 +339,12 @@ Retention Campaigns), `weekly_whatsapp_growth_loop`, `cv_email_intake`,
 3. ~~Richer scrape prompt~~ ✅ done 2026-07-04 — `SCRAPE_PROMPT` now extracts
    per-job description text when the listing page has it, and both scrape
    insert paths store it.
-4. **Push-subscription opt-in prompt** — broadcasts reach 2/30 users today.
-   Alternatively lean on WhatsApp for broadcast (full phone coverage).
+4. **Push-subscription reach** (2/30 users) — partially addressed 2026-07-04:
+   a soft prompt already existed on /matches (it was starved by the
+   month-rollover bug fixed in 1.2, since it requires ≥1 credited match),
+   and a manual "Enable on this device" card was added to
+   /settings/notifications for declined-cooldown and new-device cases.
+   Remaining option: lean on WhatsApp for broadcast (full phone coverage).
 5. **Email OTP fallback** — auth is single-homed on WAHA.
 6. **Repo↔live n8n reconciliation** — partially done 2026-07-04 (deprecated
    duplicate renewal-reminder export deleted; dispatch export aligned to the
@@ -345,10 +353,15 @@ Retention Campaigns), `weekly_whatsapp_growth_loop`, `cv_email_intake`,
    (whatsapp_channel_auto_publish, behavioral engines, content_factory,
    cv_email_intake, error_handler, weekly_whatsapp_growth_loop,
    retention_engine_n8n).
-7. **Route cleanup** — duplicate SEO hub variants, duplicate legal pages,
-   two institution trees, unmounted `growth_automation` router.
-8. Optional: backfill the 196 existing thin jobs into the review queue (I
-   deliberately did not — say the word and it's one script).
+7. **Route cleanup** — remaining: duplicate SEO hub variants
+   (category/categories, location/locations) and the two institution route
+   trees. (Legal pages and `growth_automation` turned out to be
+   fine/deliberate on re-check — see corrections above.)
+8. Optional: backfill the 196 existing thin jobs into the review queue.
+   The script now exists — `apps/backend/scripts/backfill_thin_content_review.py`
+   (dry-run by default, `--apply` to write, jobs stay live) — but has NOT
+   been run: it would grow the admin review queue ~5x. Run it when you're
+   ready to work that backlog.
 
 ---
 

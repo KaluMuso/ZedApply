@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { notify } from "@/lib/toast";
 import { Loader2 } from "lucide-react";
 import { SettingsCard, SettingsSectionHeader } from "../_components/SettingsShell";
+import { PushDeviceCard } from "./PushDeviceCard";
 
 const CHANNEL_OPTIONS: {
   value: PreferredNotificationChannel;
@@ -101,6 +102,8 @@ export function NotificationsSection() {
   return (
     <div>
       <SettingsSectionHeader title="Notifications" />
+
+      <PushDeviceCard />
 
       <SettingsCard className="mb-4">
         <div className="eyebrow mb-2">WhatsApp</div>
