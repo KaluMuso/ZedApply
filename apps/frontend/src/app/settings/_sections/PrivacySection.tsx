@@ -8,6 +8,7 @@ import { notify } from "@/lib/toast";
 import { DataPrivacyCard } from "@/app/profile/_tabs/DataPrivacyCard";
 import { ConsentPreferencesSection } from "./ConsentPreferencesSection";
 import { SettingsCard, SettingsSectionHeader } from "../_components/SettingsShell";
+import { SettingsSectionSkeleton } from "../_components/SettingsSectionSkeleton";
 
 export function PrivacySection() {
   const { token } = useAuth();
@@ -46,7 +47,7 @@ export function PrivacySection() {
   };
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading privacy settings…</p>;
+    return <SettingsSectionSkeleton />;
   }
 
   return (

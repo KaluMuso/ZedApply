@@ -37,8 +37,8 @@ exports[`Job detail responsive layout > matches 380px mobile snapshot 1`] = `
         class="flex items-start gap-4 mb-4"
       >
         <div
-          class="inline-flex items-center justify-center rounded-full font-semibold text-white shrink-0"
-          style="width: 56px; height: 56px; font-size: 21.28px; background: linear-gradient(135deg, var(--green-600), var(--copper-500));"
+          class="inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-accent-500 font-semibold text-white"
+          style="width: 56px; height: 56px; font-size: 21.28px;"
         >
           AZ
         </div>
@@ -649,8 +649,8 @@ exports[`Job detail responsive layout > matches 1024px desktop snapshot 1`] = `
         class="flex items-start gap-4 mb-4"
       >
         <div
-          class="inline-flex items-center justify-center rounded-full font-semibold text-white shrink-0"
-          style="width: 56px; height: 56px; font-size: 21.28px; background: linear-gradient(135deg, var(--green-600), var(--copper-500));"
+          class="inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-accent-500 font-semibold text-white"
+          style="width: 56px; height: 56px; font-size: 21.28px;"
         >
           AZ
         </div>

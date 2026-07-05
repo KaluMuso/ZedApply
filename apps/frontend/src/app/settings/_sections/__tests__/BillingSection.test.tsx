@@ -66,7 +66,7 @@ describe("BillingSection", () => {
 
   it("shows plan and usage after load", async () => {
     render(<BillingSection />);
-    expect(screen.getByText(/loading billing/i)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: /loading/i })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText("Starter")).toBeInTheDocument();
     });

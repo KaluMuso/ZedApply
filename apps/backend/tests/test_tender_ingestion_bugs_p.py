@@ -172,13 +172,18 @@ async def test_bug_c_heartbeat_written():
 
 
 def test_startup_cleanup():
-    """Zombie cleanup marks stale running rows failed using a 15-minute cutoff."""
+    """Zombie cleanup marks stale running rows failed using a 15-minute cutoff.
+
+    The filter must catch BOTH stale-heartbeat runs and never-heartbeated runs
+    (``heartbeat_at IS NULL``) that started before the cutoff, so a run killed
+    before its first heartbeat can't stay 'running' forever.
+    """
     supabase = MagicMock()
     query = MagicMock()
     supabase.table.return_value = query
     query.update.return_value = query
     query.eq.return_value = query
-    query.lt.return_value = query
+    query.or_.return_value = query
 
     before = datetime.now(timezone.utc)
     cleanup_zombie_tender_ingestion_runs(supabase, stale_minutes=15)
@@ -191,10 +196,15 @@ def test_startup_cleanup():
     assert "finished_at" in update_payload
 
     query.eq.assert_called_once_with("status", "running")
-    query.lt.assert_called_once()
-    lt_col, lt_val = query.lt.call_args[0]
-    assert lt_col == "heartbeat_at"
-    cutoff = datetime.fromisoformat(str(lt_val).replace("Z", "+00:00"))
+    query.or_.assert_called_once()
+    or_filter = query.or_.call_args[0][0]
+    # both zombie shapes present in the OR filter
+    assert "heartbeat_at.lt." in or_filter
+    assert "and(heartbeat_at.is.null,started_at.lt." in or_filter
+
+    # the cutoff timestamp embedded in the filter must be ~15 minutes old
+    cutoff_str = or_filter.split("heartbeat_at.lt.")[1].split(",")[0]
+    cutoff = datetime.fromisoformat(cutoff_str.replace("Z", "+00:00"))
     expected_min = before - timedelta(minutes=15, seconds=2)
     expected_max = after - timedelta(minutes=15)
     assert expected_min <= cutoff <= expected_max

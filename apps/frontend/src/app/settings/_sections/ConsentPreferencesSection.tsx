@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { notify } from "@/lib/toast";
 import { Loader2 } from "lucide-react";
 import { SettingsCard, SettingsSectionHeader } from "../_components/SettingsShell";
+import { SettingsSectionSkeleton } from "../_components/SettingsSectionSkeleton";
 
 const CONSENT_TOGGLES: { type: ConsentType; label: string; hint: string }[] = [
   {
@@ -93,7 +94,7 @@ export function ConsentPreferencesSection() {
   };
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading consent preferences…</p>;
+    return <SettingsSectionSkeleton />;
   }
 
   return (

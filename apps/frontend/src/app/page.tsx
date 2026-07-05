@@ -30,6 +30,7 @@ export const metadata: Metadata = {
 };
 
 import { Suspense } from "react";
+import { Loader2 } from "lucide-react";
 
 async function DynamicHomeContent() {
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -49,7 +50,17 @@ export default function HomePage() {
   return (
     <>
       <HomeStructuredData />
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+      <Suspense
+        fallback={
+          <div
+            className="flex min-h-screen items-center justify-center"
+            role="status"
+            aria-label="Loading"
+          >
+            <Loader2 className="size-8 animate-spin text-primary-500" aria-hidden />
+          </div>
+        }
+      >
         <DynamicHomeContent />
       </Suspense>
     </>
