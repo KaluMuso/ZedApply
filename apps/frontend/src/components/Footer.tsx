@@ -58,30 +58,18 @@ export function Footer() {
   }
 
   return (
-    <footer style={{ borderTop: "1px solid var(--line)" }}>
+    <footer className="border-t border-border dark:border-border-dark">
       <div className="max-w-[1280px] mx-auto px-6 py-12 md:py-16">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-10 md:gap-8">
           {/* Brand column */}
           <div>
             <Logo size={24} />
-            <p
-              className="mt-4 text-sm leading-relaxed"
-              style={{ color: "var(--muted)", maxWidth: 260 }}
-            >
+            <p className="mt-4 max-w-[260px] text-sm leading-relaxed text-ink-muted dark:text-ink-dark-muted">
               AI-powered job matching for Zambian professionals. Upload your CV,
               get scored matches, receive alerts on WhatsApp.
             </p>
-            <div
-              className="mt-4 inline-flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-full"
-              style={{
-                background: "var(--green-500)",
-                color: "#fff",
-              }}
-            >
-              <span
-                className="w-2 h-2 rounded-full animate-pulse"
-                style={{ background: "#fff" }}
-              />
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-success-500 px-3 py-1.5 font-mono text-xs text-white">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
               Built in Zambia
             </div>
           </div>
@@ -89,10 +77,7 @@ export function Footer() {
           {/* Link columns */}
           {columns.map((col) => (
             <div key={col.title}>
-              <p
-                className="eyebrow mb-4 m-0"
-                style={{ color: "var(--muted)" }}
-              >
+              <p className="eyebrow mb-4 m-0 text-ink-muted dark:text-ink-dark-muted">
                 {col.title}
               </p>
               <ul className="space-y-2.5">
@@ -100,8 +85,7 @@ export function Footer() {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm transition-colors hover:underline"
-                      style={{ color: "var(--ink-2)" }}
+                      className="text-sm text-ink-2 transition-colors hover:text-ink hover:underline dark:hover:text-ink-dark"
                     >
                       {link.label}
                     </Link>
@@ -113,21 +97,14 @@ export function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div
-          className="mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3"
-          style={{ borderTop: "1px solid var(--line)" }}
-        >
-          <p
-            className="text-xs font-mono"
-            style={{ color: "var(--muted)" }}
-          >
+        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 sm:flex-row dark:border-border-dark">
+          <p className="font-mono text-xs text-ink-muted dark:text-ink-dark-muted">
             ZED APPLY &middot; VERGEO &middot; LUSAKA &middot; 2026
           </p>
           <p className="text-xs">
             <a
               href="mailto:convergeozambia@gmail.com"
-              style={{ color: "var(--muted-2)" }}
-              className="hover:underline"
+              className="text-ink-muted transition-colors hover:text-ink hover:underline dark:text-ink-dark-muted dark:hover:text-ink-dark"
             >
               convergeozambia@gmail.com
             </a>

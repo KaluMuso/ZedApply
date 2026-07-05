@@ -21,6 +21,8 @@ import { useAuth } from "@/lib/auth";
 import { MatchCard } from "@/components/matches/MatchCard";
 import { Icon } from "@/components/ui/Icon";
 import { Counter } from "@/components/ui/Counter";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { AlertTriangle, Target } from "lucide-react";
 import Link from "next/link";
 import { notify } from "@/lib/toast";
 import { InterviewPrepModal } from "./_components/InterviewPrepModal";
@@ -407,8 +409,14 @@ export default function MatchesPageClient() {
 
   if (!data && !autoTriggering) {
     return (
-      <div className="max-w-[1280px] mx-auto px-6 py-20 text-center">
-        <p style={{ color: "var(--muted)" }}>Could not load matches.</p>
+      <div className="max-w-[1280px] mx-auto px-6 py-20">
+        <EmptyState
+          icon={AlertTriangle}
+          title="Could not load matches"
+          description="Something went wrong fetching your matches. Refresh the page to try again."
+          ctaText="Reload"
+          onCtaClick={() => window.location.reload()}
+        />
       </div>
     );
   }
@@ -774,35 +782,15 @@ export default function MatchesPageClient() {
 
       {/* Match cards */}
       {data && data.matches.length === 0 ? (
-        <div className="text-center py-20">
-          <div
-            className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
-            style={{
-              border: "2px dashed var(--line-2)",
-              color: "var(--muted)",
-            }}
-          >
-            <Icon name="target" size={24} />
-          </div>
-          <h3 className="font-display text-2xl mb-2">No matches yet</h3>
-          <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
-            Upload your CV to get started, then refresh your matches.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <Link href="/profile" className={btnClass("primary")}>
-              Upload CV <Icon name="upload" size={14} />
-            </Link>
-            <button
-              type="button"
-              onClick={handleRefreshMatches}
-              disabled={showRefreshProgress || refreshCooldown}
-              className={btnClass("ghost")}
-            >
-              <Icon name="refresh" size={14} />
-              {showRefreshProgress ? "Refreshing\u2026" : "Refresh matches"}
-            </button>
-          </div>
-        </div>
+        <EmptyState
+          icon={Target}
+          title="No matches yet"
+          description="Upload your CV to get started, then refresh your matches."
+          ctaText="Upload CV"
+          ctaHref="/profile"
+          secondaryCtaText={showRefreshProgress ? "Refreshing\u2026" : "Refresh matches"}
+          onSecondaryCtaClick={handleRefreshMatches}
+        />
       ) : (
         <div className="flex flex-col gap-3.5 mobile-stagger-list">
           {filtered.map((match) => (

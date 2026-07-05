@@ -1,6 +1,8 @@
 "use client";
 
 import { Icon } from "@/components/ui/Icon";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface PaginationProps {
   page: number;
@@ -51,7 +53,7 @@ export function Pagination({
       <button
         onClick={() => onChange(Math.max(1, page - 1))}
         disabled={page <= 1}
-        className="btn btn-ghost btn-sm"
+        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
         aria-label="Previous page"
       >
         <Icon name="arrowLeft" size={14} /> Previous
@@ -62,8 +64,7 @@ export function Pagination({
             <li
               key={`e-${i}`}
               aria-hidden="true"
-              className="px-2 text-sm self-center"
-              style={{ color: "var(--muted)" }}
+              className="self-center px-2 text-sm text-ink-muted dark:text-ink-dark-muted"
             >
               …
             </li>
@@ -71,16 +72,13 @@ export function Pagination({
             <li key={item}>
               <button
                 onClick={() => onChange(item)}
-                className="btn btn-sm"
-                style={{
-                  width: 36,
-                  padding: 0,
-                  background:
-                    page === item ? "var(--green-700)" : "transparent",
-                  color: page === item ? "#faf7f2" : "var(--ink-2)",
-                  borderColor:
-                    page === item ? "var(--green-700)" : "var(--line)",
-                }}
+                className={cn(
+                  buttonVariants({
+                    variant: page === item ? "primary" : "outline",
+                    size: "sm",
+                  }),
+                  "w-9 px-0"
+                )}
                 aria-current={page === item ? "page" : undefined}
                 aria-label={`Page ${item}`}
               >
@@ -93,7 +91,7 @@ export function Pagination({
       <button
         onClick={() => onChange(Math.min(totalPages, page + 1))}
         disabled={page >= totalPages}
-        className="btn btn-ghost btn-sm"
+        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
         aria-label="Next page"
       >
         Next <Icon name="arrowRight" size={14} />

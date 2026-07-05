@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { formatMatchesLimit } from "@/lib/tier-config";
 import { TIER_NAV_LABELS } from "@/lib/tier-display";
 import { SettingsCard, SettingsSectionHeader } from "../_components/SettingsShell";
+import { SettingsSectionSkeleton } from "../_components/SettingsSectionSkeleton";
 import { InvoicePanel } from "../_components/InvoicePanel";
 
 function formatWelcomeEnd(iso: string | null | undefined): string {
@@ -105,7 +106,7 @@ export function BillingSection() {
   };
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading billing…</p>;
+    return <SettingsSectionSkeleton />;
   }
 
   if (!profile) {

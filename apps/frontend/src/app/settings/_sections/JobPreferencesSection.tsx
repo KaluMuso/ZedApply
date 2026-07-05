@@ -6,6 +6,7 @@ import { profile as profileApi, type UserProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PreferencesTab } from "@/app/profile/_tabs/PreferencesTab";
 import { SettingsSectionHeader } from "../_components/SettingsShell";
+import { SettingsSectionSkeleton } from "../_components/SettingsSectionSkeleton";
 import { SavedSearchesSection } from "./SavedSearchesSection";
 
 export function JobPreferencesSection() {
@@ -22,7 +23,7 @@ export function JobPreferencesSection() {
   }, [token]);
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading preferences…</p>;
+    return <SettingsSectionSkeleton />;
   }
 
   if (!profile) {

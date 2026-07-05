@@ -13,6 +13,7 @@ import {
   SettingsEditLink,
   VerifiedBadge,
 } from "../_components/SettingsShell";
+import { SettingsSectionSkeleton } from "../_components/SettingsSectionSkeleton";
 
 type EditField = "full_name" | "email" | "location" | null;
 
@@ -82,7 +83,7 @@ export function AccountSection() {
   };
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading account…</p>;
+    return <SettingsSectionSkeleton />;
   }
 
   if (!profile) {

@@ -85,7 +85,7 @@ describe("AccountSection", () => {
 
   it("shows loading then account details", async () => {
     render(<AccountSection />);
-    expect(screen.getByText(/loading account/i)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: /loading/i })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getAllByText("Jane Doe").length).toBeGreaterThan(0);
     });
