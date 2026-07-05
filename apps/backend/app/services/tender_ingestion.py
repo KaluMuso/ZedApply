@@ -346,9 +346,19 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
 
 
 def cleanup_zombie_tender_ingestion_runs(supabase: Client, *, stale_minutes: int = 15) -> None:
-    """Mark stale 'running' ingestion runs as failed (e.g. after container restart)."""
+    """Mark stale 'running' ingestion runs as failed (e.g. after container restart).
+
+    Two zombie shapes are cleaned:
+    - runs whose last heartbeat is older than the cutoff, and
+    - runs that never heartbeated (``heartbeat_at IS NULL``) but were started
+      before the cutoff — a run killed during its first source dies before the
+      first heartbeat write, and ``heartbeat_at < cutoff`` never matches NULL,
+      so without this it would stay 'running' forever.
+    """
     cutoff = (datetime.now(timezone.utc) - timedelta(minutes=stale_minutes)).isoformat()
     supabase.table("tender_ingestion_runs").update({
         "status": "failed",
         "finished_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("status", "running").lt("heartbeat_at", cutoff).execute()
+    }).eq("status", "running").or_(
+        f"heartbeat_at.lt.{cutoff},and(heartbeat_at.is.null,started_at.lt.{cutoff})"
+    ).execute()
