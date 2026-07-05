@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 from app.core.config import get_settings
 from app.core.deps import get_supabase
+from app.services.channel_pacing import reserve_channel_slot
 from app.services.notification_queue.enqueue import enqueue_notification
 from app.services.notification_queue.processor import wait_for_queue_delivery
 
@@ -39,6 +41,17 @@ async def send_whatsapp_channel_message(
         raise ValueError("WAHA_API_URL not configured")
 
     supabase = get_supabase()
+    slot = reserve_channel_slot(
+        supabase,
+        gap_minutes=settings.channel_post_min_gap_minutes,
+        daily_cap=settings.channel_post_daily_cap,
+    )
+    if slot is None:
+        logger.info(
+            "channel post skipped: daily cap (%s) reached",
+            settings.channel_post_daily_cap,
+        )
+        return {"status": "skipped", "reason": "daily_cap"}
     queue_id = await enqueue_notification(
         supabase,
         channel_id=chat_id,
@@ -46,7 +59,12 @@ async def send_whatsapp_channel_message(
         message_type="channel_publish",
         priority=40,
         metadata={"image_url": image_url} if image_url else None,
+        send_after=slot,
     )
+    # A slot in the future is handled by the dispatcher when it comes due — don't
+    # block the caller for up to a minute waiting on a deferred send.
+    if slot - datetime.now(timezone.utc) > timedelta(seconds=5):
+        return {"status": "scheduled", "scheduled_for": slot.isoformat(), "queue_id": queue_id}
     return await wait_for_queue_delivery(supabase, queue_id, timeout_seconds=60.0)
 
 

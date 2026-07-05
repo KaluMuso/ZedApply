@@ -10,6 +10,7 @@ from supabase import Client
 
 from app.core.config import get_settings
 from app.services.automation_metrics import record_automation_failure, record_automation_success
+from app.services.channel_pacing import social_gate_ok
 from app.services.social_graph_publisher import (
     facebook_enabled,
     instagram_enabled,
@@ -145,18 +146,24 @@ async def publish_text_to_channels(
     if settings.whatsapp_channel_publish_enabled and settings.whatsapp_publish_channel_id:
         try:
             wa_image = image_url if settings.whatsapp_channel_image_enabled else None
-            await send_whatsapp_channel_message(
+            wa_res = await send_whatsapp_channel_message(
                 settings.whatsapp_publish_channel_id, text, image_url=wa_image
             )
-            results["whatsapp_channel"] = True
-            await _log_publish(
-                supabase,
-                job_id=job_id,
-                channel="whatsapp_channel",
-                publish_kind=publish_kind,
-                success=True,
-                text=text,
-            )
+            if isinstance(wa_res, dict) and wa_res.get("status") == "skipped":
+                # Daily channel-post cap hit — deliberately not published, not an error.
+                logger.info("whatsapp channel post skipped by pacing: %s", wa_res.get("reason"))
+            else:
+                # Delivered now or scheduled to a paced future slot — both count
+                # as published (the dispatcher sends deferred posts when due).
+                results["whatsapp_channel"] = True
+                await _log_publish(
+                    supabase,
+                    job_id=job_id,
+                    channel="whatsapp_channel",
+                    publish_kind=publish_kind,
+                    success=True,
+                    text=text,
+                )
         except Exception as exc:
             await _log_publish(
                 supabase,
@@ -182,31 +189,48 @@ async def publish_text_to_channels(
             error=None if fb_ok else "webhook_failed",
         )
 
-    if facebook_enabled():
-        page_ok = await publish_to_facebook_page(text, image_url)
-        results["facebook_page"] = page_ok
-        await _log_publish(
+    # Facebook/Instagram have no send queue, so pace them with a skip-gate: at
+    # most one social post per gap window / daily cap. Evaluate once so FB and IG
+    # post together (or skip together) rather than splitting a burst.
+    social_ok = None
+    if facebook_enabled() or (instagram_enabled() and image_url):
+        social_ok = social_gate_ok(
             supabase,
-            job_id=job_id,
-            channel="facebook_page",
-            publish_kind=publish_kind,
-            success=page_ok,
-            text=text,
-            error=None if page_ok else "graph_failed",
+            gap_minutes=settings.channel_post_min_gap_minutes,
+            daily_cap=settings.channel_post_daily_cap,
         )
 
+    if facebook_enabled():
+        if not social_ok:
+            logger.info("facebook page post skipped by pacing")
+        else:
+            page_ok = await publish_to_facebook_page(text, image_url)
+            results["facebook_page"] = page_ok
+            await _log_publish(
+                supabase,
+                job_id=job_id,
+                channel="facebook_page",
+                publish_kind=publish_kind,
+                success=page_ok,
+                text=text,
+                error=None if page_ok else "graph_failed",
+            )
+
     if instagram_enabled() and image_url:
-        ig_ok = await publish_to_instagram(image_url, text)
-        results["instagram"] = ig_ok
-        await _log_publish(
-            supabase,
-            job_id=job_id,
-            channel="instagram",
-            publish_kind=publish_kind,
-            success=ig_ok,
-            text=text,
-            error=None if ig_ok else "graph_failed",
-        )
+        if not social_ok:
+            logger.info("instagram post skipped by pacing")
+        else:
+            ig_ok = await publish_to_instagram(image_url, text)
+            results["instagram"] = ig_ok
+            await _log_publish(
+                supabase,
+                job_id=job_id,
+                channel="instagram",
+                publish_kind=publish_kind,
+                success=ig_ok,
+                text=text,
+                error=None if ig_ok else "graph_failed",
+            )
 
     if any(results.values()):
         record_automation_success(supabase, METRIC)
