@@ -62,14 +62,21 @@ async def enqueue_notification(
     priority: int = 0,
     idempotency_key: str | None = None,
     metadata: dict[str, Any] | None = None,
+    send_after: datetime | None = None,
 ) -> str:
-    """Insert a pending notification. Returns queue row id."""
+    """Insert a pending notification. Returns queue row id.
+
+    ``send_after`` defers first delivery until that time (the dispatcher only
+    claims rows whose ``next_attempt_at`` is due) — used by channel-post pacing
+    to space bursts out. Defaults to now (immediate).
+    """
     channel, destination = build_destination(
         phone=phone,
         channel_id=channel_id,
         admin_chat_id=admin_chat_id,
     )
     now = datetime.now(timezone.utc).isoformat()
+    next_attempt_at = send_after.isoformat() if send_after else now
     row: dict[str, Any] = {
         "channel": channel,
         "destination": destination,
@@ -79,7 +86,7 @@ async def enqueue_notification(
         "status": STATUS_PENDING,
         "priority": priority,
         "max_attempts": MAX_QUEUE_ATTEMPTS,
-        "next_attempt_at": now,
+        "next_attempt_at": next_attempt_at,
         "updated_at": now,
     }
     if user_id:

@@ -1,0 +1,101 @@
+"""Channel-post pacing: WhatsApp slot reservation + FB/IG skip-gate."""
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock
+
+from app.services import channel_pacing as cp
+
+
+class _Q:
+    def __init__(self, data):
+        self._data = data
+
+    def select(self, *a, **k):
+        return self
+
+    def eq(self, *a, **k):
+        return self
+
+    def in_(self, *a, **k):
+        return self
+
+    def gte(self, *a, **k):
+        return self
+
+    def order(self, *a, **k):
+        return self
+
+    def execute(self):
+        res = MagicMock()
+        res.data = self._data
+        return res
+
+
+def _sb(data):
+    s = MagicMock()
+    s.table.return_value = _Q(data)
+    return s
+
+
+def test_reserve_slot_empty_returns_now():
+    before = datetime.now(timezone.utc)
+    slot = cp.reserve_channel_slot(_sb([]), gap_minutes=20, daily_cap=12)
+    after = datetime.now(timezone.utc)
+    assert slot is not None
+    assert before - timedelta(seconds=1) <= slot <= after + timedelta(seconds=1)
+
+
+def test_reserve_slot_staggers_gap_after_last():
+    now = datetime.now(timezone.utc)
+    last = now + timedelta(minutes=5)  # a post already scheduled ahead
+    slot = cp.reserve_channel_slot(
+        _sb([{"next_attempt_at": last.isoformat()}]), gap_minutes=20, daily_cap=12
+    )
+    assert slot == last + timedelta(minutes=20)
+
+
+def test_reserve_slot_clamps_to_now_when_last_is_old():
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(hours=2)  # old + 20min still in the past
+    slot = cp.reserve_channel_slot(
+        _sb([{"next_attempt_at": old.isoformat()}]), gap_minutes=20, daily_cap=12
+    )
+    assert slot >= now - timedelta(seconds=1)
+    assert slot <= now + timedelta(seconds=1)
+
+
+def test_reserve_slot_daily_cap_returns_none():
+    rows = [{"next_attempt_at": datetime.now(timezone.utc).isoformat()}] * 12
+    assert cp.reserve_channel_slot(_sb(rows), gap_minutes=20, daily_cap=12) is None
+
+
+def test_reserve_slot_query_failure_falls_back_to_now():
+    s = MagicMock()
+    s.table.side_effect = RuntimeError("db down")
+    slot = cp.reserve_channel_slot(s, gap_minutes=20, daily_cap=12)
+    assert slot is not None  # fail-open: never blocks a post
+
+
+def test_social_gate_open_when_empty():
+    assert cp.social_gate_ok(_sb([]), gap_minutes=20, daily_cap=12) is True
+
+
+def test_social_gate_blocks_when_recent():
+    recent = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    assert cp.social_gate_ok(_sb([{"published_at": recent}]), gap_minutes=20, daily_cap=12) is False
+
+
+def test_social_gate_open_when_last_is_old():
+    old = (datetime.now(timezone.utc) - timedelta(minutes=45)).isoformat()
+    assert cp.social_gate_ok(_sb([{"published_at": old}]), gap_minutes=20, daily_cap=12) is True
+
+
+def test_social_gate_blocks_at_daily_cap():
+    old = (datetime.now(timezone.utc) - timedelta(minutes=45)).isoformat()
+    rows = [{"published_at": old}] * 12
+    assert cp.social_gate_ok(_sb(rows), gap_minutes=20, daily_cap=12) is False
+
+
+def test_social_gate_fails_open_on_error():
+    s = MagicMock()
+    s.table.side_effect = RuntimeError("db down")
+    assert cp.social_gate_ok(s, gap_minutes=20, daily_cap=12) is True

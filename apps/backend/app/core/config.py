@@ -220,6 +220,12 @@ class Settings(BaseSettings):
     # is posted at most once (dedup via channel_publish_log), so the every-5-min
     # auto-publish cron is safe. CSV of ints.
     deadline_reminder_days: str = "4,2,1"
+    # Channel-post pacing: keep the WhatsApp channel (and FB/IG) from bursting
+    # when a cron publishes a batch. WA posts reserve a slot >= this many
+    # minutes after the last one (excess deferred via the queue, never dropped);
+    # no more than this many channel posts go out per UTC day.
+    channel_post_min_gap_minutes: int = 20
+    channel_post_daily_cap: int = 12
 
     # Social asset generation integrations (admin > social postings).
     # All optional: when unset the integrations report disabled and the

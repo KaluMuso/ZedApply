@@ -77,12 +77,18 @@ async def test_dispatch_sends_text_without_image_url(
 
 @pytest.mark.asyncio
 async def test_send_channel_message_enqueues_image_metadata():
+    from datetime import datetime, timezone
+
     from app.services import whatsapp_channel as wc
 
     settings = MagicMock()
     settings.waha_api_url = "https://waha"
+    settings.channel_post_min_gap_minutes = 20
+    settings.channel_post_daily_cap = 12
     with patch.object(wc, "get_settings", return_value=settings), patch.object(
         wc, "get_supabase", return_value=MagicMock()
+    ), patch.object(
+        wc, "reserve_channel_slot", return_value=datetime.now(timezone.utc)
     ), patch.object(
         wc, "enqueue_notification", new_callable=AsyncMock, return_value="q-1"
     ) as mock_enq, patch.object(
@@ -92,6 +98,7 @@ async def test_send_channel_message_enqueues_image_metadata():
             "12345", "caption", image_url="https://cdn/x.png"
         )
     assert mock_enq.await_args.kwargs["metadata"] == {"image_url": "https://cdn/x.png"}
+    assert mock_enq.await_args.kwargs["send_after"] is not None
 
 
 @pytest.mark.asyncio
