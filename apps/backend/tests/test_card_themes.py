@@ -154,7 +154,7 @@ class TestFetchCompanyLogo:
             .limit.return_value.execute
         )
         execute.return_value = MagicMock(
-            data=[{"logo_url": "https://cdn.example/logos/fnb.png"}]
+            data=[{"logo_storage_path": "https://cdn.example/logos/fnb.png", "website": None}]
         )
 
         resp = MagicMock(status_code=200, content=_tiny_png_bytes())
