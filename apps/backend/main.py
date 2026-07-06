@@ -163,6 +163,7 @@ def create_app() -> FastAPI:
         admin_ingest,
         admin_institutions,
         admin_notifications,
+        admin_ops,
         admin_referrals,
         admin_review_jobs,
         admin_review_jobs_bulk,
@@ -186,6 +187,8 @@ def create_app() -> FastAPI:
     application.include_router(growth_automation.router, prefix="/api/v1")
     application.include_router(admin_institutions.router, prefix="/api/v1")
     application.include_router(admin_notifications.router, prefix="/api/v1")
+    # n8n ops error-alert sink (hourly-deduped WhatsApp operator alerts).
+    application.include_router(admin_ops.router, prefix="/api/v1")
     application.include_router(admin_whatsapp.router, prefix="/api/v1")
     application.include_router(admin_referrals.router, prefix="/api/v1")
     application.include_router(referrals.router, prefix="/api/v1")

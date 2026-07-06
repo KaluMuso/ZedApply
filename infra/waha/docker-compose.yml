@@ -55,6 +55,24 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       OPENROUTER_MODEL: google/gemini-2.0-flash-001
       ADMIN_ALERT_PHONE: "+260761359005"
+      # Execution pruning — safe on both SQLite (default) and Postgres.
+      # Keeps 7 days / max 10k executions so the DB can't grow unbounded.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "10000"
+      # ── n8n → Supabase Postgres ──────────────────────────────────────
+      # Uncomment after creating the `n8n` schema in Supabase and setting
+      # N8N_PG_* in this directory's .env — full steps + rollback in
+      # docs/runbooks/n8n_postgres_migration.md. Compose has no
+      # conditional env, so these stay commented until the schema exists;
+      # with them commented the stack keeps using the SQLite volume.
+      # DB_TYPE: postgresdb
+      # DB_POSTGRESDB_HOST: ${N8N_PG_HOST}
+      # DB_POSTGRESDB_PORT: "5432"
+      # DB_POSTGRESDB_DATABASE: ${N8N_PG_DB:-postgres}
+      # DB_POSTGRESDB_USER: ${N8N_PG_USER}
+      # DB_POSTGRESDB_PASSWORD: ${N8N_PG_PASSWORD}
+      # DB_POSTGRESDB_SCHEMA: n8n
     volumes: [n8n_data:/home/node/.n8n]
     networks: [zedcv]
 

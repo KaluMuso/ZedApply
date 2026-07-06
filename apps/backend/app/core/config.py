@@ -226,6 +226,9 @@ class Settings(BaseSettings):
     # no more than this many channel posts go out per UTC day.
     channel_post_min_gap_minutes: int = 20
     channel_post_daily_cap: int = 12
+    # Random 0..N extra minutes on top of the gap so the channel doesn't post
+    # at robotic exact intervals.
+    channel_post_jitter_minutes: int = 10
 
     # Social card themes v2: render the local Pillow cards on the dark
     # palette variant by default. Per-call `dark=` overrides still win.

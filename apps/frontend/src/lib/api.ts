@@ -2027,6 +2027,9 @@ export interface Job {
   deep_enriched_at?: string | null;
   admin_published?: boolean | null;
   scraping_sources?: ScrapingSourceEntry[] | null;
+  // Branded 1080x1080 card in the public social-cards bucket (migration
+  // 176); served as the page og:image so WhatsApp previews show the card.
+  social_card_url?: string | null;
 
   // ── task #60: richer job ad shape ───────────────────────────────────
   // All optional + nullable so legacy rows (pre-migration 016) still

@@ -38,7 +38,7 @@ def apply_glass_frame(img: Image.Image, theme: CardTheme, *, band_h: int = 178) 
     with a vertical gradient from the accent colour down to a lighter,
     near-transparent accent. Returns a new RGB image; draw content on it.
     """
-    size = img.size[0]
+    w, h = img.size
     base = img.convert("RGBA")
 
     # Glass sheet behind the content column (below the header band).
@@ -47,7 +47,7 @@ def apply_glass_frame(img: Image.Image, theme: CardTheme, *, band_h: int = 178) 
     sheet_alpha = 14 if theme.dark else 26
     pad = _FRAME_INSET + _FRAME_WIDTH + 8
     odraw.rounded_rectangle(
-        (pad, band_h + 18, size - pad, size - pad),
+        (pad, band_h + 18, w - pad, h - pad),
         radius=_FRAME_RADIUS - 8,
         fill=(255, 255, 255, sheet_alpha),
     )
@@ -57,17 +57,17 @@ def apply_glass_frame(img: Image.Image, theme: CardTheme, *, band_h: int = 178) 
     # rounded-rectangle outline mask.
     top = (*theme.accent, 210)
     bottom = (*_lighten(theme.accent), 40)
-    grad = Image.new("RGBA", (1, size))
-    for y in range(size):
-        t = y / max(1, size - 1)
+    grad = Image.new("RGBA", (1, h))
+    for y in range(h):
+        t = y / max(1, h - 1)
         grad.putpixel(
             (0, y),
             tuple(int(round(top[i] + (bottom[i] - top[i]) * t)) for i in range(4)),
         )
-    grad = grad.resize((size, size))
+    grad = grad.resize((w, h))
     mask = Image.new("L", base.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle(
-        (_FRAME_INSET, _FRAME_INSET, size - _FRAME_INSET, size - _FRAME_INSET),
+        (_FRAME_INSET, _FRAME_INSET, w - _FRAME_INSET, h - _FRAME_INSET),
         radius=_FRAME_RADIUS,
         outline=255,
         width=_FRAME_WIDTH,
@@ -97,13 +97,18 @@ def draw_header_band(
     """
     size = img.size[0]
     left = 72
+    # Compact bands (landscape cards) keep everything on one line; the
+    # decorative discs hang off the band's bottom-right in both modes.
+    compact = band_h < 150
     draw.rectangle((0, 0, size, band_h), fill=theme.band)
-    draw.ellipse((size - 150, -120, size + 130, 140), fill=theme.band_soft)
-    draw.ellipse((size - 92, 62, size - 12, 142), fill=theme.accent)
+    draw.ellipse((size - 150, band_h - 298, size + 130, band_h - 38),
+                 fill=theme.band_soft)
+    draw.ellipse((size - 92, band_h - 116, size - 12, band_h - 36),
+                 fill=theme.accent)
 
     if logo is not None:
-        chip = 88
-        top = 34
+        chip = min(88, band_h - 40)
+        top = 34 if not compact else (band_h - chip) // 2
         draw.rounded_rectangle(
             (left, top, left + chip, top + chip), radius=18, fill=(255, 255, 255)
         )
@@ -115,19 +120,29 @@ def draw_header_band(
             fitted,
         )
         tx = left + chip + 22
-        draw.text((tx, 42), "ZedApply", font=font(True, 32), fill=theme.on_accent)
-        draw.text((tx, 86), subline, font=font(subline_bold, 25), fill=theme.on_band)
+        draw.text((tx, top + 8), "ZedApply", font=font(True, 32),
+                  fill=theme.on_accent)
+        draw.text((tx, top + 52), subline, font=font(subline_bold, 25),
+                  fill=theme.on_band)
         return
 
     disc = 52
-    dy = 52
+    dy = 52 if not compact else (band_h - disc) // 2
     draw.ellipse((left, dy, left + disc, dy + disc), fill=theme.accent)
     z_font = font(True, 30)
     zw = draw.textlength("Z", font=z_font)
     draw.text((left + (disc - zw) / 2, dy + 8), "Z", font=z_font, fill=theme.on_accent)
-    draw.text((left + disc + 16, dy + 1), "ZedApply", font=font(True, 44),
+    name_font = font(True, 44)
+    draw.text((left + disc + 16, dy + 1), "ZedApply", font=name_font,
               fill=theme.on_accent)
-    draw.text((left, 118), subline, font=font(subline_bold, 26), fill=theme.on_band)
+    if compact:
+        # No room under the wordmark — subline sits inline to its right.
+        nw = draw.textlength("ZedApply", font=name_font)
+        draw.text((left + disc + 16 + nw + 28, dy + 16), subline,
+                  font=font(subline_bold, 24), fill=theme.on_band)
+    else:
+        draw.text((left, band_h - 60), subline, font=font(subline_bold, 26),
+                  fill=theme.on_band)
 
 
 def load_logo_image(data: bytes) -> Image.Image | None:

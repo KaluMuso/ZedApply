@@ -7782,6 +7782,72 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/admin/ops/error-alert:
+    post:
+      tags:
+      - Admin Ops
+      summary: Ops Error Alert
+      description: 'Queue an hourly-deduped WhatsApp ops alert for a failing workflow.
+
+
+        ``queued`` is False when this hour''s alert for the workflow already
+
+        exists (the notification_queue idempotency_key matched) — the caller
+
+        can fire this for every failure without spamming the operator.'
+      operationId: ops_error_alert_api_v1_admin_ops_error_alert_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsErrorAlertRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsErrorAlertResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/contact:
     post:
       tags:
@@ -15456,6 +15522,13 @@ components:
           type: boolean
           title: Is Enriched
           default: false
+        social_card_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Social Card Url
+          description: Public social-cards bucket URL of the rendered branded card;
+            served as the job page og:image when present.
       type: object
       required:
       - id
@@ -16933,6 +17006,49 @@ components:
       - phone
       - code
       title: OTPVerify
+    OpsErrorAlertRequest:
+      properties:
+        workflow:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Workflow
+        node:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Node
+        error:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Error
+        execution_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Execution Id
+      type: object
+      required:
+      - workflow
+      - error
+      title: OpsErrorAlertRequest
+      description: One failed n8n execution, as reported by the central error handler.
+    OpsErrorAlertResponse:
+      properties:
+        queued:
+          type: boolean
+          title: Queued
+        queue_id:
+          type: string
+          title: Queue Id
+      type: object
+      required:
+      - queued
+      - queue_id
+      title: OpsErrorAlertResponse
     PaymentHistoryList:
       properties:
         payments:

@@ -16,6 +16,7 @@ reads as spam and gets channels muted. Two small gates:
 from __future__ import annotations
 
 import logging
+import random
 from datetime import datetime, time, timedelta, timezone
 
 from supabase import Client
@@ -44,7 +45,11 @@ def _parse_ts(value: str | None) -> datetime | None:
 
 
 def reserve_channel_slot(
-    supabase: Client, *, gap_minutes: int = 20, daily_cap: int = 12
+    supabase: Client,
+    *,
+    gap_minutes: int = 20,
+    daily_cap: int = 12,
+    jitter_minutes: int = 10,
 ) -> datetime | None:
     """Next allowed WhatsApp-channel send time, or None if the daily cap is hit.
 
@@ -77,7 +82,10 @@ def reserve_channel_slot(
     slots = [ts for ts in (_parse_ts(r.get("next_attempt_at")) for r in rows) if ts]
     if not slots:
         return now
-    candidate = max(slots) + timedelta(minutes=gap_minutes)
+    # Random extra delay so posts don't land at robotic exact intervals —
+    # gap is the floor, gap+jitter the ceiling.
+    jitter = timedelta(minutes=random.uniform(0, max(0, jitter_minutes)))
+    candidate = max(slots) + timedelta(minutes=gap_minutes) + jitter
     return candidate if candidate > now else now
 
 

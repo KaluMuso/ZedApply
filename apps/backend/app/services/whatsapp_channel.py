@@ -45,6 +45,7 @@ async def send_whatsapp_channel_message(
         supabase,
         gap_minutes=settings.channel_post_min_gap_minutes,
         daily_cap=settings.channel_post_daily_cap,
+        jitter_minutes=settings.channel_post_jitter_minutes,
     )
     if slot is None:
         logger.info(

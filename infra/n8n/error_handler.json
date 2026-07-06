@@ -1,9 +1,9 @@
 {
   "name": "Zed CV - Central Error Handler",
   "meta": {
-    "description": "Global error workflow. Import, activate, then assign to cron workflows via Settings > Error Workflow. Forwards failure summaries to the operator via WAHA.",
+    "description": "Global error workflow. Import, activate, then assign to cron workflows via Settings > Error Workflow. Posts failure summaries to the backend ops error-alert endpoint, which queues at most ONE WhatsApp operator alert per workflow per hour (notification_queue idempotency).",
     "n8nWorkflowId": "zedcvCentralErrorHandler001",
-    "requiredEnv": ["WAHA_API_URL", "WAHA_API_KEY", "ADMIN_ALERT_PHONE"]
+    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"]
   },
   "settings": {
     "executionOrder": "v1"
@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\nconst workflowName = data.workflow?.name ?? 'unknown workflow';\nconst workflowId = data.workflow?.id ?? '';\nconst executionId = data.execution?.id ?? '';\nconst lastNode = data.execution?.lastNodeExecuted ?? '';\nconst errorMsg = data.execution?.error?.message ?? 'unknown error';\nconst lines = [\n  '⚠️ n8n workflow failed',\n  `Workflow: ${workflowName}`,\n  workflowId ? `ID: ${workflowId}` : '',\n  executionId ? `Execution: ${executionId}` : '',\n  lastNode ? `Node: ${lastNode}` : '',\n  String(errorMsg).slice(0, 320),\n].filter(Boolean);\nconst phone = String($env.ADMIN_ALERT_PHONE || '').trim();\nif (!phone) {\n  throw new Error('ADMIN_ALERT_PHONE is not set in n8n env');\n}\nreturn [{\n  json: {\n    text: lines.join('\\n'),\n    chatId: phone.replace('+', '') + '@c.us',\n    wahaUrl: $env.WAHA_API_URL,\n    wahaKey: $env.WAHA_API_KEY,\n  }\n}];"
+        "jsCode": "const data = $input.first().json;\nconst workflowName = data.workflow?.name ?? 'unknown workflow';\nconst executionId = data.execution?.id ?? null;\nconst lastNode = data.execution?.lastNodeExecuted ?? null;\nconst errorMsg = String(data.execution?.error?.message ?? 'unknown error');\nreturn [{\n  json: {\n    workflow: String(workflowName).slice(0, 200),\n    node: lastNode ? String(lastNode).slice(0, 200) : null,\n    error: errorMsg.slice(0, 2000),\n    execution_id: executionId ? String(executionId).slice(0, 64) : null,\n  }\n}];"
       },
       "name": "Format Error Message",
       "type": "n8n-nodes-base.code",
@@ -28,23 +28,23 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $json.wahaUrl }}/api/sendText",
+        "url": "={{ $env.FASTAPI_URL }}/api/v1/admin/ops/error-alert",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-Api-Key", "value": "={{ $json.wahaKey }}" },
+            { "name": "INGEST_API_KEY", "value": "={{ $env.INGEST_API_KEY }}" },
             { "name": "Content-Type", "value": "application/json" }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ chatId: $json.chatId, text: $json.text, session: 'default' }) }}",
+        "jsonBody": "={{ JSON.stringify({ workflow: $json.workflow, node: $json.node, error: $json.error, execution_id: $json.execution_id }) }}",
         "options": {
           "timeout": 30000,
           "retry": { "enabled": true, "maxTries": 2, "waitBetween": 1000 }
         }
       },
-      "name": "WhatsApp Operator",
+      "name": "Ops Error Alert",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [160, 160]
@@ -55,7 +55,7 @@
       "main": [[{ "node": "Format Error Message", "type": "main", "index": 0 }]]
     },
     "Format Error Message": {
-      "main": [[{ "node": "WhatsApp Operator", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Ops Error Alert", "type": "main", "index": 0 }]]
     }
   },
   "active": false

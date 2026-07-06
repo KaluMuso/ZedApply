@@ -62,3 +62,16 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 
 - **Effect:** pg_cron fallback `zedcv-downgrade-expired-subscriptions` at 03:00 UTC.
 - **Rollback:** `SELECT cron.unschedule('zedcv-downgrade-expired-subscriptions');`
+
+## Matching audit 2026-07-06 (AUDIT_2026_07_06_MATCHING.md)
+
+### 177_match_scoring_null_experience_and_location.sql (F2 + F3)
+
+- **Effect:** `compute_experience_score` returns neutral 0.75 (was 1.0) when the
+  job states no experience requirements; `match_jobs_for_user` v5 awards the
+  10 location points on case-insensitive containment (user location within job
+  location or vice versa) instead of exact string equality. Semantic ramp,
+  weights, floor 35, hidden-employer filter, signature all preserved from 166.
+- **Rollback:** new higher-numbered migration re-applying the 166
+  `match_jobs_for_user` body and the 060 `compute_experience_score` body
+  (both recorded verbatim in their files).
