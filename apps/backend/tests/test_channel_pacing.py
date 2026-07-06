@@ -8,6 +8,7 @@ from app.services import channel_pacing as cp
 class _Q:
     def __init__(self, data):
         self._data = data
+        self.in_calls = []
 
     def select(self, *a, **k):
         return self
@@ -16,6 +17,7 @@ class _Q:
         return self
 
     def in_(self, *a, **k):
+        self.in_calls.append(a)
         return self
 
     def gte(self, *a, **k):
@@ -61,6 +63,18 @@ def test_reserve_slot_clamps_to_now_when_last_is_old():
     )
     assert slot >= now - timedelta(seconds=1)
     assert slot <= now + timedelta(seconds=1)
+
+
+def test_reserve_slot_counts_only_deliverable_statuses():
+    """Failed/dead-lettered rows must not eat the daily cap (July 6 incident:
+    13k dead letters made the cap read as exhausted and blocked all posts)."""
+    supabase = _sb([])
+    q = supabase.table.return_value
+    cp.reserve_channel_slot(supabase, gap_minutes=20, daily_cap=12)
+    assert q.in_calls, "expected a status filter on the cap query"
+    col, values = q.in_calls[0]
+    assert col == "status"
+    assert set(values) == {"pending", "processing", "sent"}
 
 
 def test_reserve_slot_daily_cap_returns_none():

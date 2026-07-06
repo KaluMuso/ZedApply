@@ -257,7 +257,7 @@ async def publish_job_to_channels(
         supabase.table("jobs")
         .select(
             "id, title, company, location, closing_date, employment_type, "
-            "salary_min, salary_max, is_active, is_review_required"
+            "salary_min, salary_max, is_active, is_review_required, description"
         )
         .eq("id", job_id)
         .limit(1)
@@ -267,6 +267,9 @@ async def publish_job_to_channels(
         return {}
     job = res.data[0]
     if not job.get("is_active") or job.get("is_review_required"):
+        return {}
+    if len((job.get("description") or "").strip()) < 80:
+        # The job page the post links to would be effectively empty.
         return {}
 
     # Only render a branded card when a card-consuming channel (WA image /
@@ -355,14 +358,21 @@ async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
         target = (today + timedelta(days=days)).isoformat()
         rows = (
             supabase.table("jobs")
-            .select("id, title, company, closing_date")
+            .select("id, title, company, closing_date, description")
             .eq("is_active", True)
+            .eq("is_review_required", False)
             .eq("closing_date", target)
             .limit(50)
             .execute()
         )
         for job in rows.data or []:
             jid = str(job["id"])
+            # Never advertise a job we can't stand behind: review-gated rows are
+            # excluded above, and a near-empty description means the job page
+            # the post links to has nothing to show.
+            if len((job.get("description") or "").strip()) < 80:
+                skipped += 1
+                continue
             if await _already_published(supabase, jid, kind):
                 skipped += 1
                 continue

@@ -74,7 +74,17 @@ class TestDeadlineDedup:
     async def test_publishes_when_not_yet_sent(self):
         supabase = _supabase(
             {
-                "jobs": [{"id": "job-1", "title": "Nurse", "company": "MoH"}],
+                # Deadline alerts require a real description (>=80 chars) so the
+                # linked job page isn't empty.
+                "jobs": [
+                    {
+                        "id": "job-1",
+                        "title": "Nurse",
+                        "company": "MoH",
+                        "description": "Registered nurse position at the Ministry of Health. "
+                        "Provide patient care, administer treatments, keep records.",
+                    }
+                ],
                 "channel_publish_log": [],  # nothing sent yet
             }
         )
@@ -89,6 +99,26 @@ class TestDeadlineDedup:
         # publish_kind carries the offset so each day dedups independently.
         assert mock_pub.await_args.kwargs["publish_kind"] == "deadline_4d"
         assert result["sent"] == 1
+
+    @pytest.mark.asyncio
+    async def test_skips_job_without_description(self):
+        """A near-empty job page must never be advertised (July 6: an empty
+        review-gated 'ACCOUNTS CLERK' scrape got posted to Facebook)."""
+        supabase = _supabase(
+            {
+                "jobs": [{"id": "job-thin", "title": "Clerk", "company": "X", "description": ""}],
+                "channel_publish_log": [],
+            }
+        )
+        with patch.object(cp, "get_settings", return_value=_settings("4")), patch.object(
+            cp,
+            "publish_text_to_channels",
+            new_callable=AsyncMock,
+        ) as mock_pub:
+            result = await cp.publish_deadline_reminders(supabase)
+        mock_pub.assert_not_awaited()
+        assert result["sent"] == 0
+        assert result["skipped"] >= 1
 
 
 class TestDeadlineOffsets:

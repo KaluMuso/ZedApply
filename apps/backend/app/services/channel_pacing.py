@@ -60,6 +60,9 @@ def reserve_channel_slot(
             supabase.table("notification_queue")
             .select("next_attempt_at")
             .eq("message_type", _CHANNEL_PUBLISH)
+            # Only rows that did or will deliver count toward the cap —
+            # failed/dead-lettered rows must not eat the day's budget.
+            .in_("status", ["pending", "processing", "sent"])
             .gte("next_attempt_at", start.isoformat())
             .execute()
         )
