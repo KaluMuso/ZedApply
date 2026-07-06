@@ -227,6 +227,14 @@ class Settings(BaseSettings):
     channel_post_min_gap_minutes: int = 20
     channel_post_daily_cap: int = 12
 
+    # Social card themes v2: render the local Pillow cards on the dark
+    # palette variant by default. Per-call `dark=` overrides still win.
+    social_card_dark_mode: bool = False
+
+    # n8n health probe for the admin Service health tiles. Docker-compose
+    # DNS name by default; override when n8n runs elsewhere.
+    n8n_health_url: str = "http://n8n:5678/healthz"
+
     # Social asset generation integrations (admin > social postings).
     # All optional: when unset the integrations report disabled and the
     # admin UI shows a "configure key" state instead of erroring.

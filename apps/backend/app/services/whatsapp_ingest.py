@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from app.api.v1.jobs import _build_aggregator_blacklist, _ingest_one_job
 from app.core.config import get_settings
 from app.schemas.jobs import JobCreate
+from app.services.apply_email_guard import validate_extracted_apply_email
 from app.services.job_splitter import split_classification_to_jobs
 from app.services.whatsapp_classifier import WhatsappJobClassification
 from app.services.whatsapp_scraper import whatsapp_source_for_channel
@@ -80,6 +81,17 @@ async def ingest_whatsapp_classification(
 
     if _job_exists_by_whatsapp_id(supabase, message_id):
         return {"status": "duplicate_message_id"}
+
+    # Accuracy guard: the classifier's apply_email must literally appear in
+    # the message (or its OCR text) — hallucinated addresses are dropped.
+    source_text = "\n".join(
+        t for t in (message_body or "", ocr_source_text or "") if t.strip()
+    )
+    extracted.apply_email = validate_extracted_apply_email(
+        extracted.apply_email,
+        source_text,
+        context=f"whatsapp_ingest message={message_id}",
+    )
 
     try:
         base_job = classification_to_job_create(

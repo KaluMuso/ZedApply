@@ -884,6 +884,30 @@ export interface AdminBillingHealth {
   checked_at: string;
 }
 
+/** One probe result inside GET /admin/automation/status `services`. */
+export interface AdminServiceCheck {
+  ok: boolean;
+  latency_ms?: number;
+  error?: string;
+}
+
+export interface AdminServicesHealth {
+  n8n: AdminServiceCheck;
+  waha: AdminServiceCheck;
+  supabase: AdminServiceCheck;
+}
+
+/**
+ * Subset of GET /admin/automation/status the Overview tab consumes.
+ * The endpoint returns more (catalog, delivery stats); type only what
+ * the dashboard reads so the backend can evolve the rest freely.
+ */
+export interface AdminAutomationStatus {
+  generated_at: string;
+  overall_status?: string | null;
+  services?: AdminServicesHealth;
+}
+
 export interface AdminPaymentList {
   payments: AdminPaymentRow[];
   total: number;
@@ -1463,6 +1487,8 @@ export const admin = {
     }),
   billingHealth: (token: string) =>
     apiFetch<AdminBillingHealth>("/admin/billing/health", { token }),
+  automationStatus: (token: string) =>
+    apiFetch<AdminAutomationStatus>("/admin/automation/status", { token }),
   matches: (
     token: string,
     params?: { page?: number; per_page?: number; min_score?: number }

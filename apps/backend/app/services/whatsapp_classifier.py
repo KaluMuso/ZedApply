@@ -122,6 +122,7 @@ If unsure, lean toward is_job=false to keep the platform clean.
 - is_multi_job=true when the message lists 2+ distinct roles.
 - Zambian context: MTN, Airtel, ZANACO, ZESCO, Lusaka, Kitwe are normal.
 - apply_url must be http(s). WhatsApp chat links are NOT apply URLs. Do NOT extract literal phrases like 'fill out this form' or 'click here to apply' as URLs. Only extract the actual HTTP(s) link.
+- apply_email must be copied EXACTLY from the advert text. If no application email is explicitly present, return null — never guess or construct one.
 - Do not invent salary or requirements; omit when not stated.
 - skills: lowercase short tokens (e.g. python, django).
 - description must be >= 20 chars when is_job=true."""
