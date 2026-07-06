@@ -200,6 +200,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("Quota card", () => {
@@ -257,6 +258,46 @@ describe("Quota card", () => {
     renderWithProviders(<MatchesPageClient />);
     expect(await screen.findByText("10", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText(/Unlimited/)).toBeInTheDocument();
+  });
+
+  it("does not mix legacy cached match list with subscription quota", async () => {
+    sessionStorage.setItem(
+      "zedapply_matches_cache_v3",
+      JSON.stringify({
+        matches: Array.from({ length: 6 }, (_, i) => ({
+          ...MATCH_OBJ,
+          id: `m${i}`,
+          job: { ...MATCH_OBJ.job, title: `Role ${i}` },
+        })),
+      }),
+    );
+    server.use(
+      http.get(`${API}/matches`, () =>
+        HttpResponse.json({
+          matches: [MATCH_OBJ],
+          matches_used: 3,
+          remaining_quota: 99996,
+          matches_limit: 99999,
+          matches_unlimited: true,
+        }),
+      ),
+      http.get(`${API}/subscription`, () =>
+        HttpResponse.json({
+          tier: "super_standard",
+          matches_used: 3,
+          matches_limit: 99999,
+          matches_unlimited: true,
+          remaining_quota: 99996,
+        }),
+      ),
+    );
+    renderWithProviders(<MatchesPageClient />);
+    await waitFor(() => {
+      expect(screen.getByText("3")).toBeInTheDocument();
+      expect(screen.getByText(/Unlimited/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Role 5")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Engineer").length).toBe(1);
   });
 });
 
