@@ -1,0 +1,173 @@
+"""Shared chrome for the Pillow card renderers: header band, glassy
+gradient border, and the company-logo slot (themes v2).
+
+Kept separate from job_card_renderer so both it and social_cards can use
+the same drawing primitives without circular imports. Font loading stays
+in job_card_renderer; callers pass their ``_font`` helper in.
+"""
+from __future__ import annotations
+
+import logging
+from io import BytesIO
+from typing import Any, Callable
+
+import httpx
+from PIL import Image, ImageDraw, ImageFont
+
+from app.services.card_themes import RGB, CardTheme
+
+logger = logging.getLogger(__name__)
+
+FontLoader = Callable[[bool, int], ImageFont.FreeTypeFont]
+
+_LOGO_TIMEOUT = 5.0
+_FRAME_INSET = 24
+_FRAME_WIDTH = 5
+_FRAME_RADIUS = 36
+
+
+def _lighten(color: RGB, t: float = 0.55) -> RGB:
+    return tuple(int(round(c + (255 - c) * t)) for c in color)  # type: ignore[return-value]
+
+
+def apply_glass_frame(img: Image.Image, theme: CardTheme, *, band_h: int = 178) -> Image.Image:
+    """Layer the glassy chrome onto a rendered background.
+
+    Two elements: a slightly lighter translucent rounded panel behind the
+    content area (the "glass" sheet), and a rounded-rect border stroked
+    with a vertical gradient from the accent colour down to a lighter,
+    near-transparent accent. Returns a new RGB image; draw content on it.
+    """
+    size = img.size[0]
+    base = img.convert("RGBA")
+
+    # Glass sheet behind the content column (below the header band).
+    overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    sheet_alpha = 14 if theme.dark else 26
+    pad = _FRAME_INSET + _FRAME_WIDTH + 8
+    odraw.rounded_rectangle(
+        (pad, band_h + 18, size - pad, size - pad),
+        radius=_FRAME_RADIUS - 8,
+        fill=(255, 255, 255, sheet_alpha),
+    )
+    base = Image.alpha_composite(base, overlay)
+
+    # Vertical gradient (accent -> lighter accent, fading out) clipped to a
+    # rounded-rectangle outline mask.
+    top = (*theme.accent, 210)
+    bottom = (*_lighten(theme.accent), 40)
+    grad = Image.new("RGBA", (1, size))
+    for y in range(size):
+        t = y / max(1, size - 1)
+        grad.putpixel(
+            (0, y),
+            tuple(int(round(top[i] + (bottom[i] - top[i]) * t)) for i in range(4)),
+        )
+    grad = grad.resize((size, size))
+    mask = Image.new("L", base.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (_FRAME_INSET, _FRAME_INSET, size - _FRAME_INSET, size - _FRAME_INSET),
+        radius=_FRAME_RADIUS,
+        outline=255,
+        width=_FRAME_WIDTH,
+    )
+    border = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    border.paste(grad, (0, 0), mask)
+    base = Image.alpha_composite(base, border)
+    return base.convert("RGB")
+
+
+def draw_header_band(
+    img: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    theme: CardTheme,
+    font: FontLoader,
+    *,
+    logo: Image.Image | None = None,
+    subline: str = "zedapply.com",
+    subline_bold: bool = False,
+    band_h: int = 178,
+) -> None:
+    """Header band: theme fill + decorative discs + logo slot top-left.
+
+    With a company logo: white chip with the logo, brand name + subline
+    stacked to its right. Without: ZedApply wordmark (accent "Z" disc +
+    name) top-left with the subline beneath — never centered.
+    """
+    size = img.size[0]
+    left = 72
+    draw.rectangle((0, 0, size, band_h), fill=theme.band)
+    draw.ellipse((size - 150, -120, size + 130, 140), fill=theme.band_soft)
+    draw.ellipse((size - 92, 62, size - 12, 142), fill=theme.accent)
+
+    if logo is not None:
+        chip = 88
+        top = 34
+        draw.rounded_rectangle(
+            (left, top, left + chip, top + chip), radius=18, fill=(255, 255, 255)
+        )
+        fitted = logo.copy()
+        fitted.thumbnail((chip - 16, chip - 16))
+        img.paste(
+            fitted,
+            (left + (chip - fitted.width) // 2, top + (chip - fitted.height) // 2),
+            fitted,
+        )
+        tx = left + chip + 22
+        draw.text((tx, 42), "ZedApply", font=font(True, 32), fill=theme.on_accent)
+        draw.text((tx, 86), subline, font=font(subline_bold, 25), fill=theme.on_band)
+        return
+
+    disc = 52
+    dy = 52
+    draw.ellipse((left, dy, left + disc, dy + disc), fill=theme.accent)
+    z_font = font(True, 30)
+    zw = draw.textlength("Z", font=z_font)
+    draw.text((left + (disc - zw) / 2, dy + 8), "Z", font=z_font, fill=theme.on_accent)
+    draw.text((left + disc + 16, dy + 1), "ZedApply", font=font(True, 44),
+              fill=theme.on_accent)
+    draw.text((left, 118), subline, font=font(subline_bold, 26), fill=theme.on_band)
+
+
+def load_logo_image(data: bytes) -> Image.Image | None:
+    """Decode logo bytes to RGBA; None when Pillow can't parse them."""
+    try:
+        logo = Image.open(BytesIO(data))
+        logo.load()
+        return logo.convert("RGBA")
+    except Exception:  # noqa: BLE001 — any undecodable payload means "no logo"
+        return None
+
+
+async def fetch_company_logo(supabase: Any, company: str | None) -> Image.Image | None:
+    """Best-effort company logo: companies.logo_url via ilike name match.
+
+    Never raises — any lookup/download/decode failure returns None so the
+    renderer falls back to the ZedApply wordmark.
+    """
+    name = (company or "").strip()
+    if not name:
+        return None
+    try:
+        res = (
+            supabase.table("companies")
+            .select("logo_url")
+            .ilike("name", name)
+            .limit(1)
+            .execute()
+        )
+        rows = getattr(res, "data", None)
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return None
+        logo_url = str(rows[0].get("logo_url") or "").strip()
+        if not logo_url.lower().startswith(("http://", "https://")):
+            return None
+        async with httpx.AsyncClient(timeout=_LOGO_TIMEOUT, follow_redirects=True) as client:
+            resp = await client.get(logo_url)
+        if resp.status_code != 200:
+            return None
+        return load_logo_image(resp.content)
+    except Exception as exc:  # noqa: BLE001 — logo is decorative, never fatal
+        logger.info("company logo fetch skipped for %r: %s", name, exc)
+        return None

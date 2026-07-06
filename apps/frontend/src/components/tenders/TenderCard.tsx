@@ -7,7 +7,8 @@ import {
   AuthenticityBadge,
   ClosingCountdownPill,
 } from "@/components/tenders/tenderBadges";
-import { type TenderListItem, formatRange } from "@/lib/tenders-api";
+import { type TenderListItem, daysUntil, formatRange } from "@/lib/tenders-api";
+import { cn } from "@/lib/utils";
 
 interface TenderCardProps {
   tender: TenderListItem;
@@ -18,10 +19,20 @@ interface TenderCardProps {
   inline?: boolean;
 }
 
+/** True when the closing date is in the past (unknown dates count as open). */
+export function isTenderClosed(tender: Pick<TenderListItem, "closing_date">): boolean {
+  const d = daysUntil(tender.closing_date);
+  return d != null && d < 0;
+}
+
 export default function TenderCard({ tender, inline = false }: TenderCardProps) {
   // Estimated value range — show only when at least one bound exists.
   const hasValueRange =
     tender.estimated_value_min_ngwee != null || tender.estimated_value_max_ngwee != null;
+
+  // Past closing date: grey the card out. The closed state is also conveyed
+  // in text by the "Closed" countdown pill — never by colour/opacity alone.
+  const closed = isTenderClosed(tender);
 
   const body = (
     <div className="flex flex-col gap-3 p-5 sm:p-6">
@@ -31,7 +42,12 @@ export default function TenderCard({ tender, inline = false }: TenderCardProps) 
           {/* Initials avatar mirrors JobCard's company anchor. */}
           <Avatar name={tender.procuring_entity || "ZC"} size={40} />
           <div className="min-w-0">
-            <h3 className="text-base sm:text-lg font-semibold text-foreground leading-tight line-clamp-2">
+            <h3
+              className={cn(
+                "text-base sm:text-lg font-semibold leading-tight line-clamp-2",
+                closed ? "text-muted-foreground" : "text-foreground",
+              )}
+            >
               {tender.title}
             </h3>
             <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
@@ -65,7 +81,12 @@ export default function TenderCard({ tender, inline = false }: TenderCardProps) 
 
       {/* Footer row: estimated value */}
       {hasValueRange ? (
-        <div className="text-xs sm:text-sm text-foreground/80">
+        <div
+          className={cn(
+            "text-xs sm:text-sm",
+            closed ? "text-muted-foreground" : "text-foreground/80",
+          )}
+        >
           <span className="text-muted-foreground">Estimated value: </span>
           <span className="font-medium">
             {formatRange(tender.estimated_value_min_ngwee, tender.estimated_value_max_ngwee)}
@@ -76,13 +97,24 @@ export default function TenderCard({ tender, inline = false }: TenderCardProps) 
   );
 
   if (inline) {
-    return <div className="rounded-xl border bg-card">{body}</div>;
+    return (
+      <div
+        className={cn("rounded-xl border bg-card", closed && "opacity-60")}
+        data-testid="tender-card"
+      >
+        {body}
+      </div>
+    );
   }
 
   return (
     <Link
       href={`/tenders/${tender.id}`}
-      className="block rounded-xl border bg-card transition hover:border-foreground/20 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "block rounded-xl border bg-card transition hover:border-foreground/20 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        closed && "opacity-60",
+      )}
+      data-testid="tender-card"
     >
       {body}
     </Link>

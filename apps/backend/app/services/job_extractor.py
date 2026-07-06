@@ -188,6 +188,7 @@ Rules:
   - If the message contains MULTIPLE jobs, extract the FIRST one only and set confidence in 50-70 range so the caller can decide.
   - apply_url must start with http:// or https://. Channel/chat links like https://chat.whatsapp.com/... are NOT apply URLs — set apply_url to null.
   - Phone numbers are NOT apply_email.
+  - apply_email must be copied EXACTLY from the advert text. If no application email is explicitly present, return null — never guess or construct one.
   - For ALL the new structured fields (employment_type, work_arrangement, benefits, tools_tech_stack, application_instructions, reporting_structure, manages_others, interview_process, success_metrics, company_description, reference_number, currency, pay_frequency, bonus_structure, equity_offered, salary_text): emit null/empty when the message DOES NOT explicitly state the information. DO NOT invent or guess. Better to omit than to fabricate.
   - For salary: if the message gives a numeric salary, put the raw string in salary_text and leave it to downstream parsing. Do not attempt currency conversion or unit splits yourself.
   - Zambian context: ZICA, UNZA, CBU, ZRA, ZESCO, ZANACO, MTN, Airtel are legitimate entities, not noise. Professional bodies (EIZ, LAZ, HPCZ) are also valid.

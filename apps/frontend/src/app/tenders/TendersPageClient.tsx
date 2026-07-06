@@ -6,7 +6,7 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { FileSearch, ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { authPath } from "@/lib/auth-paths";
-import TenderCard from "@/components/tenders/TenderCard";
+import TenderCard, { isTenderClosed } from "@/components/tenders/TenderCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Pagination } from "@/components/ui/Pagination";
 import {
@@ -65,6 +65,17 @@ export default function TendersPageClient() {
   const activeFilterCount = useMemo(
     () => countActiveFilters({ q, sector, province, authStatus, closingWithin }),
     [q, sector, province, authStatus, closingWithin],
+  );
+
+  // Closed tenders sink below open ones within the page. Client-side only —
+  // the server query/order is untouched; sort() is stable so the backend
+  // ordering is preserved inside each group.
+  const sortedItems = useMemo(
+    () =>
+      [...items].sort(
+        (a, b) => Number(isTenderClosed(a)) - Number(isTenderClosed(b)),
+      ),
+    [items],
   );
 
   const syncUrl = useCallback(() => {
@@ -261,7 +272,7 @@ export default function TendersPageClient() {
         />
       ) : (
         <div className="grid gap-3">
-          {items.map((t) => (
+          {sortedItems.map((t) => (
             <TenderCard key={t.id} tender={t} />
           ))}
         </div>

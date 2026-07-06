@@ -16,6 +16,7 @@ from openai import APIStatusError, OpenAI
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.lib.llm_json import repair_llm_json
+from app.services.apply_email_guard import validate_extracted_apply_email
 from app.services.deep_link_parsers.base import sanitize_listing_source_url
 from app.services.job_activation import (
     apply_review_state_to_row,
@@ -120,7 +121,8 @@ return them as separate items. Each item must include:
 - skills_required (array of named technical/professional skills — at minimum 5
   if the description supports it; max 15)
 - apply_url (real employer URL if visible; null if only an aggregator URL)
-- apply_email
+- apply_email (must be copied EXACTLY from the advert text. If no application
+  email is explicitly present, return null — never guess or construct one)
 - contact_phone (Zambian E.164 format only: +260[95|96|97|76|77|75]XXXXXXX
   or +260 211 XXXXXX landline; otherwise null)
 - closing_date (ISO date)
@@ -300,6 +302,16 @@ def _deep_enrich_prompt(page_text: str) -> str:
         "Extract job posting(s) from this page text:\n\n"
         f"{page_text[:12000]}"
     )
+
+
+def _sanitize_role_apply_emails(
+    roles: list[DeepEnrichRole], page_text: str, job_id: str
+) -> None:
+    """Drop any LLM apply_email that doesn't literally appear in the page text."""
+    for role in roles:
+        role.apply_email = validate_extracted_apply_email(
+            role.apply_email, page_text, context=f"deep_enrich job={job_id}"
+        )
 
 
 def _roles_from_enrich_payload(parsed: dict[str, Any] | list[Any]) -> list[DeepEnrichRole]:
@@ -703,6 +715,10 @@ async def enrich_job_deep(
             detail=detail,
         )
         return _job_result(row, "failed", detail=detail)
+
+    # Accuracy guard: apply_email must literally appear in the fetched page
+    # text; a hallucinated address is dropped (and logged) before ingest.
+    _sanitize_role_apply_emails(roles, page_text, job_id)
 
     if not roles:
         now = datetime.now(timezone.utc).isoformat()
