@@ -1202,6 +1202,7 @@ async def _ingest_one_job(
             admin_published=job_data.get("admin_published"),
             description=job_data.get("description") or job.description,
             skills_count=len(skills_required),
+            title=job_data.get("title"),
         )
         apply_review_state_to_row(job_data, review)
         apply_contact_activation(job_data)

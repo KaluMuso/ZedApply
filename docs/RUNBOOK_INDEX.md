@@ -144,6 +144,7 @@ Replaces manual Supabase SQL on `users` + `matches`. Apply migrations **097** (d
 | [admin_alerts.md](admin_alerts.md) | Review queue → WhatsApp cron |
 | [SENTRY_ALERTS.md](SENTRY_ALERTS.md) | Sentry webhook → n8n → WAHA |
 | [whatsapp_scraping.md](whatsapp_scraping.md) | Channel scraper webhook |
+| [runbooks/n8n_postgres_migration.md](runbooks/n8n_postgres_migration.md) | Move n8n's own DB from SQLite volume → Supabase `n8n` schema (export/import + rollback) |
 
 **Ingest key rotation (summary):** generate new `INGEST_API_KEY` → update OCI `apps/backend/.env` + n8n workflow env → remove hardcoded keys from Job Scraper node → `force-recreate` backend. Details: [infra/n8n/README.md § Secret rotation](../infra/n8n/README.md).
 

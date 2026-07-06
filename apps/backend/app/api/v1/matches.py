@@ -47,6 +47,7 @@ from app.services.batch_matching import (
 )
 from app.schemas.jobs import Job
 from app.services.matching import (
+    _MATCH_ACTIVE_STATUSES,
     apply_preferences_to_match,
     backfill_match_credits,
     check_match_quota,
@@ -296,6 +297,9 @@ async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
         supabase.table("matches")
         .select("job_id, score, matched_skills, credited_at, jobs(title, company, company_id, apply_url, source_url, companies(slug))")
         .eq("user_id", user["id"])
+        # Exclude dismissed rows — a user who hid a match must not be
+        # re-notified about it via WhatsApp/email digests.
+        .in_("status", list(_MATCH_ACTIVE_STATUSES))
         .gte("credited_at", lookback_start.isoformat())
         .order("score", desc=True)
         .limit(10)
@@ -881,6 +885,8 @@ async def _run_matching_task(user_id: str, cv_id: str, supabase):
                     "job_id, score, matched_skills, jobs(title, company, company_id, apply_url, source_url, companies(slug))"
                 )
                 .eq("user_id", user_id)
+                # Never re-surface dismissed matches in digests.
+                .in_("status", list(_MATCH_ACTIVE_STATUSES))
                 .not_.is_("credited_at", "null")
                 .order("score", desc=True)
                 .limit(5)

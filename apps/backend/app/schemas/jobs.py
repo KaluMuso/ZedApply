@@ -450,6 +450,10 @@ class Job(BaseModel):
     visibility_status: Optional[
         Literal["open", "recently_closed", "archived"]
     ] = None
+    # Public social-cards bucket URL of the rendered branded card
+    # (migration 176). The frontend serves it as the page's og:image so
+    # WhatsApp/Facebook link previews show the branded design.
+    social_card_url: Optional[str] = None
 
     # ── task #60: richer job ad shape (response) ──────────────────────
     # All optional + null-safe so legacy rows (pre-migration 016) still

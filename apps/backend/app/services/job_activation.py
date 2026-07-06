@@ -48,17 +48,36 @@ def _has_apply_path(
 # apply path) but land in the admin review queue instead of sailing through.
 MIN_SKILLS_COUNT = 3
 QUALITY_REVIEW_REASONS: frozenset[str] = frozenset(
-    {"thin_content", "insufficient_skills"}
+    {"thin_content", "insufficient_skills", "tender_notice"}
 )
+
+# Procurement notices scraped from job boards pollute matching (a "Tender for
+# Construction of a Classroom Block" is not a job). They belong in the tenders
+# pipeline, so review-gate anything whose title reads like one.
+_TENDER_TITLE_RE = re.compile(
+    r"^(re-?advertised[:\s-]*)?"
+    r"(invitation to tender|tender\s+(for|no\.?|notice|ref)|"
+    r"request for (proposal|quotation)|rfp\b|rfq\b|"
+    r"expression of interest|eoi\b|supplier registration|"
+    r"consultancy.*database registration|supply and delivery)",
+    re.IGNORECASE,
+)
+
+
+def looks_like_tender_notice(title: str | None) -> bool:
+    return bool(title and _TENDER_TITLE_RE.search(title.strip()))
 
 
 def _quality_reasons(
     description: str | None,
     skills_count: int | None,
+    title: str | None = None,
 ) -> list[str]:
     from app.services.job_quality import THIN_DESCRIPTION_THRESHOLD
 
     reasons: list[str] = []
+    if looks_like_tender_notice(title):
+        reasons.append("tender_notice")
     if description is not None and len(description.strip()) < THIN_DESCRIPTION_THRESHOLD:
         reasons.append("thin_content")
     if skills_count is not None and skills_count < MIN_SKILLS_COUNT:
@@ -77,6 +96,7 @@ def compute_review_state(
     admin_published: bool | None = None,
     description: str | None = None,
     skills_count: int | None = None,
+    title: str | None = None,
 ) -> ReviewState:
     """Apply Track 4e visibility rules for ingest and admin promote.
 
@@ -98,7 +118,7 @@ def compute_review_state(
         reasons.append("no_apply_path")
     if not has_deadline:
         reasons.append("no_deadline")
-    quality = _quality_reasons(description, skills_count)
+    quality = _quality_reasons(description, skills_count, title)
 
     if not reasons and not quality:
         return ReviewState()

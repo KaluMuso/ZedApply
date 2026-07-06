@@ -50,9 +50,25 @@ def test_reserve_slot_staggers_gap_after_last():
     now = datetime.now(timezone.utc)
     last = now + timedelta(minutes=5)  # a post already scheduled ahead
     slot = cp.reserve_channel_slot(
-        _sb([{"next_attempt_at": last.isoformat()}]), gap_minutes=20, daily_cap=12
+        _sb([{"next_attempt_at": last.isoformat()}]),
+        gap_minutes=20,
+        daily_cap=12,
+        jitter_minutes=0,
     )
     assert slot == last + timedelta(minutes=20)
+
+
+def test_reserve_slot_jitter_stays_within_range():
+    now = datetime.now(timezone.utc)
+    last = now + timedelta(minutes=5)
+    for _ in range(10):
+        slot = cp.reserve_channel_slot(
+            _sb([{"next_attempt_at": last.isoformat()}]),
+            gap_minutes=20,
+            daily_cap=12,
+            jitter_minutes=10,
+        )
+        assert last + timedelta(minutes=20) <= slot <= last + timedelta(minutes=30)
 
 
 def test_reserve_slot_clamps_to_now_when_last_is_old():

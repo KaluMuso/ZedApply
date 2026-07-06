@@ -27,6 +27,10 @@ google-auth>=2.29.0,<3.0.0
 python-docx==1.1.2
 PyPDF2==3.0.1
 Pillow==10.3.0
+# QR tiles on the branded social cards (deep-link to the job page,
+# bottom-right corner). Pure-Python; the [pil] extra renders straight to
+# Pillow images. The renderer degrades gracefully if the import fails.
+qrcode[pil]>=7.4,<8.0
 # Image-scanned PDF OCR fallback: rasterize pages then Gemini vision.
 pdf2image>=1.17.0,<2.0.0
 pydantic==2.7.4

@@ -2,13 +2,15 @@
 
   * countdown card  — "closing in N days" urgency card for deadline posts
   * multi-job card  — a carousel-style list of several jobs (top/closing roundup)
+  * salary card     — salary-range-as-hero variant for jobs with pay data
 
-Both render 1080x1080 PNGs with the bundled DejaVu fonts and upload to the
+All render 1080x1080 PNGs with the bundled DejaVu fonts and upload to the
 public ``social-cards`` bucket, returning the same {status, design_id,
 design_url, provider} shape as job_card_renderer.render_job_card_local.
 
 Themes v2: palettes come from card_themes (sector accents + dark variant),
-header band + glassy border from card_chrome.
+header band + glassy border from card_chrome, text/upload helpers from
+card_primitives.
 """
 from __future__ import annotations
 
@@ -21,8 +23,9 @@ from PIL import Image, ImageDraw
 from supabase import Client
 
 from app.services.card_chrome import apply_glass_frame, draw_header_band
+from app.services.card_primitives import _font, _upload, _wrap
 from app.services.card_themes import CardTheme, resolve_card_theme
-from app.services.job_card_renderer import _SIZE, _font, _upload, _wrap
+from app.services.job_card_renderer import _SIZE
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +165,92 @@ def _render_multi_png(
 
     _cta_button(draw, "See all  →  zedapply.com/jobs", theme)
     return _save(img)
+
+
+def _render_salary_png(fields: dict[str, str], theme: CardTheme | None = None) -> bytes:
+    """Salary-highlight variant: the pay range is the hero element."""
+    salary = (fields.get("salary") or "").strip()
+    if not salary:
+        raise ValueError("salary text required for the salary-highlight card")
+    theme = theme or resolve_card_theme(fields)
+    img, draw = _new_card(theme, "SALARY SPOTLIGHT")
+
+    left, right = 72, _SIZE - 72
+    width = right - left
+
+    def _centered(text: str, font: Any, y: int, fill: tuple[int, int, int]) -> None:
+        tw = draw.textlength(text, font=font)
+        draw.text(((_SIZE - tw) / 2, y), text, font=font, fill=fill)
+
+    # Muted eyebrow above the hero so the number reads as compensation.
+    y = 268
+    _centered("PAYING", _font(True, 30), y, theme.muted)
+    y += 66
+
+    # Hero salary — auto-sized down until the WHOLE string fits on at most
+    # 2 centered lines (a trailing ellipsis means _wrap had to truncate,
+    # so keep stepping down; "K25,000 /…" would misstate the pay).
+    for pt in (104, 92, 80, 68, 56):
+        hero_font = _font(True, pt)
+        hero_lines = _wrap(draw, salary, hero_font, width, 2)
+        if hero_lines and not hero_lines[-1].endswith("…"):
+            break
+    for line in hero_lines:
+        _centered(line, hero_font, y, theme.accent)
+        y += int(pt * 1.12)
+    y += 20
+    draw.rounded_rectangle(((_SIZE - 96) / 2, y, (_SIZE + 96) / 2, y + 8),
+                           radius=4, fill=theme.accent)
+    y += 48
+
+    # Title + company, smaller and centered below the hero.
+    title = (fields.get("title") or "Opportunity").strip()
+    for pt in (52, 46, 40):
+        title_font = _font(True, pt)
+        title_lines = _wrap(draw, title, title_font, width, 2)
+        if len(title_lines) <= 2:
+            break
+    for line in title_lines:
+        _centered(line, title_font, y, theme.title)
+        y += int(pt * 1.12)
+    y += 10
+    company = (fields.get("company") or "").strip()
+    if company:
+        for line in _wrap(draw, company, _font(True, 36), width, 1):
+            _centered(line, _font(True, 36), y, theme.accent_dark)
+        y += 54
+    sub_bits = [b for b in (
+        (fields.get("location") or "").strip(),
+        f"Closes {fields['deadline'].strip()}" if (fields.get("deadline") or "").strip() else "",
+    ) if b]
+    if sub_bits:
+        _centered("  ·  ".join(sub_bits), _font(False, 30), y, theme.muted)
+
+    _cta_button(draw, "Apply now  →  zedapply.com", theme)
+    return _save(img)
+
+
+async def render_salary_card_local(
+    fields: dict[str, str],
+    supabase: Client,
+    slug: str = "salary",
+    *,
+    dark: bool | None = None,
+) -> dict[str, Any]:
+    """Render + upload the salary-highlight card.
+
+    Only meaningful when the job has salary data — callers should pass a
+    formatted ``salary`` string (e.g. "K18,000 – K25,000 / month") built
+    from salary_min/salary_max; a missing salary raises ValueError.
+    """
+    try:
+        theme = resolve_card_theme(fields, dark=dark)
+        png = await run_in_threadpool(_render_salary_png, fields, theme)
+        path, url = await run_in_threadpool(_upload, png, supabase, slug)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("salary card render failed: %s", exc, exc_info=True)
+        raise ValueError(f"Salary card render failed: {exc}") from exc
+    return {"status": "success", "design_id": path, "design_url": url, "provider": "local"}
 
 
 async def render_countdown_card(

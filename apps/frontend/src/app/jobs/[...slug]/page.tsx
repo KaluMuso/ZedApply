@@ -6,8 +6,9 @@ import type { Job } from "@/lib/api";
 import { SeoHubShell } from "@/components/seo/SeoHubShell";
 import { Icon } from "@/components/ui/Icon";
 import { formatSalary } from "@/components/jobs/jobDetailFormatters";
-import { buildJobPostingJsonLd, cleanForJobSchema } from "@/lib/job-posting-jsonld";
+import { buildJobPostingJsonLd } from "@/lib/job-posting-jsonld";
 import { isJobIdSlug } from "@/lib/job-slug";
+import { buildMetaDescription } from "@/lib/seo/metaDescription";
 import {
   buildLocationIndustryCombos,
   getLocationIndustryCombo,
@@ -67,9 +68,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       return { title: "Job not found", robots: { index: false, follow: false } };
     }
     const pageTitle = `${job.title}${job.company ? ` at ${job.company}` : ""}`;
+    // buildMetaDescription strips scraper markdown ("## Overview",
+    // "**bold**") that WhatsApp previews were rendering verbatim.
     const description =
-      cleanForJobSchema(job.description, 200) || jobMetaDescription(job);
+      buildMetaDescription(job.description) || jobMetaDescription(job);
     const url = `${SITE_URL}/jobs/${job.id}`;
+    // Prefer the pre-rendered branded card (backend uploads it to the
+    // public social-cards bucket and persists the URL on the job row) —
+    // WhatsApp/Facebook then preview the same design the channels post.
+    // Fall back to the dynamic OG endpoint for jobs without a card yet.
+    const ogImage = job.social_card_url
+      ? { url: job.social_card_url, width: 1080, height: 1080 }
+      : { url: jobOgImageUrl(job.id), width: 1200, height: 630 };
     return {
       title: pageTitle,
       description,
@@ -80,13 +90,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title: pageTitle,
         description,
         siteName: "ZedApply",
-        images: [{ url: jobOgImageUrl(job.id), width: 1200, height: 630 }],
+        images: [ogImage],
       },
       twitter: {
         card: "summary_large_image",
         title: pageTitle,
         description,
-        images: [jobOgImageUrl(job.id)],
+        images: [ogImage.url],
       },
     };
   }

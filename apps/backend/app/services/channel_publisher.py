@@ -11,6 +11,7 @@ from supabase import Client
 from app.core.config import get_settings
 from app.services.automation_metrics import record_automation_failure, record_automation_success
 from app.services.channel_pacing import social_gate_ok
+from app.services.job_social_card import format_kwacha, get_or_render_job_card
 from app.services.social_graph_publisher import (
     facebook_enabled,
     instagram_enabled,
@@ -40,12 +41,6 @@ def _wants_card_image() -> bool:
     return bool(wa_image) or facebook_enabled() or instagram_enabled()
 
 
-def _format_kwacha(ngwee: int | None) -> str:
-    if not ngwee:
-        return ""
-    return f"K{ngwee // 100:,}"
-
-
 def format_new_job_channel_post(job: dict[str, Any]) -> str:
     """Platform-specific copy for WhatsApp Channel new-job posts."""
     title = job.get("title") or "New role"
@@ -57,9 +52,9 @@ def format_new_job_channel_post(job: dict[str, Any]) -> str:
     category = emp.replace("_", " ").title() if emp else "Job"
     salary_bits: list[str] = []
     if job.get("salary_min"):
-        salary_bits.append(_format_kwacha(int(job["salary_min"])))
+        salary_bits.append(format_kwacha(int(job["salary_min"])))
     if job.get("salary_max"):
-        salary_bits.append(_format_kwacha(int(job["salary_max"])))
+        salary_bits.append(format_kwacha(int(job["salary_max"])))
     salary = " – ".join(salary_bits) if salary_bits else ""
 
     lines = [
@@ -257,7 +252,8 @@ async def publish_job_to_channels(
         supabase.table("jobs")
         .select(
             "id, title, company, location, closing_date, employment_type, "
-            "salary_min, salary_max, is_active, is_review_required, description"
+            "salary_min, salary_max, is_active, is_review_required, description, "
+            "social_card_url"
         )
         .eq("id", job_id)
         .limit(1)
@@ -273,32 +269,12 @@ async def publish_job_to_channels(
         return {}
 
     # Only render a branded card when a card-consuming channel (WA image /
-    # FB / IG) is on — skip the render+upload otherwise.
+    # FB / IG) is on — skip the render+upload otherwise. The helper reuses
+    # jobs.social_card_url when set and persists fresh renders back to the
+    # row (best-effort) so /jobs/{id} serves the same card as its og:image.
     image_url = None
     if _wants_card_image():
-        salary_bits = [
-            _format_kwacha(int(job[k]))
-            for k in ("salary_min", "salary_max")
-            if job.get(k)
-        ]
-        try:
-            from app.services.job_card_renderer import render_job_card_local
-
-            card = await render_job_card_local(
-                {
-                    "title": str(job.get("title") or ""),
-                    "company": str(job.get("company") or ""),
-                    "salary": " – ".join(salary_bits),
-                    "location": str(job.get("location") or ""),
-                    "deadline": str(job.get("closing_date") or ""),
-                    "category": "New Job",
-                },
-                supabase,
-                slug=str(job_id),
-            )
-            image_url = card.get("design_url")
-        except Exception:
-            logger.warning("job card render failed job=%s", job_id, exc_info=True)
+        image_url = await get_or_render_job_card(supabase, job)
 
     text = format_new_job_channel_post(job)
     return await publish_text_to_channels(

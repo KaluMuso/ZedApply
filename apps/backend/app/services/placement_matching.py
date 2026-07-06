@@ -32,6 +32,23 @@ PLACEMENT_EMPLOYMENT_TYPES = frozenset({
 STUDENT_BONUS = 5.0
 
 
+def match_row_score(row: dict[str, Any]) -> float:
+    """Score of a match row regardless of origin.
+
+    Rows from run_matching_for_user (normalize_rpc_match_row) carry
+    ``final_score``; rows read back from the matches table carry ``score``.
+    Reading only ``score`` silently returned 0.0 for RPC rows, which broke
+    placement ranking/truncation — always go through this helper.
+    """
+    value = row.get("final_score")
+    if value is None:
+        value = row.get("score")
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 async def user_is_institution_student(user_id: str, supabase: Client) -> bool:
     # The placement boost is an optional enhancement on top of core matching.
     # A failure here (e.g. institution_members missing on an environment that
@@ -124,13 +141,15 @@ async def run_placement_matching_for_user(
         et = type_by_id.get(jid)
         if et and et not in PLACEMENT_EMPLOYMENT_TYPES:
             continue
-        score = float(match.get("score") or 0)
+        score = match_row_score(match)
         if et in {"apprenticeship", "internship", "industrial_attachment"}:
             score = min(100.0, score + STUDENT_BONUS)
-            match = {**match, "score": score}
+            # Keep both keys in sync: store_matches persists final_score,
+            # feed sorting reads score.
+            match = {**match, "score": score, "final_score": score}
         filtered.append(match)
 
-    filtered.sort(key=lambda m: float(m.get("score") or 0), reverse=True)
+    filtered.sort(key=match_row_score, reverse=True)
     return filtered[:limit]
 
 

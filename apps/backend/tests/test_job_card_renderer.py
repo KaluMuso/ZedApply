@@ -88,6 +88,74 @@ class TestRenderPng:
         assert g > r and g > b  # green-dominant button, not off-white/ink text
 
 
+class TestSizeVariants:
+    _FIELDS = {
+        "title": "Senior Software Engineer",
+        "company": "Zanaco",
+        "salary": "K25,000 - K35,000",
+        "location": "Lusaka",
+        "deadline": "18 July 2026",
+        "category": "New Job",
+    }
+
+    def test_portrait_is_1080x1350(self):
+        png = _render_png(self._FIELDS, size="portrait")
+        assert png[:8] == _PNG_MAGIC
+        assert _decode(png).size == (1080, 1350)
+
+    def test_landscape_is_1200x630(self):
+        png = _render_png(self._FIELDS, size="landscape")
+        assert png[:8] == _PNG_MAGIC
+        assert _decode(png).size == (1200, 630)
+
+    def test_unknown_size_falls_back_to_square(self):
+        png = _render_png(self._FIELDS, size="banner")
+        assert _decode(png).size == (1080, 1080)
+
+    def test_landscape_generic_content_renders(self):
+        png = _render_png(
+            {"title": "CV tips", "body": "Short and specific.", "kind": "tip"},
+            size="landscape",
+        )
+        assert png[:8] == _PNG_MAGIC
+
+
+class TestQrEmbedding:
+    _FIELDS = {
+        "title": "Accountant",
+        "company": "FNB",
+        "salary": "K18,000",
+        "location": "Lusaka",
+        "deadline": "20 July 2026",
+        "qr_url": "https://zedapply.com/jobs/job-1",
+    }
+
+    def test_qr_url_changes_render(self):
+        pytest.importorskip("qrcode")
+        with_qr = _render_png(dict(self._FIELDS))
+        without = _render_png({k: v for k, v in self._FIELDS.items() if k != "qr_url"})
+        assert with_qr[:8] == _PNG_MAGIC
+        assert with_qr != without
+        # The QR tile sits bottom-right: left = 1008-140 = 868, top =
+        # 1080-54+8-140 = 894. Sample inside its quiet-zone margin (the
+        # 12px pad before the modules start) — must be white.
+        img = _decode(with_qr).convert("RGB")
+        assert img.getpixel((868 + 6, 894 + 70)) == (255, 255, 255)
+
+    def test_missing_qrcode_lib_skips_silently(self, monkeypatch):
+        import sys
+
+        # `sys.modules[name] = None` makes `import qrcode` raise ImportError.
+        monkeypatch.setitem(sys.modules, "qrcode", None)
+        png = _render_png(dict(self._FIELDS))
+        assert png[:8] == _PNG_MAGIC
+        assert _decode(png).size == (1080, 1080)
+
+    def test_blank_qr_url_skips(self):
+        png = _render_png({**self._FIELDS, "qr_url": "   "})
+        assert png[:8] == _PNG_MAGIC
+
+
 class TestWrap:
     def test_truncates_with_ellipsis_on_overflow(self):
         draw = ImageDraw.Draw(Image.new("RGB", (10, 10)))

@@ -507,10 +507,10 @@ No API access from this repo — ops performs the toggle in the n8n UI.
 
 ## Central error handler (Stage 3)
 
-Import `error_handler.json`, activate it, then assign it as the **Error Workflow** on each production cron (Settings → Error Workflow). On failure, the operator receives a WhatsApp summary via WAHA (`ADMIN_ALERT_PHONE`).
+Import `error_handler.json`, activate it, then assign it as the **Error Workflow** on each production cron (Settings → Error Workflow). On failure it POSTs to the backend's `POST /api/v1/admin/ops/error-alert` (auth: `INGEST_API_KEY` header), which enqueues a WhatsApp operator alert deduped to at most **one per workflow per UTC hour** via the notification_queue idempotency key — a cron failing every 5 minutes produces a single message, not a flood.
 
 1. n8n → **Import from File** → `error_handler.json`
-2. Env: `WAHA_API_URL`, `WAHA_API_KEY`, `ADMIN_ALERT_PHONE`
+2. Env: `FASTAPI_URL`, `INGEST_API_KEY`
 3. **Activate** the error-handler workflow
 4. On each cron workflow (digest, match, heartbeat, scrape targets, etc.) → **Settings** → **Error Workflow** → select **Zed CV - Central Error Handler**
 5. Smoke: temporarily break a test cron URL and confirm one alert (then revert)
