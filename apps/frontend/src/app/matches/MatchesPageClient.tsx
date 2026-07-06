@@ -47,7 +47,16 @@ import { MATCHES_FETCH_LIMIT } from "@/lib/matchConstants";
 // Human-friendly tier label. Free → "Free", super_standard → "Super",
 // etc. Falls back to the raw key if we don't recognize it so we don't
 // hide unknown tiers entirely.
-const MATCHES_CACHE_KEY = "zedapply_matches_cache_v3";
+const MATCHES_CACHE_KEY = "zedapply_matches_cache_v4";
+const LEGACY_MATCHES_CACHE_KEYS = ["zedapply_matches_cache_v3"] as const;
+
+function hasQuotaFields(payload: MatchListResponse | null | undefined): boolean {
+  return (
+    typeof payload?.matches_used === "number" ||
+    typeof payload?.credited_count === "number" ||
+    typeof payload?.remaining_quota === "number"
+  );
+}
 
 function formatLastBatchRun(iso: string | null | undefined): string | null {
   if (!iso) return null;
@@ -93,6 +102,7 @@ export default function MatchesPageClient() {
   const [autoTriggering, setAutoTriggering] = useState(false);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
   const [dismissFor, setDismissFor] = useState<MatchData | null>(null);
+  const [matchesSynced, setMatchesSynced] = useState(false);
   const autoTriggeredRef = useRef(false);
   const deepLinkHandledRef = useRef(false);
   const firstMatchTrackedRef = useRef(false);
@@ -127,7 +137,13 @@ export default function MatchesPageClient() {
     if (unauthorized) {
       return { unauthorized: true } as const;
     }
-    if (matchesRes.status === "fulfilled") setData(matchesRes.value);
+    if (matchesRes.status === "fulfilled") {
+      setData(matchesRes.value);
+      setMatchesSynced(true);
+    } else {
+      setMatchesSynced(false);
+      setData((prev) => (prev && hasQuotaFields(prev) ? prev : null));
+    }
     if (subRes.status === "fulfilled") setSub(subRes.value);
     if (prefsRes.status === "fulfilled") setPrefs(prefsRes.value);
     if (autoPrefsRes.status === "fulfilled") setAutoPrefs(autoPrefsRes.value);
@@ -175,6 +191,7 @@ export default function MatchesPageClient() {
     try {
       const refreshed = await matchesApi.refresh(token, 0);
       setData(refreshed);
+      setMatchesSynced(true);
       setAutoTriggering(Boolean(refreshed.refresh_computing));
       const next = refreshed.matches ?? [];
       const newOnes = next.filter((m) => !preIds.has(m.id));
@@ -266,14 +283,20 @@ export default function MatchesPageClient() {
       return;
     }
     try {
+      for (const legacyKey of LEGACY_MATCHES_CACHE_KEYS) {
+        sessionStorage.removeItem(legacyKey);
+      }
       const cached = sessionStorage.getItem(MATCHES_CACHE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached) as MatchListResponse;
-        if (parsed?.matches) setData(parsed);
+        // Only hydrate when quota fields exist — v3 caches had matches[] only and
+        // caused "6 cards / 3 this month" when subscription loaded separately.
+        if (parsed?.matches && hasQuotaFields(parsed)) setData(parsed);
       }
     } catch {
       /* ignore corrupt cache */
     }
+    setMatchesSynced(false);
     loadMatches(token, showClosed).then(async (result) => {
       if (result.unauthorized) {
         logout();
@@ -297,6 +320,7 @@ export default function MatchesPageClient() {
             // the backend default to 50 and hide 35–49 matches.
             const refreshed = await matchesApi.refresh(token, 0);
             setData(refreshed);
+            setMatchesSynced(true);
             setAutoTriggering(Boolean(refreshed.refresh_computing));
           }
         } catch {
@@ -307,7 +331,7 @@ export default function MatchesPageClient() {
   }, [token, isAuthenticated, authLoading, router, logout, loadMatches, showClosed]);
 
   useEffect(() => {
-    if (!data) return;
+    if (!data || !hasQuotaFields(data)) return;
     try {
       sessionStorage.setItem(MATCHES_CACHE_KEY, JSON.stringify(data));
     } catch {
@@ -482,7 +506,7 @@ export default function MatchesPageClient() {
     unlimited: quotaUnlimited,
     limitLabel: quotaLimitLabel,
     usagePct,
-  } = resolveMatchQuotaDisplay(data, sub);
+  } = resolveMatchQuotaDisplay(data, matchesSynced ? sub : null);
   const tierLabel = TIER_LABELS[sub?.tier ?? ""] ?? (sub?.tier ?? "Starter");
 
   const showRefreshProgress =
