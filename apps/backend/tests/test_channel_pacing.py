@@ -9,11 +9,13 @@ class _Q:
     def __init__(self, data):
         self._data = data
         self.in_calls = []
+        self.eq_calls = []
 
     def select(self, *a, **k):
         return self
 
     def eq(self, *a, **k):
+        self.eq_calls.append(a)
         return self
 
     def in_(self, *a, **k):
@@ -129,3 +131,15 @@ def test_social_gate_fails_open_on_error():
     s = MagicMock()
     s.table.side_effect = RuntimeError("db down")
     assert cp.social_gate_ok(s, gap_minutes=20, daily_cap=12) is True
+
+
+def test_social_gate_counts_attempts_not_only_successes():
+    """A failing integration must self-throttle. If the gate only counted
+    successful posts, every failed post would let the next cron re-attempt,
+    hammering the Graph API into a Meta spam block (code 368 — what happened
+    on 2026-07-06). So the query must NOT filter by success."""
+    sb = _sb([])
+    cp.social_gate_ok(sb, gap_minutes=20, daily_cap=12)
+    q = sb.table.return_value
+    for call in q.eq_calls:
+        assert "success" not in call, "social gate must count attempts, not just successes"
