@@ -20,6 +20,19 @@ logger = logging.getLogger(__name__)
 
 _GRAPH = "https://graph.facebook.com"
 
+# Last Graph API error text per channel — channel_publisher persists this into
+# channel_publish_log.error_message so failures are diagnosable from the DB
+# (previously the log only ever said "graph_failed").
+_LAST_ERROR: dict[str, str] = {}
+
+
+def get_last_graph_error(channel: str) -> str | None:
+    return _LAST_ERROR.get(channel)
+
+
+def _record_error(channel: str, detail: str) -> None:
+    _LAST_ERROR[channel] = detail[:300]
+
 
 def facebook_enabled() -> bool:
     s = get_settings()
@@ -72,10 +85,13 @@ async def publish_to_facebook_page(text: str, image_url: str | None = None) -> b
                 )
         if resp.status_code >= 400:
             logger.warning("facebook publish failed: %s", resp.text[:300])
+            _record_error("facebook_page", f"HTTP {resp.status_code}: {resp.text}")
             return False
+        _LAST_ERROR.pop("facebook_page", None)
         return True
-    except Exception:
+    except Exception as exc:
         logger.warning("facebook publish error", exc_info=True)
+        _record_error("facebook_page", str(exc))
         return False
 
 
@@ -93,9 +109,11 @@ async def publish_to_instagram(image_url: str, caption: str) -> bool:
             )
             if create.status_code >= 400:
                 logger.warning("ig media create failed: %s", create.text[:300])
+                _record_error("instagram", f"media create HTTP {create.status_code}: {create.text}")
                 return False
             creation_id = create.json().get("id")
             if not creation_id:
+                _record_error("instagram", "media create returned no creation id")
                 return False
             publish = await client.post(
                 f"{base}/media_publish",
@@ -103,8 +121,11 @@ async def publish_to_instagram(image_url: str, caption: str) -> bool:
             )
         if publish.status_code >= 400:
             logger.warning("ig media publish failed: %s", publish.text[:300])
+            _record_error("instagram", f"media_publish HTTP {publish.status_code}: {publish.text}")
             return False
+        _LAST_ERROR.pop("instagram", None)
         return True
-    except Exception:
+    except Exception as exc:
         logger.warning("instagram publish error", exc_info=True)
+        _record_error("instagram", str(exc))
         return False
