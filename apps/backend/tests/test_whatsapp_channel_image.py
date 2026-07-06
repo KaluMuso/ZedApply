@@ -76,6 +76,35 @@ async def test_dispatch_sends_text_without_image_url(
 
 
 @pytest.mark.asyncio
+@patch("app.services.notification_queue.processor.waha_send_image", new_callable=AsyncMock)
+@patch("app.services.notification_queue.processor.waha_send_text", new_callable=AsyncMock)
+@patch(
+    "app.services.whatsapp.ensure_session_started",
+    new_callable=AsyncMock,
+    return_value=True,
+)
+async def test_dispatch_falls_back_to_text_when_image_send_fails(
+    _session, mock_text, mock_image, fake_supabase
+):
+    """WAHA Core rejects media sends (422) — the caption must go out as text."""
+    mock_image.side_effect = RuntimeError("422 Unprocessable Entity for /api/sendImage")
+    mock_text.return_value = {"id": "waha-fallback-1"}
+    fake_supabase.set_table(
+        "notification_queue",
+        FakeSupabaseQuery(data=[_row({"image_url": "https://cdn/social-cards/x.png"})]),
+    )
+    fake_supabase.set_table("notification_attempts", FakeSupabaseQuery(data=[]))
+    fake_supabase.set_table("notification_receipts", FakeSupabaseQuery(data=[]))
+
+    result = await dispatch_queue_item(fake_supabase, "q-img")
+
+    assert result["status"] == "sent"
+    mock_image.assert_awaited_once()
+    mock_text.assert_awaited_once()
+    assert mock_text.await_args.kwargs["text"] == "New role at Zanaco"
+
+
+@pytest.mark.asyncio
 async def test_send_channel_message_enqueues_image_metadata():
     from datetime import datetime, timezone
 

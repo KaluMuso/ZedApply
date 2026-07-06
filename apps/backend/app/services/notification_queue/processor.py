@@ -200,11 +200,26 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
         image_url = (row.get("metadata") or {}).get("image_url")
         if image_url:
             # Image message with the body as the caption (job/countdown card).
-            response = await waha_send_image(
-                chat_id=row["destination"],
-                image_url=str(image_url),
-                caption=row["body"],
-            )
+            try:
+                response = await waha_send_image(
+                    chat_id=row["destination"],
+                    image_url=str(image_url),
+                    caption=row["body"],
+                )
+            except Exception:
+                # WAHA Core (free tier) rejects media sends with 422 — the
+                # caption still carries the full post, so deliver it as text
+                # instead of dead-lettering. If text also fails, the outer
+                # handler applies normal retry semantics.
+                logger.warning(
+                    "image send failed queue_id=%s — falling back to text",
+                    queue_id,
+                    exc_info=True,
+                )
+                response = await waha_send_text(
+                    chat_id=row["destination"],
+                    text=row["body"],
+                )
         else:
             response = await waha_send_text(
                 chat_id=row["destination"],
