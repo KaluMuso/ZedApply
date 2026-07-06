@@ -14,6 +14,7 @@ from app.services.channel_pacing import social_gate_ok
 from app.services.job_social_card import format_kwacha, get_or_render_job_card
 from app.services.social_graph_publisher import (
     facebook_enabled,
+    get_last_graph_error,
     instagram_enabled,
     publish_to_facebook_page,
     publish_to_instagram,
@@ -208,7 +209,7 @@ async def publish_text_to_channels(
                 publish_kind=publish_kind,
                 success=page_ok,
                 text=text,
-                error=None if page_ok else "graph_failed",
+                error=None if page_ok else (get_last_graph_error("facebook_page") or "graph_failed"),
             )
 
     if instagram_enabled() and image_url:
@@ -224,7 +225,7 @@ async def publish_text_to_channels(
                 publish_kind=publish_kind,
                 success=ig_ok,
                 text=text,
-                error=None if ig_ok else "graph_failed",
+                error=None if ig_ok else (get_last_graph_error("instagram") or "graph_failed"),
             )
 
     if any(results.values()):

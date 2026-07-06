@@ -94,8 +94,13 @@ def social_gate_ok(
 ) -> bool:
     """True when a Facebook/Instagram post is allowed right now.
 
-    Blocks when a social post succeeded within ``gap_minutes`` or the daily cap
-    is reached. Best-effort — on any error, allow the post (fail open).
+    Blocks when a social post was *attempted* within ``gap_minutes`` or the
+    daily cap is reached. Counting attempts (not just successes) is deliberate:
+    a broken integration whose every post fails would otherwise never throttle,
+    and the 5-minute cron would hammer the Graph API until Meta rate-limits /
+    spam-blocks the Page (code 368) — which is exactly what happened. Now a
+    failing integration self-limits to one attempt per gap window. Best-effort:
+    on any query error, allow the post (fail open).
     """
     now = _utcnow()
     try:
@@ -104,7 +109,6 @@ def social_gate_ok(
             supabase.table("channel_publish_log")
             .select("published_at")
             .in_("channel", list(_SOCIAL_CHANNELS))
-            .eq("success", True)
             .gte("published_at", start.isoformat())
             .order("published_at", desc=True)
             .execute()
