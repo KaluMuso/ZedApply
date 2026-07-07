@@ -83,10 +83,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/matches", tags=["Matching"])
 
-# RPC match_jobs_for_user (migration 060) stores rows with score >= 35.
-# List/refresh endpoints default min_score=50 for user-facing feeds.
+# RPC match_jobs_for_user (migration 060, retuned 178) stores rows with
+# score >= 35. Display floor recalibrated to 45 with migration 178's honest
+# point economy (skills 25 / experience 10 + semantic gate) — see config
+# min_match_score for the measurement rationale.
 _MATCH_RPC_STORE_FLOOR = 35
-_MATCH_API_DISPLAY_MIN_SCORE = 50
+_MATCH_API_DISPLAY_MIN_SCORE = 45
 
 _AUTO_MATCH_CADENCE_HOURS: dict[str, int | None] = {
     "free": None,
@@ -372,7 +374,7 @@ async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
 
 @router.get("", response_model=MatchList)
 async def get_matches(
-    min_score: float = Query(50, ge=0, le=100),
+    min_score: float = Query(_MATCH_API_DISPLAY_MIN_SCORE, ge=0, le=100),
     limit: int = Query(10, ge=1, le=50),
     include_closed: bool = Query(
         False,
@@ -664,7 +666,7 @@ async def tailor_cv_for_match(
 async def get_matches_for_user(
     user_id: str,
     response: Response,
-    min_score: float = Query(50, ge=0, le=100),
+    min_score: float = Query(_MATCH_API_DISPLAY_MIN_SCORE, ge=0, le=100),
     limit: int = Query(10, ge=1, le=50),
     current_user_id: str = Depends(get_current_user_id),
     current_user: dict = Depends(get_current_user),
@@ -775,7 +777,7 @@ async def get_matches_for_user(
 @limiter.limit("5/minute")
 async def refresh_matches(
     request: Request,
-    min_score: float = Query(50, ge=0, le=100),
+    min_score: float = Query(_MATCH_API_DISPLAY_MIN_SCORE, ge=0, le=100),
     limit: int = Query(50, ge=1, le=50),
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

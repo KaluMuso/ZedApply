@@ -103,3 +103,24 @@ measured embedding space.
   `tests/test_migration_138_match_jobs_power_hidden_employer.py`
   (latest-definition guard bumped 166 → 177).
 - Full backend suite: **1627 passed**.
+
+## 4. Retune executed (2026-07-07, migration 178)
+
+Measurement run against prod confirmed §3 exactly: 165/199 stored matches
+(83%) sat in the 50-60 band with component averages sem 30.1 / skills 2.8 /
+exp 14.8 / loc 2.7 / rec 4.0, versus the 70+ band at sem 34 / skills 18 /
+exp 15 / rec 4.4. Skills overlap is the only strong discriminator;
+experience and recency are near-constants. Zero dismiss/apply labels exist
+(199 matches, 12 users), so the logistic refit of §3(4) is not yet possible.
+
+Applied (migration 178 + config):
+- Weights 50 sem / **25 skills** / **10 exp** / 10 loc / 5 rec (was 20/15).
+- Semantic relevance gate: ranked rows require sem_score >= 10 (sim >= 0.59).
+- Display threshold recalibrated 50 -> 45 (config min_match_score + the three
+  API Query defaults). Post-retune smoke across all 11 CV-holding users:
+  only 1 candidate row cleared 50, 22 cleared 45 (~2 genuine matches/user),
+  max 52.9 — the old 50 belonged to the inflated economy.
+
+Follow-ups unchanged from §3: collect dismiss/apply labels for a fitted
+retune; fix the semantic band itself (taskType + structured CV summary,
+needs planned re-embed); IDF skills weighting.
