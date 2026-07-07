@@ -5,6 +5,7 @@
     "optionalEnv": ["ADMIN_API_KEY"],
     "exportNote": "POST /admin/batch-match. Load cron env Code node avoids $env in HTTP when N8N_BLOCK_ENV_ACCESS_IN_EXPRESSIONS=true."
   },
+  "settings": { "executionOrder": "v1", "timezone": "Africa/Lusaka" },
   "nodes": [
     {
       "parameters": {

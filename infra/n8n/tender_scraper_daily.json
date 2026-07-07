@@ -163,6 +163,7 @@
   },
   "settings": {
     "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
     "binaryMode": "separate",
     "availableInMCP": true
   }

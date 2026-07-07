@@ -5,7 +5,7 @@
     "recommendedActive": true,
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "OPENROUTER_API_KEY"]
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": { "executionOrder": "v1", "timezone": "Africa/Lusaka" },
   "nodes": [
     {
       "parameters": {

@@ -173,13 +173,14 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 - **Root cause:** Either the active retention workflow isn't enabled on the live n8n instance, or `RETENTION_ENGINE_ENABLED=false`. (Cannot confirm without n8n exec history.)
 - **Fix:** Verify which retention workflow is enabled live and that `RETENTION_ENGINE_ENABLED=true`; trigger `POST /admin/growth/trigger-retention?tier=7d` once and confirm a metric increment.
 
-### P1-9 — CV email-intake queue stuck — RUNTIME
-- **Evidence:** `cv_upload_queue`: 2 rows, both `status='queued'`, `queued_at` **2026-05-13**, `processed_at` NULL. Never drained.
-- **Root cause:** No consumer drains `cv_upload_queue` for the async/email path (the synchronous web-upload path bypasses it). The IMAP `manual/cv_email_intake.json` also carries an unfilled credential (`REPLACE_WITH_IMAP_CRED_ID`).
-- **Fix:** Add a drainer for `cv_upload_queue` (or reprocess the 2 rows and retire the table if the email path is deprecated); fill the IMAP credential if email intake is meant to be live.
+### P1-9 — CV upload queue stuck — RUNTIME — ✅ CLEANED (root cause remains)
+- **Evidence:** `cv_upload_queue`: 2 rows, both `status='queued'`, `queued_at` **2026-05-13**, `attempts=0`, reason `gemini_rate_limit_parse` (a P1-4 side-effect). Investigation: **both belong to the same user** (`5d6c1f43…`, a founder/test account) who subsequently has **10 CVs** (latest 2026-05-31) — i.e. superseded orphans, nobody waiting.
+- **Action taken (with approval):** marked both rows `status='failed'`, `processed_at=now()`, with a traceable `error_message` audit note (not deleted). Queue now has **0 stuck `queued`**.
+- **Root cause (still open):** No consumer ever drains `cv_upload_queue` (attempts stayed 0) — the async path is effectively dead; the synchronous web-upload path bypasses it. The IMAP `manual/cv_email_intake.json` also carries an unfilled credential (`REPLACE_WITH_IMAP_CRED_ID`).
+- **Remaining fix:** either add a real drainer for `cv_upload_queue` (and have CV upload fall back to it on Gemini rate-limit) or retire the table + the 202-queue branch in `cv.py` if the async path is abandoned; fill the IMAP credential if email intake is meant to be live.
 
 ### P2 (hygiene) — STATIC unless noted
-- **P2-1 Timezone:** Only 5 scheduled workflows set `Africa/Lusaka`; the rest rely on the n8n server staying UTC. `nightly_match_batch_02_00` runs 00:00 UTC (named "02:00 CAT" but effectively **00:00 CAT / midnight Lusaka** — RUNTIME: 22:00 UTC). Set explicit `Africa/Lusaka` on all schedule triggers so a server-TZ change can't silently shift the 07:00 digest and nightly batch.
+- **P2-1 Timezone — ✅ HARDENED (runtime finding revised):** RUNTIME evidence shows the **live n8n instance default is already `Africa/Lusaka`**, not UTC: the no-TZ `nightly_match_batch_02_00` (`0 0 * * *`) fires at **22:00 UTC = 00:00 Lusaka**, and the digest at 05:00 UTC = 07:00 Lusaka. So there is **no current mis-fire** — only a robustness gap (behavior depends on an implicit instance default) and one naming/intent mismatch: `nightly_match_batch_02_00` is named "02:00" but actually runs at **midnight Lusaka** (`0 0`). **Applied:** added explicit `settings.timezone: "Africa/Lusaka"` to the 9 wall-clock cron workflows that lacked it (`nightly_match_batch_02_00`, `content_factory_v1`, `behavioral_content_engine_v2`, `weekly_whatsapp_growth_loop`, `weekly_roundup`, `subscription_renewal_reminder`, `subscription_expiry_daily`, `user_notifications_prune_weekly`, `tender_scraper_daily`) — codifies current behavior and survives an instance-default change. Cron *expressions* were left untouched (no behavior change). *Note:* takes effect on re-import; also set `GENERIC_TIMEZONE=Africa/Lusaka` on the n8n instance as the single source of truth. Decide separately whether the nightly batch should move `0 0`→`0 2` to match its "02:00" name.
 - **P2-2 Dedupe is state, not code:** No in-n8n idempotency on any sender; all dedupe relies on backend tables (`user_notifications`, `idempotency_key`, channel slot). With `retry x3` + the every-5-min `behavioral-publish` cron, correctness depends fully on backend idempotency holding under retries. (Backend dispatcher *is* idempotent — `enqueue.py:97-107` short-circuits on `idempotency_key`, atomic claim in `processor.py:130-142` — so today this is safe, but fragile.)
 - **P2-3 CI-activation gap:** The importer only auto-activates `active_on_import:true` (only `tender_scraper_daily`). A fresh CI sync imports heartbeat/digest/match/scrape/dispatch **inactive**; they run today only because already-live. Add `active_on_import:true` to the must-run set.
 - **P2-4 Env-var drift:** `whatsapp_queue_drain.json` uses `ZEDCV_API_URL`; every other workflow uses `FASTAPI_URL`. If only `FASTAPI_URL` is set, the drainer can't resolve a base URL. Standardize on one.
@@ -214,9 +215,9 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 6. ~~**P1-1 Batch-match**~~ — ✅ fixed (needle case-match). Still backfill the offending user's embedding via `POST /api/v1/admin/re-embed?target=cvs`.
 7. **P1-5 Deep-enrich dup** — pick one enrich path (disable the n8n cron or the backend flag).
 8. **P1-4 Gemini quota** — throttle tender extraction; fix OpenRouter JSON fallback.
-9. ~~**P1-7 Referral**~~ — ✅ fixed (fire-and-forget + embed-free count). **P1-8 Retention** — enable the live workflow / `RETENTION_ENGINE_ENABLED`. **P1-9 CV queue** — drain/retire the 2 stuck rows (production-data change — awaiting your approval).
+9. ~~**P1-7 Referral**~~ — ✅ fixed. ~~**P1-9 CV queue**~~ — ✅ 2 stuck rows retired (root cause—no drainer—still open). **P1-8 Retention** — enable the live workflow / `RETENTION_ENGINE_ENABLED` (needs live n8n access).
 10. **P1-6 Tenders** — revalidate source URLs.
-11. **P2 sweep** — explicit Lusaka TZ on all triggers; `active_on_import` for must-run set; env-var standardize; README sync; RLS + webhook-secret confirmation; prune bloat.
+11. **P2 sweep** — ~~explicit Lusaka TZ on cron workflows~~ ✅ done (9 files); still: `active_on_import` for must-run set; env-var standardize; README sync; RLS + webhook-secret confirmation; prune `notification_failures` bloat.
 
 ---
 

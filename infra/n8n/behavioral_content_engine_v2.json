@@ -6,7 +6,7 @@
     "replaces": "behavioral_social_hooks_daily.json",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY", "WHATSAPP_PUBLISH_CHANNEL_ID"]
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": { "executionOrder": "v1", "timezone": "Africa/Lusaka" },
   "nodes": [
     {
       "parameters": {

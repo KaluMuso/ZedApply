@@ -50,6 +50,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka"
   }
 }
