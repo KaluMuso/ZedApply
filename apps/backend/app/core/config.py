@@ -126,8 +126,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
 
-    # Matching
-    min_match_score: float = 50.0
+    # Matching. Recalibrated with migration 178 (skills 25 / experience 10 +
+    # sem_score >= 10 gate): the old 50 threshold belonged to the inflated
+    # point economy where 83% of matches were 50-60 junk; under the honest
+    # economy the genuine matches land ~45-53 (measured 2026-07-06), so 45
+    # keeps quality bars while not emptying the feed. Raise as deep-enrich
+    # fills job skills (skills now carry more weight).
+    min_match_score: float = 45.0
 
     # Scraper / Ingest
     # Shared secret in JSON body of POST /api/v1/jobs/ingest.

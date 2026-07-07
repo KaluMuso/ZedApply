@@ -156,18 +156,23 @@ def load_logo_image(data: bytes) -> Image.Image | None:
 
 
 async def fetch_company_logo(supabase: Any, company: str | None) -> Image.Image | None:
-    """Best-effort company logo: companies.logo_url via ilike name match.
+    """Best-effort company logo via ilike name match on the companies table.
 
-    Never raises — any lookup/download/decode failure returns None so the
+    Resolves ``companies.logo_storage_path`` (a Supabase storage object path or
+    absolute URL) to a public URL — with a website-favicon fallback — through
+    the shared ``resolve_company_logo_url`` helper, then downloads and decodes
+    it. Never raises: any lookup/download/decode failure returns None so the
     renderer falls back to the ZedApply wordmark.
     """
     name = (company or "").strip()
     if not name:
         return None
     try:
+        from app.services.company_logo import resolve_company_logo_url
+
         res = (
             supabase.table("companies")
-            .select("logo_url")
+            .select("logo_storage_path, website")
             .ilike("name", name)
             .limit(1)
             .execute()
@@ -175,8 +180,12 @@ async def fetch_company_logo(supabase: Any, company: str | None) -> Image.Image 
         rows = getattr(res, "data", None)
         if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
             return None
-        logo_url = str(rows[0].get("logo_url") or "").strip()
-        if not logo_url.lower().startswith(("http://", "https://")):
+        logo_url = resolve_company_logo_url(
+            logo_storage_path=rows[0].get("logo_storage_path"),
+            website=rows[0].get("website"),
+            supabase=supabase,
+        )
+        if not logo_url or not logo_url.lower().startswith(("http://", "https://")):
             return None
         async with httpx.AsyncClient(timeout=_LOGO_TIMEOUT, follow_redirects=True) as client:
             resp = await client.get(logo_url)
