@@ -196,6 +196,35 @@ async def _select_digest_matches(
         selected.append(row)
         if len(selected) >= top_n:
             break
+    return _attach_job_labels(selected, supabase)
+
+
+def _attach_job_labels(
+    selected: list[dict[str, Any]], supabase: Client
+) -> list[dict[str, Any]]:
+    """Fill job_title/job_company on RPC match rows.
+
+    The matching RPC returns job_id + scores only, but the digest formatters
+    read job_title/job_company — without this join every digest line rendered
+    the fallbacks as the literal text "Role at Company (NN% match)".
+    Best-effort: on lookup failure the fallbacks still apply.
+    """
+    ids = [str(r["job_id"]) for r in selected if r.get("job_id")]
+    if not ids:
+        return selected
+    try:
+        res = (
+            supabase.table("jobs").select("id, title, company").in_("id", ids).execute()
+        )
+        labels = {str(j["id"]): j for j in (res.data or []) if isinstance(j, dict)}
+    except Exception:
+        logger.warning("digest job label lookup failed", exc_info=True)
+        return selected
+    for row in selected:
+        job = labels.get(str(row.get("job_id")))
+        if job:
+            row.setdefault("job_title", job.get("title"))
+            row.setdefault("job_company", job.get("company"))
     return selected
 
 
