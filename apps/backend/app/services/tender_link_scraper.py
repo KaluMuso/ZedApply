@@ -47,7 +47,9 @@ MAX_PDF_LINKS_PER_SOURCE = 10
 # Links whose newest embedded year is older than (current year - 1) are skipped.
 STALE_YEARS_BACK = 1
 
-_YEAR_RE = re.compile(r"(?:19|20)\d{2}")
+# Digit boundaries: without them an ID like ?id=12019345 reads as year 2019
+# and a live tender link gets silently dropped as stale.
+_YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 # Jina reader returns markdown links: [Text](https://.../doc.pdf)
 _MD_PDF_LINK_RE = re.compile(r"\((https?://[^\s()]+?\.pdf[^\s()]*)\)", re.IGNORECASE)
 

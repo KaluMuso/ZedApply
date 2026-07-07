@@ -80,6 +80,39 @@ def _is_paid_tier(user: dict | None) -> bool:
     return tier != "free"
 
 
+def _fetch_tier_fields(supabase: Client, user_id: str) -> dict:
+    """Fetch subscription_tier (+ expiry) for tier gating.
+
+    get_current_user() only selects id/phone/role, so reading
+    subscription_tier off that dict silently gated EVERY user as free.
+    Mirrors app/services/matching.py expiry semantics: an expired
+    subscription counts as free.
+    """
+    try:
+        res = (
+            supabase.table("users")
+            .select("subscription_tier, subscription_expires_at")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.exception("tier lookup failed for user=%s", user_id)
+        return {}
+    row = (res.data or [{}])[0] or {}
+    expires_raw = row.get("subscription_expires_at")
+    if expires_raw:
+        try:
+            expires = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+            if expires <= datetime.now(timezone.utc):
+                return {"subscription_tier": "free"}
+        except ValueError:
+            pass
+    return row
+
+
 # ── List ────────────────────────────────────────────────────────────────────
 
 @router.get("", response_model=TenderListResponse)
@@ -118,6 +151,10 @@ async def list_tenders(
     query = (
         supabase.table("tenders")
         .select(_TENDER_LIST_COLUMNS, count="estimated")
+        # The backend talks to PostgREST with the service_role key, which
+        # BYPASSES the RLS policy from migration 124 — suspicious/fraudulent
+        # rows must be excluded here explicitly (mirrors /tenders/sitemap).
+        .not_.in_("authenticity_status", ["suspicious", "fraudulent"])
     )
     if not include_inactive:
         query = query.eq("is_active", True)
@@ -449,7 +486,22 @@ async def get_tender_detail(
         )
 
     row = res.data[0]
-    paid = _is_paid_tier(current_user)
+
+    # Migration 124: suspicious/fraudulent are admin-only, and the service_role
+    # key bypasses the RLS that would otherwise hide them. Inactive rows are
+    # likewise hidden from non-admins (consistent with list + public preview).
+    is_admin = (current_user.get("role") or "") in ("admin", "superadmin")
+    if not is_admin and (
+        not row.get("is_active")
+        or row.get("authenticity_status") in ("suspicious", "fraudulent")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tender not found.",
+        )
+
+    tier_fields = _fetch_tier_fields(supabase, current_user["id"])
+    paid = _is_paid_tier({**current_user, **tier_fields})
 
     if not paid:
         # Strip the paid-tier-only fields. Schema will accept None and

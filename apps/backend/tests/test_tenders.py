@@ -223,6 +223,189 @@ class TestTenderPublicPreview:
         assert resp.status_code == 404
 
 
+def _full_tender_row(**overrides) -> dict:
+    row = {
+        "id": "tender-9",
+        "title": "Supply of Solar Panels",
+        "procuring_entity": "Rural Electrification Authority",
+        "procuring_entity_verified": False,
+        "reference_number": "REA/2026/017",
+        "category": "Goods",
+        "sector": "Energy",
+        "tender_type": "Open",
+        "funding_source": "GRZ",
+        "description": "400W panels for rural clinics.",
+        "requirements": "ZABS certification.",
+        "scope_of_work": "Supply and deliver.",
+        "eligibility_criteria": "Registered suppliers only.",
+        "evaluation_criteria": "Lowest evaluated bid.",
+        "bid_security_amount_ngwee": 500000,
+        "bid_security_currency": "ZMW",
+        "document_fee_ngwee": 50000,
+        "estimated_value_min_ngwee": None,
+        "estimated_value_max_ngwee": None,
+        "closing_date": "2026-08-15T00:00:00Z",
+        "opening_date": None,
+        "pre_bid_meeting_at": None,
+        "province": "Eastern",
+        "source_url": "https://rea.org.zm/tender.pdf",
+        "contact_name": "Procurement Officer",
+        "contact_email": "procurement@rea.org.zm",
+        "contact_phone": "+260971234500",
+        "document_urls": [{"name": "Bidding Document", "url": "https://x/1.pdf"}],
+        "authenticity_status": "verified",
+        "authenticity_verified_at": None,
+        "authenticity_notes": None,
+        "is_active": True,
+    }
+    row.update(overrides)
+    return row
+
+
+def _user_row(**overrides) -> dict:
+    row = {
+        "id": "test-user-id",
+        "phone": "+260971234567",
+        "role": "user",
+        "last_active_at": None,
+        "subscription_tier": None,
+        "subscription_expires_at": None,
+    }
+    row.update(overrides)
+    return row
+
+
+class TestTenderDetailGating:
+    def test_detail_hides_fraudulent_from_regular_user(
+        self, client, auth_headers, fake_supabase
+    ):
+        """service_role bypasses RLS — the endpoint itself must 404
+        suspicious/fraudulent rows for non-admins (migration 124 contract)."""
+        fake_supabase.set_table("users", FakeSupabaseQuery(data=[_user_row()]))
+        fake_supabase.set_table(
+            "tenders",
+            FakeSupabaseQuery(data=[_full_tender_row(authenticity_status="fraudulent")]),
+        )
+        resp = client.get("/api/v1/tenders/tender-9", headers=auth_headers)
+        assert resp.status_code == 404
+
+    def test_detail_hides_inactive_from_regular_user(
+        self, client, auth_headers, fake_supabase
+    ):
+        fake_supabase.set_table("users", FakeSupabaseQuery(data=[_user_row()]))
+        fake_supabase.set_table(
+            "tenders", FakeSupabaseQuery(data=[_full_tender_row(is_active=False)])
+        )
+        resp = client.get("/api/v1/tenders/tender-9", headers=auth_headers)
+        assert resp.status_code == 404
+
+    def test_detail_admin_still_sees_flagged_row(
+        self, client, auth_headers, fake_supabase
+    ):
+        fake_supabase.set_table(
+            "users", FakeSupabaseQuery(data=[_user_row(role="admin")])
+        )
+        fake_supabase.set_table(
+            "tenders",
+            FakeSupabaseQuery(data=[_full_tender_row(authenticity_status="suspicious")]),
+        )
+        resp = client.get("/api/v1/tenders/tender-9", headers=auth_headers)
+        assert resp.status_code == 200
+
+    def test_detail_free_tier_is_gated(self, client, auth_headers, fake_supabase):
+        fake_supabase.set_table("users", FakeSupabaseQuery(data=[_user_row()]))
+        fake_supabase.set_table(
+            "tenders", FakeSupabaseQuery(data=[_full_tender_row()])
+        )
+        resp = client.get("/api/v1/tenders/tender-9", headers=auth_headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["tier_gated"] is True
+        assert body["contact_email"] is None
+        assert body["document_urls"] is None
+        assert body["eligibility_criteria"] is None
+
+    def test_detail_paid_tier_sees_contacts(self, client, auth_headers, fake_supabase):
+        """Regression: subscription_tier was read off the get_current_user dict,
+        which never contains it — paying users were permanently tier-gated."""
+        fake_supabase.set_table(
+            "users", FakeSupabaseQuery(data=[_user_row(subscription_tier="pro")])
+        )
+        fake_supabase.set_table(
+            "tenders", FakeSupabaseQuery(data=[_full_tender_row()])
+        )
+        resp = client.get("/api/v1/tenders/tender-9", headers=auth_headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["tier_gated"] is False
+        assert body["contact_email"] == "procurement@rea.org.zm"
+        assert body["document_urls"] == [
+            {"name": "Bidding Document", "url": "https://x/1.pdf"}
+        ]
+
+    def test_detail_expired_subscription_is_gated(
+        self, client, auth_headers, fake_supabase
+    ):
+        fake_supabase.set_table(
+            "users",
+            FakeSupabaseQuery(
+                data=[
+                    _user_row(
+                        subscription_tier="pro",
+                        subscription_expires_at="2020-01-01T00:00:00Z",
+                    )
+                ]
+            ),
+        )
+        fake_supabase.set_table(
+            "tenders", FakeSupabaseQuery(data=[_full_tender_row()])
+        )
+        resp = client.get("/api/v1/tenders/tender-9", headers=auth_headers)
+        assert resp.status_code == 200
+        assert resp.json()["tier_gated"] is True
+
+
+class TestTenderList:
+    def test_list_smoke_with_filters(self, client, fake_supabase):
+        """The added authenticity exclusion must not break the query chain."""
+        fake_supabase.set_table(
+            "tenders",
+            FakeSupabaseQuery(
+                data=[
+                    {
+                        "id": "tender-1",
+                        "title": "Supply of office furniture",
+                        "procuring_entity": "Ministry of Health",
+                        "procuring_entity_verified": True,
+                        "category": "Goods",
+                        "sector": "Health",
+                        "tender_type": "Open",
+                        "funding_source": "GRZ",
+                        "reference_number": "MOH/2026/01",
+                        "province": "Lusaka",
+                        "closing_date": "2026-08-01T00:00:00Z",
+                        "opening_date": None,
+                        "pre_bid_meeting_at": None,
+                        "estimated_value_min_ngwee": None,
+                        "estimated_value_max_ngwee": None,
+                        "bid_security_amount_ngwee": None,
+                        "bid_security_currency": "ZMW",
+                        "document_fee_ngwee": None,
+                        "authenticity_status": "verified",
+                        "is_active": True,
+                        "created_at": "2026-07-01T00:00:00Z",
+                    }
+                ],
+                count=1,
+            ),
+        )
+        resp = client.get("/api/v1/tenders?sector=Health&q=furniture")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["total"] == 1
+        assert body["items"][0]["id"] == "tender-1"
+
+
 class TestTenderSitemap:
     def test_list_tenders_for_sitemap(self, client, fake_supabase):
         fake_supabase.set_table(

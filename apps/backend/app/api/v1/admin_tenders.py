@@ -38,14 +38,15 @@ from app.services.tenders_csv import (
     tender_row_to_upsert,
     parse_authenticity_status,
 )
+from app.services.tender_embeddings import ensure_tender_embedding
 from app.services.tender_pdf_extractor import (
     download_pdf,
     extract_text,
     extract_tenders_via_llm,
     upload_to_tender_docs,
 )
-from app.services.tender_ingestion import ingest_tenders_pipeline
-import httpx
+from app.services.tender_ingestion import _ADMIN_MODERATION_FIELDS, ingest_tenders_pipeline
+from app.services.tender_link_scraper import http_get as scraper_http_get, select_pdf_links
 import re
 
 logger = logging.getLogger(__name__)
@@ -90,10 +91,17 @@ async def _read_csv_payload(file: UploadFile) -> bytes:
     return raw
 
 
-def _upsert_tender_sync(supabase: Client, payload: dict) -> str:
+def _upsert_tender_sync(
+    supabase: Client, payload: dict, *, preserve_moderation: bool = False
+) -> str:
     """Upsert by reference_number (preferred) or (procuring_entity, title, closing_date).
 
     Returns 'inserted' | 'updated'. Raises on DB error.
+
+    preserve_moderation=True strips admin-owned moderation fields
+    (is_active, authenticity_*) from UPDATEs so an automated re-scrape can't
+    republish a tender an admin deactivated or flagged. CSV import keeps the
+    default (False) — admins curate authenticity in the CSV deliberately.
     """
     reference_number = payload.get("reference_number")
     procuring_entity = payload["procuring_entity"]
@@ -131,6 +139,11 @@ def _upsert_tender_sync(supabase: Client, payload: dict) -> str:
                 merged_urls.append(u)
         payload["document_urls"] = merged_urls
 
+        if preserve_moderation:
+            payload = {
+                k: v for k, v in payload.items() if k not in _ADMIN_MODERATION_FIELDS
+            }
+
         upd = supabase.table("tenders").update(payload).eq("id", row_id).execute()
         if not upd.data:
             raise RuntimeError("UPDATE returned empty.")
@@ -141,8 +154,12 @@ def _upsert_tender_sync(supabase: Client, payload: dict) -> str:
         raise RuntimeError("INSERT returned empty.")
     return "inserted"
 
-async def _upsert_tender(supabase: Client, payload: dict) -> str:
-    return await run_in_threadpool(_upsert_tender_sync, supabase, payload)
+async def _upsert_tender(
+    supabase: Client, payload: dict, *, preserve_moderation: bool = False
+) -> str:
+    return await run_in_threadpool(
+        _upsert_tender_sync, supabase, payload, preserve_moderation=preserve_moderation
+    )
 
 
 @router.post("/tenders/import-csv", response_model=_TenderImportResponse)
@@ -275,9 +292,12 @@ async def ingest_tender_pdf(
             tender_dict["province"] = body.override_province
             
         tender_dict["source_url"] = body.source_url_override or body.pdf_url
-        
+
         # Admin defaults to unverified unless specified
         tender_dict["authenticity_status"] = parse_authenticity_status(body.authenticity_status)
+        # When the caller didn't explicitly set authenticity (e.g. the daily
+        # scrape-source path), keep admin moderation verdicts on re-ingest.
+        preserve_moderation = body.authenticity_status is None
 
         # Basic validation
         if not tender_dict.get("title") or not tender_dict.get("procuring_entity") or not tender_dict.get("closing_date") or not tender_dict.get("province"):
@@ -286,12 +306,14 @@ async def ingest_tender_pdf(
             continue
 
         try:
-            result = await _upsert_tender(supabase, tender_dict)
+            result = await _upsert_tender(
+                supabase, tender_dict, preserve_moderation=preserve_moderation
+            )
             if result == "inserted":
                 inserted += 1
             else:
                 updated += 1
-                
+
             # Grab the id for upload
             
             def _fetch_existing():
@@ -322,6 +344,10 @@ async def ingest_tender_pdf(
                     await run_in_threadpool(
                         lambda: supabase.table("tenders").update({"document_urls": current_urls}).eq("id", row_id).execute()
                     )
+
+                # match_tenders JOINs tender_embeddings — backfill so this
+                # tender can actually surface in /tenders/matches.
+                await ensure_tender_embedding(supabase, row_id, tender_dict)
 
                 tenders_out.append(TenderIngestResult(
                     id=row_id, 
@@ -363,62 +389,37 @@ async def scrape_source(
         )
         
     errors = []
-    pdf_links = []
 
+    # Fetch via the shared hardened scraper: real-browser UA (gov sites 403
+    # bot UAs — the previous "ZedApplyTenderBot" UA was a major reason the
+    # daily n8n run found nothing), TLS degrade on broken gov certs, and a
+    # Jina reader fallback for fetch-hostile/JS-rendered pages.
+    html = ""
+    direct_error: str | None = None
     try:
-        async with httpx.AsyncClient(
-            follow_redirects=True,
-            timeout=30,
-            # Zambian gov/parastatal sites commonly 403 the default httpx UA.
-            headers={
-                "User-Agent": (
-                    "Mozilla/5.0 (compatible; ZedApplyTenderBot/1.0; "
-                    "+https://www.zedapply.com)"
-                ),
-                "Accept": "text/html,application/xhtml+xml",
-            },
-        ) as client:
-            resp = await client.get(tender_url)
-            resp.raise_for_status()
-            html = resp.text
-
-            # Simple regex to find PDF links
-            # We look for href="..." ending with .pdf (case insensitive)
-            matches = re.findall(r'href=[\'"]([^\'"]+\.pdf)[\'"]', html, re.IGNORECASE)
-
-            for link in matches:
-                # Handle relative links
-                if link.startswith("http"):
-                    pdf_links.append(link)
-                elif link.startswith("/"):
-                    # construct absolute URL based on tender_url origin
-                    from urllib.parse import urlparse
-                    parsed = urlparse(tender_url)
-                    pdf_links.append(f"{parsed.scheme}://{parsed.netloc}{link}")
-                else:
-                    # just append to tender_url
-                    base = tender_url.rstrip("/")
-                    pdf_links.append(f"{base}/{link}")
-
-            # Remove duplicates, then keep only plausibly tender-related PDFs.
-            # Before this filter, any stray PDF on the page (stats bulletins,
-            # annual reports) was downloaded and LLM-processed for EVERY
-            # source sharing the page — 46 sources point at the ZPPA portal,
-            # so one bad footer link failed 46 times per run.
-            pdf_links = sorted(set(pdf_links))
-            keywords = ("tender", "procure", "bid", "rfq", "rfp", "eoi", "invitation")
-            keyword_links = [
-                link for link in pdf_links if any(k in link.lower() for k in keywords)
-            ]
-            if keyword_links:
-                pdf_links = keyword_links
-            pdf_links = pdf_links[:10]
+        resp = await scraper_http_get(tender_url, timeout=30.0)
+        html = resp.text
     except Exception as exc:
-        logger.error(f"Failed to scrape HTML from {tender_url}: {exc}")
-        errors.append(f"Failed to fetch source HTML: {exc}")
-        return ScrapeSourceResponse(
-            source_id=source_id, pdf_links_found=0, tenders_inserted=0, tenders_updated=0, errors=errors
-        )
+        direct_error = str(exc)
+        logger.warning("Direct fetch failed for %s: %s", tender_url, exc)
+
+    if not html:
+        try:
+            resp = await scraper_http_get(f"https://r.jina.ai/{tender_url}", timeout=60.0)
+            html = resp.text
+        except Exception as exc:
+            logger.error("Failed to scrape HTML from %s: %s", tender_url, exc)
+            errors.append(
+                f"Failed to fetch source HTML (direct: {direct_error or 'empty body'}; "
+                f"jina: {exc})"
+            )
+            return ScrapeSourceResponse(
+                source_id=source_id, pdf_links_found=0, tenders_inserted=0, tenders_updated=0, errors=errors
+            )
+
+    # Same-site + recent + tender-keyword-ranked PDF links, capped at 10
+    # (shared with the batch pipeline; also parses Jina markdown links).
+    pdf_links = select_pdf_links(html, tender_url)
 
     tenders_inserted = 0
     tenders_updated = 0
@@ -485,11 +486,35 @@ async def scrape_source(
                     )
                     continue
 
-                result = await _upsert_tender(supabase, tender_dict)
+                result = await _upsert_tender(
+                    supabase, tender_dict, preserve_moderation=True
+                )
                 if result == "inserted":
                     tenders_inserted += 1
                 else:
                     tenders_updated += 1
+
+                # Backfill the embedding row matching depends on.
+                def _find_row():
+                    ref = tender_dict.get("reference_number")
+                    q = (
+                        supabase.table("tenders")
+                        .select("id")
+                        .eq("procuring_entity", tender_dict["procuring_entity"])
+                    )
+                    if ref:
+                        q = q.eq("reference_number", ref)
+                    else:
+                        q = q.eq("title", tender_dict["title"]).eq(
+                            "closing_date", tender_dict["closing_date"]
+                        )
+                    return q.limit(1).execute()
+
+                row_res = await run_in_threadpool(_find_row)
+                if row_res.data:
+                    await ensure_tender_embedding(
+                        supabase, row_res.data[0]["id"], tender_dict
+                    )
         except Exception as exc:
             logger.error(f"Failed to extract inline tenders: {exc}")
             errors.append(f"Failed to extract inline tenders: {exc}")

@@ -14,10 +14,15 @@ from PyPDF2 import PdfReader
 from supabase import Client
 
 from app.services.gemini_direct import generate_json
+from app.services.tender_embeddings import ensure_tender_embedding
 from app.services.tender_link_scraper import download_pdf, fetch_pdf_links
 from app.services.tenders_csv import tender_row_to_upsert
 
 logger = logging.getLogger(__name__)
+
+# Extracted tenders whose closing date is older than this many days are
+# skipped — procurement PDFs stay online long after the deadline passes.
+STALE_CLOSED_DAYS = 30
 
 # Schema for Gemini structured output
 TENDER_LIST_SCHEMA = {
@@ -85,8 +90,23 @@ def extract_text_from_pdf(pdf_bytes: bytes, max_pages: int = 20) -> str:
         return ""
 
 
-def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
-    """Upsert logic mirroring _upsert_tender from admin_tenders.py."""
+# Admin-owned moderation fields that a re-scrape must never overwrite: a
+# tender deactivated or marked fraudulent by an admin must not be republished
+# as active/unverified just because the source PDF is still online.
+_ADMIN_MODERATION_FIELDS = (
+    "is_active",
+    "authenticity_status",
+    "authenticity_notes",
+    "procuring_entity_verified",
+)
+
+
+def _upsert_ingested_tender(supabase: Client, payload: dict) -> tuple[str, str]:
+    """Upsert logic mirroring _upsert_tender from admin_tenders.py.
+
+    Returns ("inserted" | "updated", tender_id) so callers can backfill the
+    tender_embeddings row that matching depends on.
+    """
     reference_number = payload.get("reference_number")
     procuring_entity = payload["procuring_entity"]
 
@@ -122,15 +142,20 @@ def _upsert_ingested_tender(supabase: Client, payload: dict) -> str:
                 merged_urls.append(u)
         payload["document_urls"] = merged_urls
 
+        # Never overwrite admin-owned moderation fields on re-scrape.
+        payload = {
+            k: v for k, v in payload.items() if k not in _ADMIN_MODERATION_FIELDS
+        }
+
         upd = supabase.table("tenders").update(payload).eq("id", row_id).execute()
         if not upd.data:
             raise RuntimeError("UPDATE returned empty.")
-        return "updated"
+        return "updated", row_id
 
     ins = supabase.table("tenders").insert(payload).execute()
     if not ins.data:
         raise RuntimeError("INSERT returned empty.")
-    return "inserted"
+    return "inserted", ins.data[0]["id"]
 
 
 async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple[int, int, int]:
@@ -186,6 +211,13 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
     updated = 0
     errors = 0
 
+    # PDFs stay online long after a tender closes (the one tender in prod
+    # closed 5 months before it was scraped). Mirror the 30-day stale guard
+    # the admin inline-HTML path already applies.
+    stale_cutoff = (
+        (datetime.now(timezone.utc) - timedelta(days=STALE_CLOSED_DAYS)).date().isoformat()
+    )
+
     for raw_tender in tenders:
         # Map Gemini's schema output back to the "Tenders CSV" format so we can
         # reuse `tender_row_to_upsert` for normalization, date parsing, and dedup prep.
@@ -202,14 +234,26 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
             # Automatically flag as unverified for manual admin review
             "Authenticity Status": "unverified",
         }
-        
+
         try:
             payload = tender_row_to_upsert(csv_row)
-            res = await run_in_threadpool(_upsert_ingested_tender, supabase, payload)
+            if payload["closing_date"] < stale_cutoff:
+                logger.info(
+                    "Skipping stale tender (closed %s): %r",
+                    payload["closing_date"],
+                    payload["title"],
+                )
+                continue
+            res, tender_id = await run_in_threadpool(
+                _upsert_ingested_tender, supabase, payload
+            )
             if res == "inserted":
                 inserted += 1
             else:
                 updated += 1
+            # Matching JOINs tender_embeddings — without this, ingested
+            # tenders never surface in /tenders/matches. Best-effort.
+            await ensure_tender_embedding(supabase, tender_id, payload)
         except Exception as exc:
             logger.warning("Failed to upsert extracted tender %r: %s", csv_row.get("Title"), exc)
             errors += 1
