@@ -24,14 +24,35 @@ def _count_referral_clicks(referrer_user_id: str, supabase: Client) -> int:
 
 
 def _count_paid_referrals(referrer_user_id: str, supabase: Client) -> int:
-    res = (
+    # referral_events has two FKs to users (referrer_user_id + referred_user_id),
+    # so a users!inner embed is ambiguous ("more than one relationship was
+    # found for 'referral_events' and 'users'") — the error behind the 500s on
+    # /referrals/dashboard. Avoid the embed entirely with two single-table
+    # queries: collect this referrer's referred users, then count those with a
+    # first payment. A paid referral is the *referred* person having paid.
+    events = (
         supabase.table("referral_events")
-        .select("referred_user_id, users!inner(first_payment_at)")
+        .select("referred_user_id")
         .eq("referrer_user_id", referrer_user_id)
-        .not_.is_("users.first_payment_at", "null")
         .execute()
     )
-    return len(res.data or [])
+    referred_ids = [
+        row["referred_user_id"]
+        for row in (events.data or [])
+        if row.get("referred_user_id")
+    ]
+    if not referred_ids:
+        return 0
+    paid = (
+        supabase.table("users")
+        .select("id", count="exact")
+        .in_("id", referred_ids)
+        .not_.is_("first_payment_at", "null")
+        .execute()
+    )
+    if paid.count is not None:
+        return int(paid.count)
+    return len(paid.data or [])
 
 
 def _progress_pct(current: int, required: int) -> int:

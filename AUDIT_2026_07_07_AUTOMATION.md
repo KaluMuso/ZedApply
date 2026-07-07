@@ -161,10 +161,12 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 - **Root cause:** Source URLs rotted (404), DNS/SSL/anti-bot (403) — plus P1-4 quota on extraction.
 - **Fix:** Re-validate each `procurement_sources` URL; add per-source `neverError` isolation (already partial) + a jina/proxy fallback; fix the SSL verify (erb) with proper CA. Low user impact today (tenders are nascent) → P1 not P0.
 
-### P1-7 — Referral weekly digest timing out — RUNTIME
-- **Evidence:** `automation_metrics.referral_weekly` = 0 success / 2 fail, `last_error = "queue delivery timed out after 45.0s"` (Jul 5). Also Sentry **BE-3Q** `more than one relationship was found for 'referral_events' and 'users'` at `/referrals/dashboard` (PostgREST ambiguous embed).
-- **Root cause:** The weekly job does a **synchronous** `wait_for_queue_delivery` that exceeds 45s (should fire-and-forget), and the referrals query has an ambiguous FK embed (two FKs from `referral_events`→`users`).
-- **Fix:** Make the broadcast enqueue-and-return (`wait=False`); disambiguate the PostgREST embed by specifying the FK constraint name (`referral_events!referrer_id(...)`).
+### P1-7 — Referral weekly digest timing out + dashboard 500s — RUNTIME — ✅ FIX APPLIED
+- **Evidence:** `automation_metrics.referral_weekly` = 0 success / 2 fail, `last_error = "queue delivery timed out after 45.0s"` (Jul 5). Sentry **BE-3Q** `more than one relationship was found for 'referral_events' and 'users'` at `/referrals/dashboard`.
+- **Root cause (found):** (a) `referral_broadcast.py` called `send_whatsapp_message(phone, msg)` with the default `wait=True` → `wait_for_queue_delivery(timeout=45s)` **per user**, so a multi-user broadcast timed out. (b) `referral_dashboard.py:_count_paid_referrals` used `users!inner(...)`, but `referral_events` has **two** FKs to `users` (`referral_events_referred_user_id_fkey`, `referral_events_referrer_user_id_fkey` — verified against the live DB) → PostgREST can't pick one → 500.
+- **Fix applied:**
+  - Broadcast now fire-and-forget: `wait=False` + `message_type="referral_weekly"`, `user_id`, and a **week-scoped** `idempotency_key=referral_weekly:{uid}:{ISO-week}` (same-week dedup, allows next week). The proven queue-drain loop delivers.
+  - `_count_paid_referrals` rewritten **embed-free**: fetch this referrer's `referred_user_id`s, then count `users` with `first_payment_at IS NOT NULL` via `.in_()`. Join semantics validated against the live DB (1 referrer → 0 paid). No ambiguous relationship possible.
 
 ### P1-8 — Retention engine dormant — RUNTIME
 - **Evidence:** `automation_metrics.retention_engine` = 0/0, `updated_at` frozen at **Jun 26** — hasn't run in ~11 days. `user_retention_daily.json` is the active variant (Lusaka TZ) but shows no metric activity; `retention_engine_n8n.json` is correctly `active:false`.
@@ -202,7 +204,7 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 
 ## 4. Prioritized fix list
 
-> **✅ Applied in this pass** (code only — needs deploy to take effect; full pytest suite could not run here because a native dep `http-ece` fails to build a wheel in this sandbox, so both were compile- + logic-verified): **P0-3** Content Factory `.select` removal (`content_factory.py`), **P1-1** batch-match error-classification case-fix (`matching.py:323`).
+> **✅ Applied in code** (needs deploy to take effect; full pytest suite could not run here — a native dep `http-ece` fails to build a wheel in this sandbox — so changes were compile- + logic-verified, with DB-verified semantics where noted): **P0-3** Content Factory `.select` removal (`content_factory.py`), **P1-1** batch-match error-classification case-fix (`matching.py:323`), **P1-7** referral broadcast fire-and-forget (`referral_broadcast.py`) + embed-free paid-referral count (`referral_dashboard.py`).
 
 1. **P0-2 Meta token** — regenerate long-lived Page token (correct scopes); confirm #449 (real-error logging) is deployed. *Restores FB/IG posting; unblocks diagnosis.* (credential = your action)
 2. ~~**P0-3 Content Factory**~~ — ✅ fixed (`.select` removed). Deploy + confirm `content_posts` starts filling.
@@ -212,7 +214,7 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 6. ~~**P1-1 Batch-match**~~ — ✅ fixed (needle case-match). Still backfill the offending user's embedding via `POST /api/v1/admin/re-embed?target=cvs`.
 7. **P1-5 Deep-enrich dup** — pick one enrich path (disable the n8n cron or the backend flag).
 8. **P1-4 Gemini quota** — throttle tender extraction; fix OpenRouter JSON fallback.
-9. **P1-7 Referral / P1-8 Retention / P1-9 CV queue** — fire-and-forget send; disambiguate referral FK; enable retention; drain CV queue.
+9. ~~**P1-7 Referral**~~ — ✅ fixed (fire-and-forget + embed-free count). **P1-8 Retention** — enable the live workflow / `RETENTION_ENGINE_ENABLED`. **P1-9 CV queue** — drain/retire the 2 stuck rows (production-data change — awaiting your approval).
 10. **P1-6 Tenders** — revalidate source URLs.
 11. **P2 sweep** — explicit Lusaka TZ on all triggers; `active_on_import` for must-run set; env-var standardize; README sync; RLS + webhook-secret confirmation; prune bloat.
 

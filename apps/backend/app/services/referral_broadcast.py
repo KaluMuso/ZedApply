@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 from supabase import Client
 
@@ -20,6 +21,8 @@ async def run_weekly_referral_broadcast(supabase: Client) -> dict[str, int]:
     settings = get_settings()
     app_url = settings.app_url.rstrip("/")
     sent = skipped = failed = 0
+    iso_year, iso_week, _ = datetime.now(timezone.utc).isocalendar()
+    week_tag = f"{iso_year}-W{iso_week:02d}"
 
     users = (
         supabase.table("users")
@@ -68,7 +71,19 @@ async def run_weekly_referral_broadcast(supabase: Client) -> dict[str, int]:
             f"Share on WhatsApp and help friends find jobs in Zambia."
         )
         try:
-            await send_whatsapp_message(phone, msg)
+            # Fire-and-forget: enqueue and let the queue-drain loop deliver.
+            # Waiting synchronously (default wait=True, 45s each) over every
+            # user made the weekly broadcast time out ("queue delivery timed
+            # out after 45.0s"). idempotency_key guards against re-sends if the
+            # cron re-fires the same week.
+            await send_whatsapp_message(
+                phone,
+                msg,
+                message_type="referral_weekly",
+                user_id=uid,
+                wait=False,
+                idempotency_key=f"referral_weekly:{uid}:{week_tag}",
+            )
             sent += 1
         except Exception as exc:
             failed += 1
