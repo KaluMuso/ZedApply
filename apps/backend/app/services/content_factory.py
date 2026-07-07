@@ -56,6 +56,10 @@ async def run_content_factory(supabase: Client) -> dict[str, int]:
             if not body:
                 failed += 1
                 continue
+            # supabase-py insert() returns the inserted row(s) in .data by
+            # default (returning=representation); chaining .select() on the
+            # insert builder raises "'SyncQueryRequestBuilder' object has no
+            # attribute 'select'" and previously broke every content_factory run.
             insert_res = (
                 supabase.table("content_posts")
                 .insert(
@@ -67,7 +71,6 @@ async def run_content_factory(supabase: Client) -> dict[str, int]:
                         "metadata": {"generated_at": datetime.now(timezone.utc).isoformat()},
                     }
                 )
-                .select("id")
                 .execute()
             )
             created += 1

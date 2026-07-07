@@ -320,7 +320,10 @@ async def run_matching_for_user(
         ).execute()
     except Exception as exc:
         message = str(exc)
-        if "no primary CV with embedding" in message.lower():
+        # Compare lowercase-to-lowercase: the RPC raises "User has no primary
+        # CV with embedding", so a mixed-case needle here never matched and the
+        # raw APIError escaped — tripping the nightly batch error_count + Sentry.
+        if "no primary cv with embedding" in message.lower():
             raise ValueError("Upload a CV with a completed embedding before matching") from exc
         raise
     

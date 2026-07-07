@@ -115,24 +115,26 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 - **Fix (already partly in tree):** image→text fallback exists at `services/notification_queue/processor.py:203-222`, and `WHATSAPP_CHANNEL_IMAGE_ENABLED` toggle. The storm stopping Jul 6 07:00 indicates the fallback/toggle took effect. **Action:** confirm `WHATSAPP_CHANNEL_IMAGE_ENABLED=false` (or WAHA Plus) in the deployed backend env, and add a per-error-signature circuit-breaker so a systemic 422 can never re-loop 13k times. Prune `notification_failures` (13.8k rows on free-tier Postgres).
 - **Status:** effectively **RESOLVED** in behaviour; hardening + cleanup outstanding.
 
-### P0-2 — Meta Facebook + Instagram auto-posting 100% broken; real error masked — RUNTIME + STATIC
-- **Evidence:** `channel_publish_log` — **every** `facebook_page` and `instagram` row has `success=false` (deadline_4d/2d/1d, new_job, behavioral). ~132 FB + ~131 IG failures. Latest attempts (Jul 6 21:16, i.e. *after* the #449 commit date) **still log only the opaque `graph_failed`** — not the real Graph response.
-- **Root cause:** (a) The Graph publish itself fails 100% — near-certainly an **expired / insufficient-permission `FACEBOOK_PAGE_ACCESS_TOKEN`** (or IG business-account/permission issue). (b) Commit `302a23c` (#449) intended to persist the real Graph error via `get_last_graph_error()` (`services/social_graph_publisher.py:26-35`) into `channel_publish_log.error_message` (`channel_publisher.py:212,228`), but the DB still shows `graph_failed` — so either that build isn't deployed, or the write path is being bypassed. The true error is therefore **invisible in data**.
+### P0-2 — Meta Facebook + Instagram auto-posting 100% broken — RUNTIME + STATIC
+- **Evidence:** `channel_publish_log` — **every** `facebook_page` and `instagram` row has `success=false` (deadline_4d/2d/1d, new_job, behavioral). ~132 FB + ~131 IG failures, latest Jul 6 21:16 UTC.
+- **Root cause:** The Graph publish fails 100% — near-certainly an **expired / insufficient-permission `FACEBOOK_PAGE_ACCESS_TOKEN`** (or IG business-account/permission issue).
+- **Correction on the error logging (verified during fix pass):** The `graph_failed` strings in the DB are **not** a logging bug. `channel_publisher.py:212,228` already does `get_last_graph_error(...) or "graph_failed"`, and `social_graph_publisher.py:33-34,88-131` records the real Graph response on every failure path. Commit `302a23c` (#449) was made **2026-07-06 21:26 UTC**, i.e. **10 minutes *after* the last recorded failure (21:16 UTC)** — so every `graph_failed` row simply predates that code. Once #449 is deployed, new failures will carry the real Graph error. No code change needed here.
 - **Fix / your action (credential — do NOT rotate for you):**
   1. Verify the token yourself: `curl "https://graph.facebook.com/debug_token?input_token=<PAGE_TOKEN>&access_token=<PAGE_TOKEN>"` and `curl "https://graph.facebook.com/v21.0/me?access_token=<PAGE_TOKEN>"`. If `is_valid:false`/error → regenerate a **long-lived Page access token** with `pages_manage_posts`, `pages_read_engagement`, and (for IG) `instagram_basic`,`instagram_content_publish`; update `FACEBOOK_PAGE_ACCESS_TOKEN`.
-  2. Confirm #449 is actually deployed on Oracle (the DB proves it wasn't persisting real errors as of Jul 6 21:16). Until real errors log, you're flying blind.
-- **Verdict:** **BROKEN.** This is the "pipeline that's bitten you before."
+  2. Confirm #449 is deployed on Oracle so the next failure logs the real Graph error, then re-run one publish and read `channel_publish_log.error_message`.
+- **Verdict:** **BROKEN** (credential). This is the "pipeline that's bitten you before."
 
-### P0-3 — Content Factory 100% broken (code bug) — RUNTIME
+### P0-3 — Content Factory 100% broken (code bug) — RUNTIME — ✅ FIX APPLIED
 - **Evidence:** `automation_metrics.content_factory` = **0 success / 18 fail**, `last_error = "'SyncQueryRequestBuilder' object has no attribute 'select'"`, last fail Jul 7 06:00. `content_posts` table = **0 rows** (never produced anything).
-- **Root cause:** Supabase-py client misuse in the content-factory service — a query builder is being called with `.select` where the client version doesn't support it (likely `.table(...).select(...)` chained on the wrong object, or sync/async client mixup).
-- **Fix:** In the `/admin/growth/content-factory` handler / content service, correct the Supabase query builder call (use `client.table("…").select("…")` on the client, not on a request-builder result). Add a unit test that runs the query against the live client shape.
-- **Verdict:** **BROKEN.**
+- **Root cause (found):** `services/content_factory.py:59-71` chained `.select("id")` onto `.insert(...)`. supabase-py's insert builder (`SyncQueryRequestBuilder`) has no `.select()` method, so **every** iteration raised before inserting → 0 created, all failed.
+- **Fix applied:** removed the invalid `.select("id")`. supabase-py insert returns the inserted row(s) in `.data` by default (`returning=representation`), so `insert_res.data[0].get("id")` (line 76) still resolves the post id. Compiles clean.
+- **Verdict:** **BROKEN → fixed in code** (deploy to take effect).
 
-### P1-1 — Nightly batch-match errors on 1 user every run — RUNTIME (Sentry-confirmed)
+### P1-1 — Nightly batch-match errors on 1 user every run — RUNTIME (Sentry-confirmed) — ✅ FIX APPLIED
 - **Evidence:** `match_batch_runs` shows `error_count=1` on every run Jul 2→6. Sentry **ZEDCV-BACKEND-3H** `APIError: User has no primary CV with embedding` at `/api/v1/admin/batch-match` (7 events, last 17h ago).
-- **Root cause:** ≥1 user has a `cvs` row with a NULL/absent embedding (or a primary-CV flag but no embedding), so the batch loop raises per night. Also note **Jun 27–Jul 1 the batch was fully BROKEN** (0 users, 11–12 errors/run) then recovered Jul 2 — worth confirming what changed.
-- **Fix:** In `run_nightly_batch_match`, skip users whose primary CV lacks an embedding (and enqueue a re-embed) instead of raising; log-and-continue per user. Backfill the offending user's embedding (`POST /api/v1/admin/re-embed?target=cvs`).
+- **Root cause (found):** `services/matching.py:323` tried to reclassify the RPC error to a benign `ValueError` with `if "no primary CV with embedding" in message.lower():` — but the needle contained uppercase **"CV"** compared against a **lowercased** message, so it **never matched**. The raw `APIError` then escaped `run_matching_for_user` → hit `run_nightly_batch_match`'s generic `except Exception` (`batch_matching.py:196`) → `error_count++` + Sentry page every night. (The `except ValueError` skip branch at `batch_matching.py:186` was correct but never received a `ValueError`.)
+- **Fix applied:** lowercased the needle to `"no primary cv with embedding"` (`matching.py:323`). Verified in isolation: old→`False`, new→`True`. Now the batch loop skips such users cleanly (log-info, no error_count, no Sentry). Also **backfill** the offending user's embedding: `POST /api/v1/admin/re-embed?target=cvs`.
+- **Note:** Jun 27–Jul 1 the batch was fully BROKEN (0 users, 11–12 errors/run) then recovered Jul 2 — a separate, already-resolved incident; worth confirming what changed.
 
 ### P1-2 — Central error handler inactive AND unwired — STATIC
 - **Evidence:** `error_handler.json` `active:false`; **no workflow sets `settings.errorWorkflow`** to it. README says import → activate → attach to every cron.
@@ -200,12 +202,14 @@ No APScheduler — periodic work is `asyncio` loops from FastAPI startup (`apps/
 
 ## 4. Prioritized fix list
 
-1. **P0-2 Meta token** — regenerate long-lived Page token (correct scopes); confirm #449 (real-error logging) is deployed. *Restores FB/IG posting; unblocks diagnosis.*
-2. **P0-3 Content Factory** — fix Supabase `.select` query-builder bug. *Turns 0% → working social content.*
+> **✅ Applied in this pass** (code only — needs deploy to take effect; full pytest suite could not run here because a native dep `http-ece` fails to build a wheel in this sandbox, so both were compile- + logic-verified): **P0-3** Content Factory `.select` removal (`content_factory.py`), **P1-1** batch-match error-classification case-fix (`matching.py:323`).
+
+1. **P0-2 Meta token** — regenerate long-lived Page token (correct scopes); confirm #449 (real-error logging) is deployed. *Restores FB/IG posting; unblocks diagnosis.* (credential = your action)
+2. ~~**P0-3 Content Factory**~~ — ✅ fixed (`.select` removed). Deploy + confirm `content_posts` starts filling.
 3. **P0-1 hardening** — confirm `WHATSAPP_CHANNEL_IMAGE_ENABLED=false`; add circuit-breaker so a systemic 422 can't re-loop; prune `notification_failures`.
 4. **P1-2 Error handler** — activate + wire as Error Workflow on every cron. *Makes future breakage loud, not silent.*
 5. **P1-3 Payments** — verify prod Lenco env + webhook + run one test txn to prove entitlement unlock.
-6. **P1-1 Batch-match** — skip/repair users with no CV embedding; backfill the offender.
+6. ~~**P1-1 Batch-match**~~ — ✅ fixed (needle case-match). Still backfill the offending user's embedding via `POST /api/v1/admin/re-embed?target=cvs`.
 7. **P1-5 Deep-enrich dup** — pick one enrich path (disable the n8n cron or the backend flag).
 8. **P1-4 Gemini quota** — throttle tender extraction; fix OpenRouter JSON fallback.
 9. **P1-7 Referral / P1-8 Retention / P1-9 CV queue** — fire-and-forget send; disambiguate referral FK; enable retention; drain CV queue.
