@@ -1,6 +1,8 @@
 """Growth automation cron endpoints (n8n)."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, Header
 
 from app.core.config import Settings, get_settings
@@ -11,9 +13,12 @@ from app.services.channel_publisher import publish_deadline_reminders, publish_j
 from app.services.content_channel_publisher import repost_unpublished_content_to_channel
 from app.services.content_factory import run_content_factory
 from app.services.retention_engine import run_retention_nudges
+from app.services.salary_spotlight import publish_salary_spotlight
 from app.services.weekly_growth_loop import run_weekly_whatsapp_growth_loop
 from app.services.weekly_roundup import run_weekly_roundup
 from app.services.referral_broadcast import run_weekly_referral_broadcast
+
+logger = logging.getLogger(__name__)
 
 # GET /insights lives in admin_growth.py (identical fetch_growth_insights
 # call) — this router deliberately does not redeclare it to avoid a path
@@ -79,7 +84,15 @@ async def deadline_reminders(
     _require_cron_auth(
         settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
     )
-    return await publish_deadline_reminders(supabase)
+    reminders = await publish_deadline_reminders(supabase)
+    # Piggyback the once-per-day salary spotlight on the same cron tick.
+    # Its failure must never fail the deadline reminders response.
+    try:
+        spotlight = await publish_salary_spotlight(supabase)
+    except Exception:
+        logger.warning("salary spotlight run failed", exc_info=True)
+        spotlight = {"sent": 0, "skipped": 0, "reason": "error"}
+    return {**reminders, "salary_spotlight": spotlight}
 
 
 @router.post("/weekly-growth-loop")

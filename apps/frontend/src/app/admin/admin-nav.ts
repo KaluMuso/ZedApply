@@ -13,6 +13,7 @@ export type AdminSection =
   | "social"
   | "scrape-targets"
   | "data-ingest"
+  | "skills"
   | "referrals"
   | "seo"
   | "student-verifications";
@@ -106,6 +107,12 @@ export const ADMIN_NAV: {
     label: "Data Ingest",
     description: "Import CSVs and trigger background extraction pipelines",
     href: "/admin/data-ingest",
+  },
+  {
+    slug: "skills",
+    label: "Skills",
+    description: "Review and merge duplicate parsed skills into canonicals",
+    href: "/admin/skills",
   },
   {
     slug: "referrals",

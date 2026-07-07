@@ -1595,6 +1595,59 @@ export const admin = {
     }),
 };
 
+/** How a skill-review suggestion was computed (pg_trgm RPC vs embedding fallback). */
+export type SkillReviewMethod = "trgm" | "embedding";
+
+export interface SkillReviewSuggestion {
+  candidate_id: string;
+  candidate_name: string;
+  suggested_id: string;
+  suggested_name: string;
+  /** 0..1 similarity between candidate and suggested canonical. */
+  similarity: number;
+  /** job_skills + user_skills rows referencing the candidate. */
+  occurrences: number;
+  method: SkillReviewMethod;
+}
+
+export interface SkillReviewQueueResponse {
+  suggestions: SkillReviewSuggestion[];
+}
+
+export interface SkillMergeResponse {
+  candidate_id: string;
+  into_id: string;
+  job_skills_moved: number;
+  job_skills_deduped: number;
+  user_skills_moved: number;
+  user_skills_deduped: number;
+  alias_added: string;
+}
+
+export interface SkillDismissResponse {
+  candidate_id: string;
+  dismissed: boolean;
+}
+
+/** Admin skills canonicalization review (superadmin JWT). */
+export const adminSkills = {
+  reviewQueue: (token: string, limit = 20) =>
+    apiFetch<SkillReviewQueueResponse>(
+      `/admin/skills/review-queue?limit=${encodeURIComponent(String(limit))}`,
+      { token }
+    ),
+  merge: (token: string, candidateId: string, intoId: string) =>
+    apiFetch<SkillMergeResponse>(
+      `/admin/skills/${encodeURIComponent(candidateId)}/merge`,
+      { method: "POST", token, body: JSON.stringify({ into_id: intoId }) }
+    ),
+  dismiss: (token: string, candidateId: string) =>
+    apiFetch<SkillDismissResponse>(
+      `/admin/skills/${encodeURIComponent(candidateId)}/dismiss`,
+      { method: "POST", token, body: "{}" }
+    ),
+};
+
 export interface TierConfigRow {
   tier: string;
   display_name: string;

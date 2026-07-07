@@ -45,6 +45,13 @@ def test_stale_old_year():
     assert _looks_stale("https://x.gov.zm/2021/report.pdf", now_year=CURRENT_YEAR)
 
 
+def test_not_stale_year_digits_inside_longer_id():
+    # ?id=12019345 contains '2019' as a substring but is NOT a year marker.
+    assert not _looks_stale(
+        "https://x.gov.zm/download/file.php?id=12019345", now_year=CURRENT_YEAR
+    )
+
+
 def test_not_stale_recent_or_no_year():
     assert not _looks_stale(f"https://x.gov.zm/{CURRENT_YEAR}/t.pdf", now_year=CURRENT_YEAR)
     assert not _looks_stale(f"https://x.gov.zm/{CURRENT_YEAR - 1}/t.pdf", now_year=CURRENT_YEAR)

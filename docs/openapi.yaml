@@ -4901,6 +4901,111 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/admin/skills/review-queue:
+    get:
+      tags:
+      - Admin
+      summary: Skill Review Queue
+      description: "Suggested duplicate merges: raw/auto skills with a close canonical.\n\
+        \nSimilarity comes from pg_trgm (skill_review_queue RPC, migration 180)\n\
+        with a Python-side embedding-cosine fallback when the RPC is missing.\n\
+        Occurrences = job_skills + user_skills rows referencing the candidate."
+      operationId: skill_review_queue_api_v1_admin_skills_review_queue_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillReviewQueueResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/skills/{candidate_id}/merge:
+    post:
+      tags:
+      - Admin
+      summary: Merge Skill Candidate
+      description: "Merge a duplicate skill into a canonical one.\n\nRepoints job_skills\
+        \ + user_skills (deleting rows that would collide\nwith an existing target\
+        \ reference), records the candidate name as a\nskill_alias, and stamps skills.canonical_of\
+        \ + merged_at."
+      operationId: merge_skill_candidate_api_v1_admin_skills__candidate_id__merge_post
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Candidate Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillMergeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillMergeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/skills/{candidate_id}/dismiss:
+    post:
+      tags:
+      - Admin
+      summary: Dismiss Skill Candidate
+      description: Keep the candidate as its own canonical (drop it from the review
+        queue).
+      operationId: dismiss_skill_candidate_api_v1_admin_skills__candidate_id__dismiss_post
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Candidate Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillDismissResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /api/v1/admin/export/companies.csv:
     get:
       tags:
@@ -5668,7 +5773,8 @@ paths:
       tags:
       - Admin Growth
       summary: Deadline Reminders
-      description: Cron - publish closing-soon reminders to the WhatsApp channels.
+      description: Cron - publish closing-soon countdown reminders to the channels,
+        plus the once-per-day salary spotlight card (publish_kind salary_spotlight).
       operationId: deadline_reminders_api_v1_admin_growth_deadline_reminders_post
       parameters:
       - name: ADMIN_API_KEY
@@ -18096,6 +18202,115 @@ components:
           default: true
       type: object
       title: ScratchStyle
+    SkillDismissResponse:
+      properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
+        dismissed:
+          type: boolean
+          title: Dismissed
+      type: object
+      required:
+      - candidate_id
+      - dismissed
+      title: SkillDismissResponse
+    SkillMergeRequest:
+      properties:
+        into_id:
+          type: string
+          format: uuid
+          title: Into Id
+      type: object
+      required:
+      - into_id
+      title: SkillMergeRequest
+    SkillMergeResponse:
+      properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
+        into_id:
+          type: string
+          format: uuid
+          title: Into Id
+        job_skills_moved:
+          type: integer
+          title: Job Skills Moved
+        job_skills_deduped:
+          type: integer
+          title: Job Skills Deduped
+        user_skills_moved:
+          type: integer
+          title: User Skills Moved
+        user_skills_deduped:
+          type: integer
+          title: User Skills Deduped
+        alias_added:
+          type: string
+          title: Alias Added
+      type: object
+      required:
+      - candidate_id
+      - into_id
+      - job_skills_moved
+      - job_skills_deduped
+      - user_skills_moved
+      - user_skills_deduped
+      - alias_added
+      title: SkillMergeResponse
+    SkillReviewQueueResponse:
+      properties:
+        suggestions:
+          items:
+            $ref: '#/components/schemas/SkillReviewSuggestion'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - suggestions
+      title: SkillReviewQueueResponse
+    SkillReviewSuggestion:
+      properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
+        candidate_name:
+          type: string
+          title: Candidate Name
+        suggested_id:
+          type: string
+          format: uuid
+          title: Suggested Id
+        suggested_name:
+          type: string
+          title: Suggested Name
+        similarity:
+          type: number
+          maximum: 1
+          minimum: 0
+          title: Similarity
+        occurrences:
+          type: integer
+          minimum: 0
+          title: Occurrences
+        method:
+          type: string
+          description: trgm or embedding
+          title: Method
+      type: object
+      required:
+      - candidate_id
+      - candidate_name
+      - suggested_id
+      - suggested_name
+      - similarity
+      - occurrences
+      - method
+      title: SkillReviewSuggestion
     SkillSuggestItem:
       properties:
         name:
