@@ -40,7 +40,7 @@ def test_migration_138_repins_search_path():
     assert "SET search_path = public, pg_catalog" in sql
 
 
-def test_migration_178_is_latest_match_jobs_definition():
+def test_migration_181_is_latest_match_jobs_definition():
     """The intended definition must out-number every other migration that
     (re)defines the function, so it is the one that actually applies.
 
@@ -49,9 +49,10 @@ def test_migration_178_is_latest_match_jobs_definition():
     incident). 177 fixed NULL-experience = perfect fit and exact-equality
     location scoring (2026-07-06 audit). 178 reweighted skills/experience
     (25/10) and added the sem_score >= 10 relevance gate after measuring
-    the 50-60 junk band on prod. Bump this constant deliberately
-    whenever the function is redefined — it exists to catch accidental
-    lower-numbered overrides.
+    the 50-60 junk band on prod. 181 made the skills term IDF-weighted (rare
+    skills weigh more) via the skill_idf materialized view. Bump this constant
+    deliberately whenever the function is redefined — it exists to catch
+    accidental lower-numbered overrides.
     """
     defining = []
     for path in MIGRATIONS_DIR.glob("*.sql"):
@@ -64,6 +65,6 @@ def test_migration_178_is_latest_match_jobs_definition():
             defining.append(path.name)
     prefixes = sorted(int(name.split("_", 1)[0]) for name in defining)
     assert prefixes, "no migration defines match_jobs_for_user"
-    assert max(prefixes) == 178, (
-        f"178 must be the highest match_jobs_for_user definition; found {defining}"
+    assert max(prefixes) == 181, (
+        f"181 must be the highest match_jobs_for_user definition; found {defining}"
     )
