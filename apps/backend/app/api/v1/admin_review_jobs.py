@@ -22,6 +22,7 @@ from app.api.v1.jobs import _fingerprint, _strip_html
 from app.schemas.jobs import DeepEnrichTickResponse, _parse_salary_to_ngwee
 from app.services.deep_enrich import run_deep_enrich_tick
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_job_embedding_text, job_task_type
 from app.services.job_activation import can_publish_after_admin_edit
 from app.services.review_queue_cleanup import (
     ACTIVE_NO_DEADLINE_PRESET,
@@ -235,8 +236,11 @@ async def update_review_job(
     if changed_set & _EMBEDDING_TRIGGER_FIELDS:
         try:
             patch["embedding"] = await generate_embedding(
-                f"{new_title} {new_company or ''} {new_description}",
+                build_job_embedding_text(
+                    title=new_title, company=new_company, description=new_description
+                ),
                 supabase=supabase,
+                task_type=job_task_type(),
             )
         except Exception as e:
             raise HTTPException(status_code=503, detail=f"Embedding service unavailable: {e}")

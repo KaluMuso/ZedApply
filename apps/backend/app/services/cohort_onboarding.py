@@ -10,6 +10,7 @@ from supabase import Client
 
 from app.services.batch_matching import run_on_demand_match_for_user
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_cv_embedding_text, cv_task_type
 from app.services.referral import generate_referral_code
 from app.services.whatsapp import send_whatsapp_message
 
@@ -121,7 +122,11 @@ async def create_cohort_cv(
     """Create a synthetic primary CV from cohort CSV fields."""
     parsed = _build_parsed_data(member, institution_name)
     embed_text = parsed["experience_summary"]
-    embedding = await generate_embedding(embed_text, supabase)
+    embedding = await generate_embedding(
+        build_cv_embedding_text(embed_text),
+        supabase=supabase,
+        task_type=cv_task_type(),
+    )
 
     cv_id = str(uuid.uuid4())
     supabase.table("cvs").insert({

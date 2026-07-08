@@ -35,6 +35,7 @@ from app.schemas.jobs import (
 from app.schemas.saved_jobs import SaveJobResponse
 from app.services.job_hydration import hydrate_job_row
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_job_embedding_text, job_task_type
 from app.services.job_enricher import enrich_job
 from app.services.job_enrichment import apply_job_enrichment
 from app.services.deep_link_enricher import schedule_deep_link_enrichment
@@ -825,7 +826,12 @@ async def create_job(request: Request, body: JobCreate, current_user: dict = Dep
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate job listing")
 
     try:
-        embedding = await generate_embedding(f"{body.title} {body.company or ''} {body.description}")
+        embedding = await generate_embedding(
+            build_job_embedding_text(
+                title=body.title, company=body.company, description=body.description
+            ),
+            task_type=job_task_type(),
+        )
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
     job_data = body.model_dump(exclude_none=True, mode="json")
@@ -1175,7 +1181,10 @@ async def _ingest_one_job(
 
         try:
             embedding = await generate_embedding(
-                f"{job.title} {job.company or ''} {job.description}"
+                build_job_embedding_text(
+                    title=job.title, company=job.company, description=job.description
+                ),
+                task_type=job_task_type(),
             )
         except Exception as exc:
             detail = str(exc).strip() or type(exc).__name__

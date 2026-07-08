@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     # When True, embed via OpenRouter (google/gemini-embedding-001). Use when
     # direct Google AI Studio project is PERMISSION_DENIED but OpenRouter works.
     embedding_via_openrouter: bool = False
+    # Matching-quality upgrade (#10): structured job embedding text (title +
+    # required skills + location) and asymmetric taskType (RETRIEVAL_DOCUMENT
+    # for jobs, RETRIEVAL_QUERY for CVs). OFF reproduces the legacy
+    # "<title> <company> <description>" / untyped behaviour byte-for-byte, so
+    # merging is a no-op. Flip ON only alongside a full corpus re-embed
+    # (POST /admin/re-embed target=all) or old + new embeddings mix.
+    structured_embedding_input: bool = False
 
     # AI: LLM via OpenRouter
     # Stable OpenRouter slug for Gemini 2.0 Flash. The shorthand
