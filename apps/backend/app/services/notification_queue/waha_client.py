@@ -26,9 +26,21 @@ async def waha_send_text(
     async with httpx.AsyncClient() as client:
         response = await client.post(
             f"{cfg.waha_api_url.rstrip('/')}/api/sendText",
-            json={"chatId": chat_id, "text": text, "session": session_name},
+            json={
+                "chatId": chat_id,
+                "text": text,
+                "session": session_name,
+                # WAHA Core can't send media to channels, so a job post is
+                # delivered as text. Ask WhatsApp for a *high-quality* link
+                # preview so the branded card (the linked page's og:image)
+                # renders as the preview thumbnail instead of a bare text
+                # card. Without linkPreviewHighQuality the NOWEB engine emits
+                # the small text-only preview seen in the channel.
+                "linkPreview": True,
+                "linkPreviewHighQuality": True,
+            },
             headers={"X-Api-Key": cfg.waha_api_key},
-            timeout=15.0,
+            timeout=20.0,
         )
         response.raise_for_status()
         data = response.json()

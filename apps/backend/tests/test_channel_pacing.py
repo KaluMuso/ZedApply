@@ -143,3 +143,68 @@ def test_social_gate_counts_attempts_not_only_successes():
     q = sb.table.return_value
     for call in q.eq_calls:
         assert "success" not in call, "social gate must count attempts, not just successes"
+
+
+# --- daytime posting window (CAT, UTC+2) -----------------------------------
+
+# clamp_to_window() takes start_hour/end_hour; the gate functions take the
+# window_-prefixed variants.
+_CAT_CLAMP = dict(start_hour=7, end_hour=21, tz_offset_hours=2)
+_CAT_GATE = dict(window_start_hour=7, window_end_hour=21, tz_offset_hours=2)
+
+
+def test_clamp_before_window_jumps_to_todays_open():
+    # 00:20 UTC == 02:20 CAT (before 07:00 CAT) -> 07:00 CAT == 05:00 UTC.
+    when = datetime(2026, 7, 8, 0, 20, tzinfo=timezone.utc)
+    out = cp.clamp_to_window(when, **_CAT_CLAMP)
+    assert out == datetime(2026, 7, 8, 5, 0, tzinfo=timezone.utc)
+
+
+def test_clamp_inside_window_unchanged():
+    # 12:00 UTC == 14:00 CAT, inside [07:00, 21:00) -> unchanged.
+    when = datetime(2026, 7, 8, 12, 0, tzinfo=timezone.utc)
+    assert cp.clamp_to_window(when, **_CAT_CLAMP) == when
+
+
+def test_clamp_after_window_jumps_to_next_day_open():
+    # 20:00 UTC == 22:00 CAT (>= 21:00) -> next day 07:00 CAT == 05:00 UTC.
+    when = datetime(2026, 7, 8, 20, 0, tzinfo=timezone.utc)
+    out = cp.clamp_to_window(when, **_CAT_CLAMP)
+    assert out == datetime(2026, 7, 9, 5, 0, tzinfo=timezone.utc)
+
+
+def test_clamp_disabled_when_start_ge_end():
+    when = datetime(2026, 7, 8, 3, 0, tzinfo=timezone.utc)
+    assert cp.clamp_to_window(when, start_hour=0, end_hour=0, tz_offset_hours=2) == when
+
+
+def test_reserve_slot_overnight_batch_lands_at_window_open(monkeypatch):
+    """An empty-queue post enqueued at 02:20 CAT schedules for 07:00 CAT."""
+    fixed = datetime(2026, 7, 8, 0, 20, tzinfo=timezone.utc)  # 02:20 CAT
+    monkeypatch.setattr(cp, "_utcnow", lambda: fixed)
+    slot = cp.reserve_channel_slot(
+        _sb([]), gap_minutes=20, daily_cap=12, jitter_minutes=0, **_CAT_GATE
+    )
+    assert slot == datetime(2026, 7, 8, 5, 0, tzinfo=timezone.utc)  # 07:00 CAT
+
+
+def test_reserve_slot_daytime_unaffected_by_window(monkeypatch):
+    fixed = datetime(2026, 7, 8, 12, 0, tzinfo=timezone.utc)  # 14:00 CAT
+    monkeypatch.setattr(cp, "_utcnow", lambda: fixed)
+    slot = cp.reserve_channel_slot(
+        _sb([]), gap_minutes=20, daily_cap=12, jitter_minutes=0, **_CAT_GATE
+    )
+    assert slot == fixed
+
+
+def test_social_gate_blocked_outside_window(monkeypatch):
+    fixed = datetime(2026, 7, 8, 0, 20, tzinfo=timezone.utc)  # 02:20 CAT
+    monkeypatch.setattr(cp, "_utcnow", lambda: fixed)
+    # Even with an empty log (would otherwise be allowed), the window blocks it.
+    assert cp.social_gate_ok(_sb([]), gap_minutes=20, daily_cap=12, **_CAT_GATE) is False
+
+
+def test_social_gate_allowed_inside_window(monkeypatch):
+    fixed = datetime(2026, 7, 8, 12, 0, tzinfo=timezone.utc)  # 14:00 CAT
+    monkeypatch.setattr(cp, "_utcnow", lambda: fixed)
+    assert cp.social_gate_ok(_sb([]), gap_minutes=20, daily_cap=12, **_CAT_GATE) is True

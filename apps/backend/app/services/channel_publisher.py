@@ -194,6 +194,9 @@ async def publish_text_to_channels(
             supabase,
             gap_minutes=settings.channel_post_min_gap_minutes,
             daily_cap=settings.channel_post_daily_cap,
+            window_start_hour=settings.channel_post_window_start_hour,
+            window_end_hour=settings.channel_post_window_end_hour,
+            tz_offset_hours=settings.channel_post_tz_offset_hours,
         )
 
     if facebook_enabled():
