@@ -42,6 +42,7 @@ from app.schemas.cv_scratch import (
 )
 from app.schemas.cv_sections import CVSections, ProfessionalSummary, WorkExperience, Education
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_cv_embedding_text, cv_task_type
 from app.services.skill_resolver import resolve_skill_ids
 from app.services.preferences_auto_populate import auto_populate_from_cv
 from app.services.user_profile_enricher import (
@@ -513,7 +514,9 @@ async def upload_cv(
     embedding = _cache_get(supabase, embed_cache_key)
     if embedding is None:
         try:
-            embedding = await generate_embedding(raw_text)
+            embedding = await generate_embedding(
+                build_cv_embedding_text(raw_text), task_type=cv_task_type()
+            )
         except ValueError as e:
             msg = str(e).lower()
             if "busy" in msg or "rate" in msg or "temporarily" in msg:

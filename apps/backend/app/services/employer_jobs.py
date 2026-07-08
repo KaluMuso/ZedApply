@@ -10,6 +10,7 @@ from supabase import Client
 from app.api.v1.jobs import _fingerprint, _strip_html
 from app.schemas.employer import EmployerJobCreateBody, EmployerJobRow
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_job_embedding_text, job_task_type
 from app.services.job_quality import apply_ingest_quality_to_job_data
 from app.services.skill_resolver import resolve_skill_ids
 
@@ -66,7 +67,16 @@ async def create_employer_job(
         )
 
     try:
-        embedding = await generate_embedding(f"{title} {company} {description}")
+        embedding = await generate_embedding(
+            build_job_embedding_text(
+                title=title,
+                company=company,
+                description=description,
+                skills=body.skills_required,
+                location=getattr(body, "location", None),
+            ),
+            task_type=job_task_type(),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

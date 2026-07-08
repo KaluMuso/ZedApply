@@ -141,3 +141,51 @@ async def test_gemini_ok_without_openrouter():
     assert vec[0] == 0.1
     mock_log.assert_called_once()
     assert mock_client.post.await_count == 1
+
+
+def _gemini_settings() -> MagicMock:
+    return MagicMock(
+        embedding_via_openrouter=False,
+        gemini_api_key="AIza-test",
+        openrouter_api_key="",
+        embedding_model="gemini-embedding-001",
+        embedding_dimensions=768,
+    )
+
+
+@pytest.mark.asyncio
+async def test_gemini_payload_includes_task_type_when_set():
+    mock_client = AsyncMock()
+    mock_client.post = AsyncMock(return_value=_gemini_ok_response())
+    mock_cm = MagicMock()
+    mock_cm.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_cm.__aexit__ = AsyncMock(return_value=None)
+
+    with patch("app.services.embedding.get_settings", return_value=_gemini_settings()), patch(
+        "app.services.embedding.circuit_is_open", return_value=False
+    ), patch("app.services.embedding.async_call_with_llm_retry", side_effect=_await_retry), patch(
+        "app.services.embedding.httpx.AsyncClient", return_value=mock_cm
+    ), patch("app.services.embedding.record_gemini_embedding"):
+        await generate_embedding("hello", task_type="RETRIEVAL_DOCUMENT")
+
+    payload = mock_client.post.await_args.kwargs["json"]
+    assert payload["taskType"] == "RETRIEVAL_DOCUMENT"
+
+
+@pytest.mark.asyncio
+async def test_gemini_payload_omits_task_type_by_default():
+    mock_client = AsyncMock()
+    mock_client.post = AsyncMock(return_value=_gemini_ok_response())
+    mock_cm = MagicMock()
+    mock_cm.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_cm.__aexit__ = AsyncMock(return_value=None)
+
+    with patch("app.services.embedding.get_settings", return_value=_gemini_settings()), patch(
+        "app.services.embedding.circuit_is_open", return_value=False
+    ), patch("app.services.embedding.async_call_with_llm_retry", side_effect=_await_retry), patch(
+        "app.services.embedding.httpx.AsyncClient", return_value=mock_cm
+    ), patch("app.services.embedding.record_gemini_embedding"):
+        await generate_embedding("hello")
+
+    payload = mock_client.post.await_args.kwargs["json"]
+    assert "taskType" not in payload  # byte-identical legacy behaviour

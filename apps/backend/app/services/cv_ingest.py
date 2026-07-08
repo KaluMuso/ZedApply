@@ -31,6 +31,7 @@ from app.services.cv_vision_parser import (
     vision_parsed_to_raw_text,
 )
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_cv_embedding_text, cv_task_type
 from app.services.matching import fetch_delivered_match_rows
 from app.services.match_congrats import congrats_matches_from_rows
 from app.services.preferences_auto_populate import auto_populate_from_cv
@@ -160,7 +161,9 @@ async def ingest_cv_file(
     embedding = _cache_get(supabase, embed_cache_key)
     if embedding is None:
         try:
-            embedding = await generate_embedding(raw_text)
+            embedding = await generate_embedding(
+                build_cv_embedding_text(raw_text), task_type=cv_task_type()
+            )
         except ValueError as e:
             if _is_rate_limited(e):
                 return {"status": "busy"}

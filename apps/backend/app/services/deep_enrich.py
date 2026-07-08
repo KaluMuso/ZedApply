@@ -39,6 +39,7 @@ from app.services.job_quality import (
     parent_listing_signature,
 )
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import build_job_embedding_text, job_task_type
 from app.services.gemini_direct import QuotaExhaustedError, generate_json
 from app.services.openrouter_helpers import (
     create_chat_completion_with_retries,
@@ -503,7 +504,13 @@ async def _insert_child_job(
     description = str(patch.get("description") or "")
     try:
         embedding = await generate_embedding(
-            f"{patch['title']} {patch.get('company') or ''} {description[:4000]}"
+            build_job_embedding_text(
+                title=patch["title"],
+                company=patch.get("company"),
+                description=description,
+                skills=patch.get("skills_required"),
+            ),
+            task_type=job_task_type(),
         )
     except Exception as exc:
         logger.warning("deep_enrich child embedding failed: %s", exc)
@@ -765,7 +772,13 @@ async def enrich_job_deep(
     description = str(patch.get("description") or "")
     try:
         embedding = await generate_embedding(
-            f"{patch['title']} {patch.get('company') or ''} {description[:4000]}"
+            build_job_embedding_text(
+                title=patch["title"],
+                company=patch.get("company"),
+                description=description,
+                skills=skills,
+            ),
+            task_type=job_task_type(),
         )
         patch["embedding"] = embedding
     except Exception as exc:

@@ -50,6 +50,7 @@ async def _embed_via_gemini(
     *,
     log_context: LlmLogContext | None,
     supabase,
+    task_type: str | None = None,
 ) -> list[float]:
     settings = get_settings()
     if not settings.gemini_api_key.strip():
@@ -63,6 +64,11 @@ async def _embed_via_gemini(
         "content": {"parts": [{"text": text}]},
         "outputDimensionality": settings.embedding_dimensions,
     }
+    if task_type:
+        # RETRIEVAL_DOCUMENT (jobs) / RETRIEVAL_QUERY (CVs) — only sent when the
+        # structured-embedding flag is on; omitted otherwise for byte-identical
+        # legacy behaviour.
+        payload["taskType"] = task_type
 
     async with httpx.AsyncClient(timeout=30) as client:
         try:
@@ -125,6 +131,7 @@ async def _embed_via_openrouter(
     *,
     log_context: LlmLogContext | None,
     supabase,
+    task_type: str | None = None,
 ) -> list[float]:
     settings = get_settings()
     if not settings.openrouter_api_key:
@@ -132,6 +139,10 @@ async def _embed_via_openrouter(
 
     model = _openrouter_embed_model(settings.embedding_model)
     url = f"{settings.openrouter_base_url.rstrip('/')}/embeddings"
+    # OpenRouter's OpenAI-compatible embeddings API has no taskType field, so
+    # this fallback path is untyped. It only serves when direct Gemini fails, and
+    # re-embeds run through Gemini, so the corpus stays consistently typed; the
+    # rare fallback embedding is a tolerated exception (documented for activation).
     payload = {
         "model": model,
         "input": text,
@@ -211,8 +222,13 @@ async def generate_embedding(
     *,
     log_context: LlmLogContext | None = None,
     supabase=None,
+    task_type: str | None = None,
 ) -> list[float]:
-    """Return a ``settings.embedding_dimensions``-length embedding vector."""
+    """Return a ``settings.embedding_dimensions``-length embedding vector.
+
+    ``task_type`` (e.g. RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY) is applied on the
+    Gemini path only; None (the default) preserves the untyped legacy payload.
+    """
     if circuit_is_open():
         raise ValueError(
             "Embedding service is temporarily unavailable. Please try again shortly."
@@ -223,12 +239,12 @@ async def generate_embedding(
 
     if settings.embedding_via_openrouter:
         return await _embed_via_openrouter(
-            truncated, log_context=log_context, supabase=supabase
+            truncated, log_context=log_context, supabase=supabase, task_type=task_type
         )
 
     try:
         return await _embed_via_gemini(
-            truncated, log_context=log_context, supabase=supabase
+            truncated, log_context=log_context, supabase=supabase, task_type=task_type
         )
     except (_GeminiEmbedAccessDenied, ValueError, Exception) as exc:
         if settings.openrouter_api_key:
@@ -237,7 +253,7 @@ async def generate_embedding(
                 exc,
             )
             return await _embed_via_openrouter(
-                truncated, log_context=log_context, supabase=supabase
+                truncated, log_context=log_context, supabase=supabase, task_type=task_type
             )
         if isinstance(exc, _GeminiEmbedAccessDenied):
             raise ValueError("Embedding service is not configured. Please contact support.") from exc

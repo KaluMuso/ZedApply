@@ -62,6 +62,12 @@ from app.core.tier_gating import get_effective_match_limit
 from app.services.tier_config import get_tier_limits
 from app.schemas.db_enums import QueueStatus
 from app.services.embedding import generate_embedding
+from app.services.embedding_inputs import (
+    build_cv_embedding_text,
+    build_job_embedding_text,
+    cv_task_type,
+    job_task_type,
+)
 from app.services.llm import DASHBOARD_FEATURES
 from app.services.skill_resolver import resolve_skill_id, resolve_skill_ids
 
@@ -537,7 +543,9 @@ async def drain_cv_queue(
 
         try:
             parsed = await parse_cv_with_llm(raw_text)
-            embedding = await generate_embedding(raw_text)
+            embedding = await generate_embedding(
+                build_cv_embedding_text(raw_text), task_type=cv_task_type()
+            )
 
             # Mirror the /cv/upload write path so the resulting cvs row
             # looks identical to a non-queued upload. is_primary=True so
@@ -803,22 +811,43 @@ async def re_embed_all(
         raise HTTPException(status_code=422, detail="target must be jobs|cvs|all")
 
     out = {"jobs": {"updated": 0, "errors": []}, "cvs": {"updated": 0, "errors": []}}
+    # This endpoint IS the corpus-wide activation path for the structured
+    # embedding upgrade (#10): when the flag is on it fetches each job's required
+    # skills and embeds the structured, RETRIEVAL_DOCUMENT-typed text.
+    structured = get_settings().structured_embedding_input
 
     if target in ("jobs", "all"):
-        # Use title + company + first chunk of description as the embedding
-        # text — same shape as the ingest path so re-embeds match what
-        # new rows look like.
         rows = (
             supabase.table("jobs")
-            .select("id, title, company, description")
+            .select("id, title, company, description, location")
             .eq("is_active", True)
             .limit(limit)
             .execute()
         )
-        for row in (rows.data or []):
+        job_rows = rows.data or []
+        skills_by_job: dict[str, list[str]] = {}
+        if structured and job_rows:
+            js = (
+                supabase.table("job_skills")
+                .select("job_id, skills(name)")
+                .in_("job_id", [r["id"] for r in job_rows])
+                .eq("is_required", True)
+                .execute()
+            )
+            for r in (js.data or []):
+                name = (r.get("skills") or {}).get("name")
+                if name:
+                    skills_by_job.setdefault(r["job_id"], []).append(name)
+        for row in job_rows:
             try:
-                text = f"{row['title']} {row.get('company') or ''} {row.get('description') or ''}"
-                emb = await generate_embedding(text)
+                text = build_job_embedding_text(
+                    title=row["title"],
+                    company=row.get("company"),
+                    description=row.get("description"),
+                    skills=skills_by_job.get(row["id"]),
+                    location=row.get("location"),
+                )
+                emb = await generate_embedding(text, task_type=job_task_type())
                 supabase.table("jobs").update({"embedding": emb}).eq("id", row["id"]).execute()
                 out["jobs"]["updated"] += 1
             except Exception as exc:
@@ -834,10 +863,10 @@ async def re_embed_all(
         )
         for row in (rows.data or []):
             try:
-                text = (row.get("raw_text") or "").strip()
-                if not text:
+                text = build_cv_embedding_text(row.get("raw_text"))
+                if not text.strip():
                     continue
-                emb = await generate_embedding(text)
+                emb = await generate_embedding(text, task_type=cv_task_type())
                 supabase.table("cvs").update({"embedding": emb}).eq("id", row["id"]).execute()
                 out["cvs"]["updated"] += 1
             except Exception as exc:
@@ -1624,7 +1653,10 @@ async def create_admin_job(
 
     try:
         embedding = await generate_embedding(
-            f"{body.title} {body.company or ''} {body.description}"
+            build_job_embedding_text(
+                title=body.title, company=body.company, description=body.description
+            ),
+            task_type=job_task_type(),
         )
     except ValueError as e:
         raise HTTPException(status_code=503, detail=str(e))
@@ -1779,7 +1811,10 @@ async def update_admin_job(
     if embedding_regen:
         try:
             update_payload["embedding"] = await generate_embedding(
-                f"{new_title} {new_company or ''} {new_description}"
+                build_job_embedding_text(
+                    title=new_title, company=new_company, description=new_description
+                ),
+                task_type=job_task_type(),
             )
         except ValueError as e:
             raise HTTPException(status_code=503, detail=str(e))
