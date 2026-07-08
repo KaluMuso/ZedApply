@@ -138,7 +138,9 @@ export function buildJobOgImageElement(card: OgJobCardInput): ReactElement {
             color: "rgba(255,255,255,0.86)",
           }}
         >
-          {company} · {location}
+          {/* Single string child: Satori rejects a div with >1 child unless it
+              declares display:flex, which silently produced an empty PNG. */}
+          {`${company} · ${location}`}
         </div>
       </div>
 
@@ -241,7 +243,9 @@ export function buildMatchOgImageElement(card: OgMatchCardInput): ReactElement {
               color: "#fff7ed",
             }}
           >
-            {card.score}%
+            {/* Single string child — see the job-card note: multi-child divs
+                without display:flex crash Satori and yield an empty image. */}
+            {`${card.score}%`}
           </div>
           <div style={{ display: "flex", fontSize: 28, color: "rgba(255,255,255,0.78)" }}>
             match score
