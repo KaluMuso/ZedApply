@@ -32,10 +32,11 @@ class Settings(BaseSettings):
     # Matching-quality upgrade (#10): structured job embedding text (title +
     # required skills + location) and asymmetric taskType (RETRIEVAL_DOCUMENT
     # for jobs, RETRIEVAL_QUERY for CVs). OFF reproduces the legacy
-    # "<title> <company> <description>" / untyped behaviour byte-for-byte, so
-    # merging is a no-op. Flip ON only alongside a full corpus re-embed
-    # (POST /admin/re-embed target=all) or old + new embeddings mix.
-    structured_embedding_input: bool = False
+    # "<title> <company> <description>" / untyped behaviour byte-for-byte.
+    # ACTIVATED 2026-07-08: on a fresh deploy, run scripts/reembed_corpus.py
+    # immediately so existing (untyped) embeddings are rebuilt to match — old +
+    # new embeddings must not mix. Set STRUCTURED_EMBEDDING_INPUT=false to revert.
+    structured_embedding_input: bool = True
 
     # AI: LLM via OpenRouter
     # Stable OpenRouter slug for Gemini 2.0 Flash. The shorthand
