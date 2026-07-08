@@ -234,6 +234,15 @@ class Settings(BaseSettings):
     # Random 0..N extra minutes on top of the gap so the channel doesn't post
     # at robotic exact intervals.
     channel_post_jitter_minutes: int = 10
+    # Daytime posting window (local time). Channel posts scheduled outside
+    # [start, end) are pushed to the next window opening, so a batch enqueued
+    # by the overnight cron lands in business hours instead of at 02:00. Times
+    # are in the local zone `channel_post_tz_offset_hours` east of UTC.
+    # Set start == end (or start > end) to disable the window entirely.
+    channel_post_window_start_hour: int = 7
+    channel_post_window_end_hour: int = 21
+    # Zambia is CAT, UTC+2, no DST.
+    channel_post_tz_offset_hours: int = 2
 
     # Social card themes v2: render the local Pillow cards on the dark
     # palette variant by default. Per-call `dark=` overrides still win.
