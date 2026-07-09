@@ -17,21 +17,26 @@ def _settings(**kw) -> MagicMock:
 
 
 class _Resp:
-    def __init__(self, status=200, data=None):
+    def __init__(self, status=200, data=None, text="error-body"):
         self.status_code = status
         self._data = data or {}
-        self.text = "error-body"
+        self.text = text
 
     def json(self):
         return self._data
 
 
 class _Client:
-    """Async-context httpx.AsyncClient stub returning queued responses."""
+    """Async-context httpx.AsyncClient stub returning queued responses.
+
+    ``post`` and ``get`` share one queue and pop in call order, so a test can
+    line up create -> publish -> container-status responses.
+    """
 
     def __init__(self, responses):
         self._responses = list(responses)
         self.posts: list[str] = []
+        self.gets: list[str] = []
 
     async def __aenter__(self):
         return self
@@ -42,6 +47,16 @@ class _Client:
     async def post(self, url, data=None):
         self.posts.append(url)
         return self._responses.pop(0)
+
+    async def get(self, url, params=None):
+        self.gets.append(url)
+        return self._responses.pop(0)
+
+
+_APP_LIMIT_BODY = (
+    '{"error":{"message":"Application request limit reached",'
+    '"type":"OAuthException","code":4,"error_subcode":2207051}}'
+)
 
 
 class TestGating:
@@ -137,3 +152,53 @@ class TestInstagram:
             return_value=_settings(instagram_business_id="ig", facebook_page_access_token="tok"),
         ), patch.object(sgp.httpx, "AsyncClient", return_value=client):
             assert await sgp.publish_to_instagram("https://cdn/x.png", "c") is False
+
+    @pytest.mark.asyncio
+    async def test_app_rate_limit_but_container_published_is_success(self):
+        """IG publishes despite the app-rate-limit 403; polling the container
+        confirms PUBLISHED, so we return True (dedup marks it done -> no
+        every-5-min duplicate re-post)."""
+        client = _Client([
+            _Resp(200, {"id": "cid"}),                       # create
+            _Resp(403, text=_APP_LIMIT_BODY),                # media_publish throttled
+            _Resp(200, {"status_code": "PUBLISHED"}),        # container status poll
+        ])
+        with patch.object(
+            sgp,
+            "get_settings",
+            return_value=_settings(instagram_business_id="ig", facebook_page_access_token="tok"),
+        ), patch.object(sgp.httpx, "AsyncClient", return_value=client):
+            ok = await sgp.publish_to_instagram("https://cdn/x.png", "caption")
+        assert ok is True
+        assert client.gets and client.gets[0].endswith("/cid")
+        assert sgp.get_last_graph_error("instagram") is None
+
+    @pytest.mark.asyncio
+    async def test_app_rate_limit_with_container_error_is_failure(self):
+        """If the container genuinely errored, the rate-limit path still fails."""
+        client = _Client([
+            _Resp(200, {"id": "cid"}),
+            _Resp(403, text=_APP_LIMIT_BODY),
+            _Resp(200, {"status_code": "ERROR"}),
+        ])
+        with patch.object(
+            sgp,
+            "get_settings",
+            return_value=_settings(instagram_business_id="ig", facebook_page_access_token="tok"),
+        ), patch.object(sgp.httpx, "AsyncClient", return_value=client):
+            assert await sgp.publish_to_instagram("https://cdn/x.png", "c") is False
+
+    @pytest.mark.asyncio
+    async def test_non_rate_limit_publish_error_returns_false(self):
+        """A real publish error (not the app-rate-limit) still fails, no poll."""
+        client = _Client([
+            _Resp(200, {"id": "cid"}),
+            _Resp(400, {"error": {"message": "Invalid media", "code": 100}}, text='{"error":{"code":100}}'),
+        ])
+        with patch.object(
+            sgp,
+            "get_settings",
+            return_value=_settings(instagram_business_id="ig", facebook_page_access_token="tok"),
+        ), patch.object(sgp.httpx, "AsyncClient", return_value=client):
+            assert await sgp.publish_to_instagram("https://cdn/x.png", "c") is False
+            assert not client.gets  # no status poll for a non-throttle error
