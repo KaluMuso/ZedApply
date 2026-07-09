@@ -52,3 +52,33 @@ async def mark_notification_as_read(
     if row is None:
         raise HTTPException(status_code=404, detail="Notification not found")
     return InAppNotificationReadResponse(notification=row)
+
+
+@router.get("/ad/{campaign_id}")
+async def sponsored_ad_click(campaign_id: str, supabase=Depends(get_supabase)):
+    """PUBLIC: count a sponsored-ad click, then redirect to the advertiser URL.
+
+    No auth — this is the URL a sponsored push opens. Counts best-effort so a
+    counter hiccup never blocks the redirect the user is waiting on.
+    """
+    from fastapi.responses import RedirectResponse
+
+    res = (
+        supabase.table("admin_notification_campaigns")
+        .select("click_url, is_sponsored, clicks")
+        .eq("id", campaign_id)
+        .limit(1)
+        .execute()
+    )
+    rows = res.data or []
+    row = rows[0] if rows and isinstance(rows[0], dict) else {}
+    click_url = row.get("click_url")
+    if not row.get("is_sponsored") or not click_url:
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        supabase.table("admin_notification_campaigns").update(
+            {"clicks": int(row.get("clicks") or 0) + 1}
+        ).eq("id", campaign_id).execute()
+    except Exception:
+        pass
+    return RedirectResponse(url=click_url, status_code=302)

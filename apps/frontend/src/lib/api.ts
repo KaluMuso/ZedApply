@@ -2920,6 +2920,14 @@ export interface AdminNotificationCreate {
   target_tier?: string;
   /** Value for a segment audience (province, "active"/"dormant", "daily"/"weekly"). */
   segment_value?: string;
+  /** Skills targeting — ANDs with the audience (users whose CV has any of these). */
+  target_skills?: string[];
+  // Sponsored ad (paid placement from another company).
+  is_sponsored?: boolean;
+  advertiser_name?: string;
+  advertiser_logo_url?: string;
+  /** External advertiser landing URL (distinct from the internal deep-link url). */
+  click_url?: string;
   scheduled_at?: string;
 }
 
@@ -2957,6 +2965,9 @@ export interface AdminNotificationCampaignSummary {
   recipients_sent: number;
   recipients_skipped: number;
   recipients_failed: number;
+  is_sponsored?: boolean;
+  advertiser_name?: string | null;
+  clicks?: number;
 }
 
 export interface AdminNotificationCampaignList {

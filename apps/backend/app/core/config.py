@@ -201,6 +201,9 @@ class Settings(BaseSettings):
     # operator address that already appears in the footer + auth page.
     contact_email: str = "convergeozambia@gmail.com"
     app_url: str = "https://zedapply.com"
+    # Public base URL of THIS backend (used to build the sponsored-ad
+    # click-tracking redirect that a push notification opens).
+    public_api_url: str = "https://api.zedapply.com"
 
     # Google Search Console (read-only service account for indexation monitoring).
     # JSON key contents as a single-line env var. Add the service account email

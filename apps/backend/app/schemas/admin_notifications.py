@@ -36,6 +36,14 @@ class AdminNotificationCreate(BaseModel):
     # The concrete value for a segment audience (province name, "active" /
     # "dormant", "daily" / "weekly"). Ignored for all/tier.
     segment_value: str | None = Field(None, max_length=100)
+    # Skills targeting — ANDs with the audience above (users whose CV has ANY of
+    # these skills). Available for any campaign; the main use is sponsored ads.
+    target_skills: list[str] | None = Field(None, max_length=25)
+    # ── Sponsored ad (paid placement from another company) ────────────────
+    is_sponsored: bool = False
+    advertiser_name: str | None = Field(None, max_length=120)
+    advertiser_logo_url: str | None = Field(None, max_length=512)
+    click_url: str | None = Field(None, max_length=1024)
     scheduled_at: datetime | None = None
 
     @model_validator(mode="after")
@@ -49,6 +57,11 @@ class AdminNotificationCreate(BaseModel):
             raise ValueError(f"segment_value is required when target_audience is {aud.value}")
         if aud not in _SEGMENT_AUDIENCES and self.segment_value is not None:
             raise ValueError("segment_value is only valid for a segment audience")
+        if self.is_sponsored:
+            if not (self.advertiser_name or "").strip():
+                raise ValueError("advertiser_name is required for a sponsored ad")
+            if not (self.click_url or "").strip().lower().startswith(("http://", "https://")):
+                raise ValueError("click_url must be a valid http(s) URL for a sponsored ad")
         return self
 
 
@@ -87,6 +100,9 @@ class AdminNotificationCampaignSummary(BaseModel):
     recipients_sent: int = 0
     recipients_skipped: int = 0
     recipients_failed: int = 0
+    is_sponsored: bool = False
+    advertiser_name: str | None = None
+    clicks: int = 0
 
 
 class AdminNotificationCampaignList(BaseModel):

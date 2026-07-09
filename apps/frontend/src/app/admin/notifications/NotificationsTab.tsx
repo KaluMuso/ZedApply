@@ -45,6 +45,11 @@ export function NotificationsTab({ token }: { token: string }) {
   const [targetAudience, setTargetAudience] = useState<TargetAudience>("all");
   const [targetTier, setTargetTier] = useState<string>("starter");
   const [segmentValue, setSegmentValue] = useState<string>("");
+  const [skillsInput, setSkillsInput] = useState<string>("");
+  const [isSponsored, setIsSponsored] = useState(false);
+  const [advertiserName, setAdvertiserName] = useState("");
+  const [advertiserLogoUrl, setAdvertiserLogoUrl] = useState("");
+  const [clickUrl, setClickUrl] = useState("");
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -105,6 +110,15 @@ export function NotificationsTab({ token }: { token: string }) {
       notify.error("Enter a value for the selected segment");
       return;
     }
+    if (isSponsored && (!advertiserName.trim() || !/^https?:\/\//.test(clickUrl.trim()))) {
+      notify.error("Sponsored ads need an advertiser name and an http(s) click URL");
+      return;
+    }
+
+    const skills = skillsInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     const payload: AdminNotificationCreate = {
       title: title.trim(),
@@ -113,6 +127,12 @@ export function NotificationsTab({ token }: { token: string }) {
       target_audience: targetAudience,
       target_tier: targetAudience === "tier" ? targetTier : undefined,
       segment_value: isSegment ? segmentValue.trim() : undefined,
+      target_skills: skills.length ? skills : undefined,
+      is_sponsored: isSponsored || undefined,
+      advertiser_name: isSponsored ? advertiserName.trim() : undefined,
+      advertiser_logo_url:
+        isSponsored && advertiserLogoUrl.trim() ? advertiserLogoUrl.trim() : undefined,
+      click_url: isSponsored ? clickUrl.trim() : undefined,
       scheduled_at:
         scheduleEnabled && scheduledAt
           ? new Date(scheduledAt).toISOString()
@@ -246,6 +266,57 @@ export function NotificationsTab({ token }: { token: string }) {
               ) : null}
             </fieldset>
             <div className="space-y-2">
+              <label htmlFor="notif-skills" className="text-sm font-medium">
+                Target skills (optional, comma-separated)
+              </label>
+              <Input
+                id="notif-skills"
+                value={skillsInput}
+                onChange={(e) => setSkillsInput(e.target.value)}
+                placeholder="e.g. welding, accounting"
+              />
+              <p className="text-xs text-muted-foreground">
+                ANDs with the audience — only users whose CV lists any of these skills.
+              </p>
+            </div>
+
+            <fieldset className="space-y-3 rounded-md border border-border/60 p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={isSponsored}
+                  onChange={(e) => setIsSponsored(e.target.checked)}
+                />
+                Sponsored ad (paid placement from another company)
+              </label>
+              {isSponsored ? (
+                <div className="space-y-2">
+                  <Input
+                    value={advertiserName}
+                    onChange={(e) => setAdvertiserName(e.target.value)}
+                    placeholder="Advertiser name (shown as 'Sponsored · …')"
+                    aria-label="Advertiser name"
+                  />
+                  <Input
+                    value={advertiserLogoUrl}
+                    onChange={(e) => setAdvertiserLogoUrl(e.target.value)}
+                    placeholder="Advertiser logo URL (optional)"
+                    aria-label="Advertiser logo URL"
+                  />
+                  <Input
+                    value={clickUrl}
+                    onChange={(e) => setClickUrl(e.target.value)}
+                    placeholder="https://advertiser.example/landing (external click URL)"
+                    aria-label="External click URL"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Clicks route through a tracker (counted for billing) then to this URL.
+                  </p>
+                </div>
+              ) : null}
+            </fieldset>
+
+            <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -284,19 +355,30 @@ export function NotificationsTab({ token }: { token: string }) {
           <p className="text-sm text-muted-foreground">Audience: {audienceLabel}</p>
           <div className="rounded-lg border bg-muted/40 p-4 shadow-sm">
             <div className="flex items-start gap-3">
-              {/* The real notification icon users receive (matches the push payload). */}
+              {/* Matches the push payload: advertiser logo for sponsored ads,
+                  otherwise the real ZedApply notification icon. */}
               <img
-                src="/icons/icon-192.svg"
-                alt="ZedApply"
-                className="h-10 w-10 shrink-0 rounded-md border bg-background"
+                src={
+                  isSponsored && advertiserLogoUrl.trim()
+                    ? advertiserLogoUrl.trim()
+                    : "/icons/icon-192.svg"
+                }
+                alt={isSponsored ? advertiserName || "Advertiser" : "ZedApply"}
+                className="h-10 w-10 shrink-0 rounded-md border bg-background object-cover"
               />
               <div className="min-w-0 space-y-1.5">
-                <p className="text-xs text-muted-foreground">ZedApply · now</p>
+                <p className="text-xs text-muted-foreground">
+                  {isSponsored
+                    ? `Sponsored · ${advertiserName.trim() || "Advertiser"}`
+                    : "ZedApply · now"}
+                </p>
                 <p className="font-semibold leading-snug">{preview.title}</p>
                 <p className="text-sm text-muted-foreground">{preview.body}</p>
                 <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md border bg-background px-2 py-0.5 text-xs text-primary">
                   <span aria-hidden>🔗</span>
-                  <span className="truncate">{preview.url}</span>
+                  <span className="truncate">
+                    {isSponsored ? clickUrl.trim() || "advertiser URL" : preview.url}
+                  </span>
                 </span>
               </div>
             </div>

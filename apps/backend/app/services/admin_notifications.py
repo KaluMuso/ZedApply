@@ -7,7 +7,7 @@ from typing import Any
 
 from supabase import Client
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.schemas.admin_notifications import (
     AdminNotificationCreate,
     AdminNotificationCreateResponse,
@@ -70,13 +70,41 @@ def _apply_audience_filter(
     return query  # "all" — no filter
 
 
+def _users_with_skills(supabase: Client, skills: list[str]) -> set[str] | None:
+    """user_ids whose CV carries ANY of ``skills`` (by canonical name).
+
+    Returns None when the filter is empty (no skills targeting). An empty set
+    means "targeted skills, but nobody has them" — a real (empty) audience.
+    """
+    names = [s.strip().lower() for s in skills if s and s.strip()]
+    if not names:
+        return None
+    try:
+        srows = supabase.table("skills").select("id").in_("name", names).execute()
+        skill_ids = [r["id"] for r in (srows.data or []) if isinstance(r, dict) and r.get("id")]
+        if not skill_ids:
+            return set()
+        urows = (
+            supabase.table("user_skills").select("user_id").in_("skill_id", skill_ids).execute()
+        )
+        return {
+            str(r["user_id"]) for r in (urows.data or [])
+            if isinstance(r, dict) and r.get("user_id")
+        }
+    except Exception:
+        logger.warning("skills targeting lookup failed", exc_info=True)
+        return None  # fail open — don't silently drop the whole audience
+
+
 def _fetch_target_user_ids(
     supabase: Client,
     *,
     target_audience: NotificationTargetAudience,
     target_tier: str | None,
     segment_value: str | None = None,
+    target_skills: list[str] | None = None,
 ) -> list[str]:
+    skill_user_ids = _users_with_skills(supabase, target_skills or [])
     user_ids: list[str] = []
     offset = 0
     while True:
@@ -93,7 +121,10 @@ def _fetch_target_user_ids(
             break
         for row in rows:
             if isinstance(row, dict) and row.get("id"):
-                user_ids.append(str(row["id"]))
+                uid = str(row["id"])
+                # Skills targeting ANDs with the audience.
+                if skill_user_ids is None or uid in skill_user_ids:
+                    user_ids.append(uid)
         if len(rows) < _USER_PAGE_SIZE:
             break
         offset += _USER_PAGE_SIZE
@@ -118,20 +149,31 @@ def _insert_recipient_rows(
 
 
 def _build_push_payload(campaign: dict[str, Any]) -> dict[str, Any]:
-    url = (campaign.get("url") or "/matches").strip() or "/matches"
-    if not url.startswith("/"):
-        url = f"/{url.lstrip('/')}"
-    title = str(campaign.get("title") or "Zed Apply")
-    body = str(campaign.get("body") or "")
     campaign_id = str(campaign.get("id") or "")
+    title = str(campaign.get("title") or "ZedApply")
+    body = str(campaign.get("body") or "")
+    sponsored = bool(campaign.get("is_sponsored"))
+    if sponsored:
+        # Ad disclosure + advertiser logo; the click routes through the tracker
+        # (counts + 302 to the external advertiser URL).
+        advertiser = str(campaign.get("advertiser_name") or "Sponsor")
+        body = f"Sponsored · {advertiser}\n{body}".strip()
+        icon = str(campaign.get("advertiser_logo_url") or "").strip() or "/icons/icon-192.svg"
+        base = get_settings().public_api_url.rstrip("/")
+        action_url = f"{base}/api/v1/notifications/ad/{campaign_id}"
+    else:
+        action_url = (campaign.get("url") or "/matches").strip() or "/matches"
+        if not action_url.startswith("/"):
+            action_url = f"/{action_url.lstrip('/')}"
+        icon = "/icons/icon-192.svg"
     return {
         "title": title[:120],
         "body": body[:500],
-        "url": url,
+        "url": action_url,
         "tag": f"admin-broadcast-{campaign_id}",
-        "icon": "/icons/icon-192.svg",
+        "icon": icon,
         "badge": "/icons/icon-192.svg",
-        "data": {"url": url, "campaign_id": campaign_id},
+        "data": {"url": action_url, "campaign_id": campaign_id, "sponsored": sponsored},
     }
 
 
@@ -144,7 +186,10 @@ async def deliver_campaign(
     """Send pending recipient rows for one campaign."""
     campaign_res = (
         supabase.table("admin_notification_campaigns")
-        .select("id, title, body, url, status")
+        .select(
+            "id, title, body, url, status, is_sponsored, advertiser_name, "
+            "advertiser_logo_url, click_url"
+        )
         .eq("id", campaign_id)
         .limit(1)
         .execute()
@@ -281,6 +326,7 @@ async def create_admin_notification_campaign(
 
     tier_value = body.target_tier.value if body.target_tier else None
     segment_value = (body.segment_value or "").strip() or None
+    target_skills = [s.strip() for s in (body.target_skills or []) if s and s.strip()] or None
     campaign_row = {
         "title": body.title.strip(),
         "body": body.body.strip(),
@@ -288,6 +334,11 @@ async def create_admin_notification_campaign(
         "target_audience": body.target_audience.value,
         "target_tier": tier_value,
         "segment_value": segment_value,
+        "target_skills": target_skills,
+        "is_sponsored": bool(body.is_sponsored),
+        "advertiser_name": (body.advertiser_name or "").strip() or None,
+        "advertiser_logo_url": (body.advertiser_logo_url or "").strip() or None,
+        "click_url": (body.click_url or "").strip() or None,
         "scheduled_at": _iso(body.scheduled_at),
         "status": initial_status,
         "created_by": created_by,
@@ -311,6 +362,7 @@ async def create_admin_notification_campaign(
         target_audience=body.target_audience,
         target_tier=tier_value,
         segment_value=segment_value,
+        target_skills=target_skills,
     )
     _insert_recipient_rows(supabase, campaign_id, user_ids)
 
@@ -390,7 +442,7 @@ async def dispatch_due_campaigns(
 _CAMPAIGN_SUMMARY_FIELDS = (
     "id, title, status, target_audience, target_tier, segment_value, created_at, "
     "scheduled_at, started_at, completed_at, recipients_queued, recipients_sent, "
-    "recipients_skipped, recipients_failed"
+    "recipients_skipped, recipients_failed, is_sponsored, advertiser_name, clicks"
 )
 
 
