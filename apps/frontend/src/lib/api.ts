@@ -2905,7 +2905,12 @@ export interface BwanaConfigPreview {
   system_prompt_version: string;
 }
 
-export type AdminNotificationTargetAudience = "all" | "tier";
+export type AdminNotificationTargetAudience =
+  | "all"
+  | "tier"
+  | "location"
+  | "activity"
+  | "alert_frequency";
 
 export interface AdminNotificationCreate {
   title: string;
@@ -2913,6 +2918,8 @@ export interface AdminNotificationCreate {
   url?: string;
   target_audience: AdminNotificationTargetAudience;
   target_tier?: string;
+  /** Value for a segment audience (province, "active"/"dormant", "daily"/"weekly"). */
+  segment_value?: string;
   scheduled_at?: string;
 }
 
@@ -2921,6 +2928,7 @@ export interface AdminNotificationCreateResponse {
   status: "scheduled" | "sending" | "completed";
   target_audience: AdminNotificationTargetAudience;
   target_tier?: string | null;
+  segment_value?: string | null;
   recipients_queued: number;
   scheduled_at?: string | null;
   message: string;
@@ -2940,6 +2948,7 @@ export interface AdminNotificationCampaignSummary {
   status: AdminNotificationCampaignStatus;
   target_audience: AdminNotificationTargetAudience;
   target_tier?: string | null;
+  segment_value?: string | null;
   created_at: string;
   scheduled_at?: string | null;
   started_at?: string | null;

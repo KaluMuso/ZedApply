@@ -19,7 +19,24 @@ const TIERS = [
   { value: "super_standard", label: "Super Standard" },
 ] as const;
 
-type TargetAudience = "all" | "tier";
+type TargetAudience = "all" | "tier" | "location" | "activity" | "alert_frequency";
+
+const SEGMENT_AUDIENCES: readonly TargetAudience[] = [
+  "location",
+  "activity",
+  "alert_frequency",
+];
+
+const ACTIVITY_OPTIONS = [
+  { value: "active", label: "Active (last 30 days)" },
+  { value: "dormant", label: "Dormant (30+ days / never)" },
+] as const;
+
+const FREQUENCY_OPTIONS = [
+  { value: "daily", label: "Daily digest" },
+  { value: "weekly", label: "Weekly digest" },
+  { value: "instant", label: "Instant alerts" },
+] as const;
 
 export function NotificationsTab({ token }: { token: string }) {
   const [title, setTitle] = useState("");
@@ -27,6 +44,7 @@ export function NotificationsTab({ token }: { token: string }) {
   const [url, setUrl] = useState("/matches");
   const [targetAudience, setTargetAudience] = useState<TargetAudience>("all");
   const [targetTier, setTargetTier] = useState<string>("starter");
+  const [segmentValue, setSegmentValue] = useState<string>("");
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -61,10 +79,17 @@ export function NotificationsTab({ token }: { token: string }) {
     [title, body, url]
   );
 
-  const audienceLabel =
-    targetAudience === "all"
-      ? "All users"
-      : `Tier: ${TIERS.find((t) => t.value === targetTier)?.label ?? targetTier}`;
+  const isSegment = SEGMENT_AUDIENCES.includes(targetAudience);
+  const audienceLabel = (() => {
+    if (targetAudience === "all") return "All users";
+    if (targetAudience === "tier")
+      return `Tier: ${TIERS.find((t) => t.value === targetTier)?.label ?? targetTier}`;
+    if (targetAudience === "location")
+      return `Location: ${segmentValue || "—"}`;
+    if (targetAudience === "activity")
+      return `Activity: ${ACTIVITY_OPTIONS.find((o) => o.value === segmentValue)?.label ?? "—"}`;
+    return `Frequency: ${FREQUENCY_OPTIONS.find((o) => o.value === segmentValue)?.label ?? "—"}`;
+  })();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,6 +101,10 @@ export function NotificationsTab({ token }: { token: string }) {
       notify.error("Select a subscription tier");
       return;
     }
+    if (isSegment && !segmentValue.trim()) {
+      notify.error("Enter a value for the selected segment");
+      return;
+    }
 
     const payload: AdminNotificationCreate = {
       title: title.trim(),
@@ -83,6 +112,7 @@ export function NotificationsTab({ token }: { token: string }) {
       url: url.trim() || undefined,
       target_audience: targetAudience,
       target_tier: targetAudience === "tier" ? targetTier : undefined,
+      segment_value: isSegment ? segmentValue.trim() : undefined,
       scheduled_at:
         scheduleEnabled && scheduledAt
           ? new Date(scheduledAt).toISOString()
@@ -152,24 +182,28 @@ export function NotificationsTab({ token }: { token: string }) {
             </div>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Audience</legend>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="audience"
-                  checked={targetAudience === "all"}
-                  onChange={() => setTargetAudience("all")}
-                />
-                All users
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="audience"
-                  checked={targetAudience === "tier"}
-                  onChange={() => setTargetAudience("tier")}
-                />
-                By subscription tier
-              </label>
+              {(
+                [
+                  ["all", "All users"],
+                  ["tier", "By subscription tier"],
+                  ["location", "By location / province"],
+                  ["activity", "By activity"],
+                  ["alert_frequency", "By alert frequency"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="audience"
+                    checked={targetAudience === value}
+                    onChange={() => {
+                      setTargetAudience(value);
+                      setSegmentValue("");
+                    }}
+                  />
+                  {label}
+                </label>
+              ))}
               {targetAudience === "tier" ? (
                 <select
                   className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -179,6 +213,33 @@ export function NotificationsTab({ token }: { token: string }) {
                   {TIERS.map((tier) => (
                     <option key={tier.value} value={tier.value}>
                       {tier.label}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              {targetAudience === "location" ? (
+                <Input
+                  className="mt-2"
+                  value={segmentValue}
+                  onChange={(e) => setSegmentValue(e.target.value)}
+                  placeholder="e.g. Lusaka, Copperbelt"
+                  aria-label="Location or province"
+                />
+              ) : null}
+              {targetAudience === "activity" || targetAudience === "alert_frequency" ? (
+                <select
+                  className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={segmentValue}
+                  onChange={(e) => setSegmentValue(e.target.value)}
+                  aria-label="Segment value"
+                >
+                  <option value="">Select…</option>
+                  {(targetAudience === "activity"
+                    ? ACTIVITY_OPTIONS
+                    : FREQUENCY_OPTIONS
+                  ).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
                     </option>
                   ))}
                 </select>
@@ -223,15 +284,20 @@ export function NotificationsTab({ token }: { token: string }) {
           <p className="text-sm text-muted-foreground">Audience: {audienceLabel}</p>
           <div className="rounded-lg border bg-muted/40 p-4 shadow-sm">
             <div className="flex items-start gap-3">
-              <div
-                className="h-10 w-10 shrink-0 rounded-md bg-primary/10"
-                aria-hidden
+              {/* The real notification icon users receive (matches the push payload). */}
+              <img
+                src="/icons/icon-192.svg"
+                alt="ZedApply"
+                className="h-10 w-10 shrink-0 rounded-md border bg-background"
               />
-              <div className="min-w-0 space-y-1">
-                <p className="text-xs text-muted-foreground">Zed Apply · now</p>
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs text-muted-foreground">ZedApply · now</p>
                 <p className="font-semibold leading-snug">{preview.title}</p>
                 <p className="text-sm text-muted-foreground">{preview.body}</p>
-                <p className="truncate text-xs text-primary">{preview.url}</p>
+                <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md border bg-background px-2 py-0.5 text-xs text-primary">
+                  <span aria-hidden>🔗</span>
+                  <span className="truncate">{preview.url}</span>
+                </span>
               </div>
             </div>
           </div>
