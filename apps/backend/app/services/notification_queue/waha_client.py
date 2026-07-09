@@ -62,12 +62,19 @@ async def waha_send_image(
         raise RuntimeError("WAHA_API_URL is not configured")
 
     session_name = session or cfg.waha_session_name or "default"
+    # A trailing '?' (supabase-py get_public_url quirk) trips WAHA's URL
+    # validator -> 422; mimetype+filename are the documented file fields.
+    clean_url = (image_url or "").rstrip("?")
     async with httpx.AsyncClient() as client:
         response = await client.post(
             f"{cfg.waha_api_url.rstrip('/')}/api/sendImage",
             json={
                 "chatId": chat_id,
-                "file": {"url": image_url},
+                "file": {
+                    "mimetype": "image/png",
+                    "filename": "card.png",
+                    "url": clean_url,
+                },
                 "caption": caption,
                 "session": session_name,
             },
