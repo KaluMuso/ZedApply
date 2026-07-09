@@ -177,6 +177,11 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
     body = await request.json()
     event = body.get("event")
+    # Observability: every authenticated inbound webhook logs its event so
+    # reply-to-apply issues are diagnosable — `grep "inbound WhatsApp webhook"`.
+    # No lines at all => WAHA isn't posting here (webhook URL/events unset);
+    # "invalid or missing X-Webhook-Token" above => token mismatch.
+    logger.info("inbound WhatsApp webhook: event=%s", event)
 
     if event == "message.ack":
         from app.services.notification_queue.receipts import process_message_ack
