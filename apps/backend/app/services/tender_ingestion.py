@@ -27,6 +27,7 @@ from app.services.tender_link_scraper import (
     select_pdf_links,
 )
 from app.services.tenders_csv import tender_row_to_upsert
+from app.services.zaqa import mentions_zaqa
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +180,9 @@ async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple
 
         try:
             payload = tender_row_to_upsert(csv_row)
+            payload["requires_zaqa"] = mentions_zaqa(
+                raw_tender.get("Title"), raw_tender.get("Description"),
+            )
             if payload["closing_date"] < stale_cutoff:
                 logger.info(
                     "Skipping stale tender (closed %s): %r",

@@ -255,6 +255,9 @@ class JobCreate(BaseModel):
     experience_min_years: Optional[int] = Field(None, ge=0, le=50)
     seniority_level: Optional[str] = Field(None, max_length=32)
     qualifications_required: list[str] = Field(default_factory=list)
+    # True when the posting requires a ZAQA (Zambia Qualifications Authority)
+    # certificate. Set by the extraction LLM and/or a keyword scan at ingest.
+    requires_zaqa: bool = False
 
     # Deep-scrape enrichment (migration 045) — optional on create/ingest.
     source_platform: Optional[str] = Field(None, max_length=64)
@@ -476,6 +479,9 @@ class Job(BaseModel):
     contact_email: Optional[str] = None
     contact_whatsapp: Optional[str] = None
     is_enriched: bool = False
+    # True when the posting requires a ZAQA (Zambia Qualifications Authority)
+    # certificate — drives the "ZAQA required" ribbon on cards + detail pages.
+    requires_zaqa: bool = False
 
     @field_validator("employment_type", "work_arrangement", "pay_frequency", mode="before")
     @classmethod
@@ -721,6 +727,7 @@ class AdminJobUpdate(BaseModel):
     experience_min_years: Optional[int] = Field(None, ge=0, le=50)
     seniority_level: Optional[str] = Field(None, max_length=32)
     qualifications_required: Optional[list[str]] = None
+    requires_zaqa: Optional[bool] = None
     parent_listing_signature: Optional[str] = Field(None, max_length=64)
 
     model_config = ConfigDict(extra="forbid")

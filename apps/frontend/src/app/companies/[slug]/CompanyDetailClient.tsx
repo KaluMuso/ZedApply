@@ -68,6 +68,7 @@ function CompanyJobsSection({
               workArrangement={job.work_arrangement}
               hybridDaysPerWeek={job.hybrid_days_per_week}
               payFrequency={job.pay_frequency}
+              requiresZaqa={job.requires_zaqa}
               listingClosed={job.visibility_status !== "open"}
             />
           ))}

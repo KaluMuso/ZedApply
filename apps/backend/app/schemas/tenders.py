@@ -73,6 +73,7 @@ class TenderListItem(BaseModel):
     document_fee_ngwee: int | None = None
     authenticity_status: TenderAuthenticityStatus = "unverified"
     is_active: bool = True
+    requires_zaqa: bool = False
     created_at: datetime | None = None
 
 
@@ -114,6 +115,7 @@ class TenderPublicPreview(BaseModel):
     authenticity_status: TenderAuthenticityStatus = "unverified"
     source_url: str | None = None
     is_active: bool = True
+    requires_zaqa: bool = False
 
 
 class TenderResponse(BaseModel):
@@ -180,5 +182,6 @@ class TenderResponse(BaseModel):
 
     # Bookkeeping
     is_active: bool = True
+    requires_zaqa: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None

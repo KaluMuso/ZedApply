@@ -111,7 +111,12 @@ _TENDER_SCHEMA = {
                     "estimated_value_max_kwacha": {"type": "NUMBER", "nullable": True},
                     "contact_name": {"type": "STRING", "nullable": True},
                     "contact_email": {"type": "STRING", "nullable": True},
-                    "contact_phone": {"type": "STRING", "nullable": True}
+                    "contact_phone": {"type": "STRING", "nullable": True},
+                    "requires_zaqa": {
+                        "type": "BOOLEAN",
+                        "description": "true if bidders must hold a ZAQA (Zambia Qualifications Authority) certificate / qualification verification",
+                        "nullable": True,
+                    }
                 },
                 "required": ["title", "procuring_entity"]
             }

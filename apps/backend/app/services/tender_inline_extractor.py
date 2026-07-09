@@ -20,6 +20,7 @@ from supabase import Client
 
 from app.services.tender_embeddings import ensure_tender_embedding
 from app.services.tender_pdf_extractor import extract_tenders_via_llm
+from app.services.zaqa import mentions_zaqa
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +157,10 @@ async def extract_inline_tenders(
             tender["category"] = "General"
         if not tender.get("province"):
             tender["province"] = "National"
+        tender["requires_zaqa"] = bool(tender.get("requires_zaqa")) or mentions_zaqa(
+            tender.get("title"), tender.get("description"),
+            tender.get("requirements"), tender.get("eligibility_criteria"),
+        )
 
         if not tender.get("title") or not tender.get("closing_date"):
             errors.append(f"Skipped missing required fields: {tender.get('title')}")

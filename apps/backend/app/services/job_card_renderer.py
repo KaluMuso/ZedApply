@@ -56,6 +56,15 @@ _META_FIELDS: list[tuple[str, str]] = [
     ("deadline", "CLOSES"),
 ]
 
+# amber-600 — the "ZAQA required" ribbon colour (matches the website badge).
+_ZAQA_RIBBON = (202, 138, 4)
+
+
+def _truthy(v: Any) -> bool:
+    if isinstance(v, bool):
+        return v
+    return str(v or "").strip().lower() in ("1", "true", "yes", "y")
+
 
 def local_card_status() -> dict[str, Any]:
     """Status row for the admin Social integrations panel.
@@ -138,6 +147,16 @@ def _render_png(
                            radius=pill_h // 2, fill=theme.accent)
     draw.text((left + 23, y + (9 if landscape else 11)), label, font=pill_font,
               fill=theme.on_accent)
+    # ── "ZAQA required" ribbon (right-aligned on the pill row) ────────────────
+    if _truthy(fields.get("requires_zaqa")):
+        z_label = "ZAQA REQUIRED"
+        z_font = _font(True, 20 if landscape else 22)
+        z_tw = draw.textlength(z_label, font=z_font)
+        z_left = right - (z_tw + 40)
+        draw.rounded_rectangle((z_left, y, right, y + pill_h),
+                               radius=pill_h // 2, fill=_ZAQA_RIBBON)
+        draw.text((z_left + 20, y + (9 if landscape else 12)), z_label,
+                  font=z_font, fill=(255, 255, 255))
     y += 64 if landscape else 80
 
     # ── Title (auto-sized) + accent underline ────────────────────────────────

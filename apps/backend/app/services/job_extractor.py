@@ -92,6 +92,9 @@ class ExtractedJob(BaseModel):
     pay_frequency: Optional[str] = Field(None, max_length=16)
     bonus_structure: Optional[str] = Field(None, max_length=500)
     equity_offered: Optional[bool] = None
+    # True when the ad requires a ZAQA (Zambia Qualifications Authority)
+    # certificate. The ingest pipeline also keyword-scans as a safety net.
+    requires_zaqa: Optional[bool] = None
     # Free-text salary string the extractor can emit when it can't
     # confidently split into ngwee. The ingest pipeline parses this via
     # _parse_salary_to_ngwee. Never stored.
@@ -178,6 +181,7 @@ Extract these fields and return ONLY valid JSON:
   "pay_frequency":    "<one of: monthly | annual | hourly | daily; null if unclear>",
   "bonus_structure":  "<freeform bonus / commission description; null if absent>",
   "equity_offered":   <true | false | null>,
+  "requires_zaqa":    <true if the ad requires a ZAQA / Zambia Qualifications Authority certificate or qualification verification, else false>,
   "salary_text":      "<the raw salary string from the message if present (e.g. 'K15,000 - K20,000'), else null>",
 
   "confidence":       <0-100; how sure you are this message is a real job post>

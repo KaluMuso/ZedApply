@@ -854,6 +854,7 @@ export default function JobsPageClient({
                 workArrangement={job.work_arrangement}
                 hybridDaysPerWeek={job.hybrid_days_per_week}
                 payFrequency={job.pay_frequency}
+                requiresZaqa={job.requires_zaqa}
                 saveToken={token}
                 jobSaved={savedJobIds.has(job.id)}
                 onSaveChange={(jobId, next) => {
