@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from supabase import Client
@@ -42,18 +42,51 @@ def _should_send_immediately(scheduled_at: datetime | None, now: datetime) -> bo
     return scheduled_at <= now
 
 
+_ACTIVITY_WINDOW_DAYS = 30
+
+
+def _apply_audience_filter(
+    query: Any,
+    *,
+    target_audience: NotificationTargetAudience,
+    target_tier: str | None,
+    segment_value: str | None,
+):
+    """Narrow the users query to the campaign's audience/segment."""
+    seg = (segment_value or "").strip()
+    if target_audience == NotificationTargetAudience.tier:
+        return query.eq("subscription_tier", target_tier)
+    if target_audience == NotificationTargetAudience.location:
+        # Free-text location column — substring match on province/city name.
+        return query.ilike("location", f"%{seg}%")
+    if target_audience == NotificationTargetAudience.alert_frequency:
+        return query.eq("alert_frequency", seg)
+    if target_audience == NotificationTargetAudience.activity:
+        cutoff = (_utc_now() - timedelta(days=_ACTIVITY_WINDOW_DAYS)).isoformat()
+        if seg == "active":
+            return query.gte("last_active_at", cutoff)
+        # dormant: never active in the window (older or never recorded).
+        return query.or_(f"last_active_at.lt.{cutoff},last_active_at.is.null")
+    return query  # "all" — no filter
+
+
 def _fetch_target_user_ids(
     supabase: Client,
     *,
     target_audience: NotificationTargetAudience,
     target_tier: str | None,
+    segment_value: str | None = None,
 ) -> list[str]:
     user_ids: list[str] = []
     offset = 0
     while True:
         query = supabase.table("users").select("id")
-        if target_audience == NotificationTargetAudience.tier:
-            query = query.eq("subscription_tier", target_tier)
+        query = _apply_audience_filter(
+            query,
+            target_audience=target_audience,
+            target_tier=target_tier,
+            segment_value=segment_value,
+        )
         result = query.range(offset, offset + _USER_PAGE_SIZE - 1).execute()
         rows = result.data or []
         if not rows:
@@ -247,12 +280,14 @@ async def create_admin_notification_campaign(
     initial_status = "pending" if send_now else "scheduled"
 
     tier_value = body.target_tier.value if body.target_tier else None
+    segment_value = (body.segment_value or "").strip() or None
     campaign_row = {
         "title": body.title.strip(),
         "body": body.body.strip(),
         "url": body.url.strip() if body.url else None,
         "target_audience": body.target_audience.value,
         "target_tier": tier_value,
+        "segment_value": segment_value,
         "scheduled_at": _iso(body.scheduled_at),
         "status": initial_status,
         "created_by": created_by,
@@ -275,6 +310,7 @@ async def create_admin_notification_campaign(
         supabase,
         target_audience=body.target_audience,
         target_tier=tier_value,
+        segment_value=segment_value,
     )
     _insert_recipient_rows(supabase, campaign_id, user_ids)
 
@@ -311,6 +347,7 @@ async def create_admin_notification_campaign(
         status=response_status,  # type: ignore[arg-type]
         target_audience=body.target_audience,
         target_tier=body.target_tier,
+        segment_value=segment_value,
         recipients_queued=len(user_ids),
         scheduled_at=body.scheduled_at,
         message=message,
@@ -351,8 +388,8 @@ async def dispatch_due_campaigns(
 
 
 _CAMPAIGN_SUMMARY_FIELDS = (
-    "id, title, status, target_audience, target_tier, created_at, scheduled_at, "
-    "started_at, completed_at, recipients_queued, recipients_sent, "
+    "id, title, status, target_audience, target_tier, segment_value, created_at, "
+    "scheduled_at, started_at, completed_at, recipients_queued, recipients_sent, "
     "recipients_skipped, recipients_failed"
 )
 

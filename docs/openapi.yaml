@@ -11027,6 +11027,13 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SubscriptionTier'
           - type: 'null'
+        segment_value:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Segment Value
+          description: Value for a segment audience (province, active/dormant, daily/weekly).
         scheduled_at:
           anyOf:
           - type: string
@@ -17142,6 +17149,9 @@ components:
       enum:
       - all
       - tier
+      - location
+      - activity
+      - alert_frequency
       title: NotificationTargetAudience
     OTPRequest:
       properties:

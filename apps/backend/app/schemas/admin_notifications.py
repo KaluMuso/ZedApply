@@ -13,6 +13,18 @@ from app.schemas.subscription import SubscriptionTier
 class NotificationTargetAudience(str, Enum):
     all = "all"
     tier = "tier"
+    # Segments carried by segment_value rather than target_tier.
+    location = "location"          # users.location contains segment_value
+    activity = "activity"          # "active" | "dormant" (last_active_at)
+    alert_frequency = "alert_frequency"  # "daily" | "weekly" | "instant"
+
+
+# Audiences whose specific value is carried by segment_value (not target_tier).
+_SEGMENT_AUDIENCES = {
+    NotificationTargetAudience.location,
+    NotificationTargetAudience.activity,
+    NotificationTargetAudience.alert_frequency,
+}
 
 
 class AdminNotificationCreate(BaseModel):
@@ -21,14 +33,22 @@ class AdminNotificationCreate(BaseModel):
     url: str | None = Field(None, max_length=512)
     target_audience: NotificationTargetAudience
     target_tier: SubscriptionTier | None = None
+    # The concrete value for a segment audience (province name, "active" /
+    # "dormant", "daily" / "weekly"). Ignored for all/tier.
+    segment_value: str | None = Field(None, max_length=100)
     scheduled_at: datetime | None = None
 
     @model_validator(mode="after")
-    def tier_required_for_tier_audience(self) -> AdminNotificationCreate:
-        if self.target_audience == NotificationTargetAudience.tier and self.target_tier is None:
+    def _validate_audience(self) -> AdminNotificationCreate:
+        aud = self.target_audience
+        if aud == NotificationTargetAudience.tier and self.target_tier is None:
             raise ValueError("target_tier is required when target_audience is tier")
-        if self.target_audience == NotificationTargetAudience.all and self.target_tier is not None:
-            raise ValueError("target_tier must be omitted when target_audience is all")
+        if aud != NotificationTargetAudience.tier and self.target_tier is not None:
+            raise ValueError("target_tier is only valid when target_audience is tier")
+        if aud in _SEGMENT_AUDIENCES and not (self.segment_value or "").strip():
+            raise ValueError(f"segment_value is required when target_audience is {aud.value}")
+        if aud not in _SEGMENT_AUDIENCES and self.segment_value is not None:
+            raise ValueError("segment_value is only valid for a segment audience")
         return self
 
 
@@ -37,6 +57,7 @@ class AdminNotificationCreateResponse(BaseModel):
     status: Literal["scheduled", "sending", "completed"]
     target_audience: NotificationTargetAudience
     target_tier: SubscriptionTier | None = None
+    segment_value: str | None = None
     recipients_queued: int
     scheduled_at: datetime | None = None
     message: str
@@ -57,6 +78,7 @@ class AdminNotificationCampaignSummary(BaseModel):
     ]
     target_audience: NotificationTargetAudience
     target_tier: SubscriptionTier | None = None
+    segment_value: str | None = None
     created_at: datetime
     scheduled_at: datetime | None = None
     started_at: datetime | None = None
