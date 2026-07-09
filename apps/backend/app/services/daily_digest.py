@@ -178,6 +178,29 @@ async def fetch_upcoming_interviews(
     return upcoming
 
 
+async def _sent_digest_today(
+    user_id: str, supabase: Client, channel: str, now: datetime
+) -> bool:
+    """True when a digest on ``channel`` was already recorded for this user
+    today. Guards the fuzzed multi-tick cron: without it, a later tick would
+    skip the already-sent 3 jobs and send the NEXT 3 — a user with many matches
+    would get several digests a day instead of one."""
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        res = (
+            supabase.table("user_notifications")
+            .select("job_id")
+            .eq("user_id", user_id)
+            .eq("channel", channel)
+            .gte("sent_at", start.isoformat())
+            .limit(1)
+            .execute()
+        )
+        return bool(res.data)
+    except Exception:
+        return False
+
+
 async def _fetch_sent_job_ids(user_id: str, supabase: Client) -> set[str]:
     result = (
         supabase.table("user_notifications")
@@ -219,12 +242,19 @@ async def _select_digest_matches(
     sent_ids = await _fetch_sent_job_ids(user_id, supabase)
 
     selected: list[dict[str, Any]] = []
+    seen: set[str] = set()  # guarantee the N jobs in ONE digest are distinct
     for row in rpc_rows:
         if not isinstance(row, dict):
             continue
         job_id = row.get("job_id")
-        if not job_id or str(job_id) in sent_ids:
+        if not job_id:
             continue
+        jid = str(job_id)
+        # Skip jobs already sent on any channel (cross-digest) and any duplicate
+        # RPC row for the same job (within-digest) — never repeat a job.
+        if jid in sent_ids or jid in seen:
+            continue
+        seen.add(jid)
         selected.append(row)
         if len(selected) >= top_n:
             break
@@ -458,6 +488,14 @@ async def _run_whatsapp_digest_for_users(
             window_skipped += 1
             continue
 
+        # One digest per user per day — a later cron tick must not send the
+        # NEXT 3 matches on top of the ones already delivered this morning.
+        if await _sent_digest_today(
+            str(user_id), supabase, WHATSAPP_DAILY_DIGEST_CHANNEL, now
+        ):
+            skipped += 1
+            continue
+
         matches = await _select_digest_matches(
             str(user_id),
             supabase,
@@ -489,10 +527,14 @@ async def _run_whatsapp_digest_for_users(
             failed += 1
             continue
 
-        if matches:
+        # Record match AND interview job_ids so the once-per-day guard also
+        # covers interview-only digests (else they'd re-send every tick).
+        digest_job_ids = [str(m["job_id"]) for m in matches if m.get("job_id")]
+        digest_job_ids += [str(i["job_id"]) for i in upcoming if i.get("job_id")]
+        if digest_job_ids:
             await record_digest_notifications(
                 str(user_id),
-                [str(m["job_id"]) for m in matches if m.get("job_id")],
+                digest_job_ids,
                 WHATSAPP_DAILY_DIGEST_CHANNEL,
                 supabase,
                 now=now,
