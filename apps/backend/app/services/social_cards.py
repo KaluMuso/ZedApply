@@ -22,10 +22,10 @@ from fastapi.concurrency import run_in_threadpool
 from PIL import Image, ImageDraw
 from supabase import Client
 
-from app.services.card_chrome import apply_glass_frame, draw_header_band
+from app.services.card_chrome import apply_glass_frame, draw_header_band, paint_background
 from app.services.card_primitives import _font, _upload, _wrap
 from app.services.card_themes import CardTheme, resolve_card_theme
-from app.services.job_card_renderer import _SIZE
+from app.services.job_card_renderer import _SIZE, _fill_gradient_rounded
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,7 @@ def _urgent(theme: CardTheme) -> tuple[int, int, int]:
 def _new_card(theme: CardTheme, eyebrow: str) -> tuple[Image.Image, ImageDraw.ImageDraw]:
     """Background + themed header band + glass frame, ready for content."""
     img = Image.new("RGB", (_SIZE, _SIZE), theme.background)
+    paint_background(img, theme)  # subtle depth gradient (matches job cards)
     draw = ImageDraw.Draw(img)
     draw_header_band(
         img, draw, theme, _font, subline=eyebrow, subline_bold=True, band_h=_BAND_H
@@ -48,11 +49,13 @@ def _new_card(theme: CardTheme, eyebrow: str) -> tuple[Image.Image, ImageDraw.Im
     return img, ImageDraw.Draw(img)
 
 
-def _cta_button(draw: ImageDraw.ImageDraw, label: str, theme: CardTheme) -> None:
+def _cta_button(
+    img: Image.Image, draw: ImageDraw.ImageDraw, label: str, theme: CardTheme
+) -> None:
     btn_h = 106
     top = _SIZE - 54 - btn_h
-    draw.rounded_rectangle((72, top, _SIZE - 72, top + btn_h), radius=26,
-                           fill=theme.band)
+    btn_deep = tuple(int(round(c * 0.78)) for c in theme.band)  # type: ignore[assignment]
+    _fill_gradient_rounded(img, (72, top, _SIZE - 72, top + btn_h), theme.band, btn_deep, 26)
     f = _font(True, 37)
     w = draw.textlength(label, font=f)
     draw.text(((_SIZE - w) / 2, top + (btn_h - 46) / 2), label, font=f,
@@ -115,7 +118,7 @@ def _render_countdown_png(fields: dict[str, str], theme: CardTheme | None = None
         draw.text((left, y), f"Closes: {closing}", font=_font(False, 32),
                   fill=theme.muted)
 
-    _cta_button(draw, "Apply now  →  zedapply.com", theme)
+    _cta_button(img, draw, "Apply now  →  zedapply.com", theme)
     return _save(img)
 
 
@@ -163,7 +166,7 @@ def _render_multi_png(
         if y < _SIZE - 200:
             draw.line((tx, y - 12, right, y - 12), fill=theme.rule, width=2)
 
-    _cta_button(draw, "See all  →  zedapply.com/jobs", theme)
+    _cta_button(img, draw, "See all  →  zedapply.com/jobs", theme)
     return _save(img)
 
 
@@ -226,7 +229,7 @@ def _render_salary_png(fields: dict[str, str], theme: CardTheme | None = None) -
     if sub_bits:
         _centered("  ·  ".join(sub_bits), _font(False, 30), y, theme.muted)
 
-    _cta_button(draw, "Apply now  →  zedapply.com", theme)
+    _cta_button(img, draw, "Apply now  →  zedapply.com", theme)
     return _save(img)
 
 
