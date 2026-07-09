@@ -30,6 +30,50 @@ def _lighten(color: RGB, t: float = 0.55) -> RGB:
     return tuple(int(round(c + (255 - c) * t)) for c in color)  # type: ignore[return-value]
 
 
+def _shade(color: RGB, t: float = 0.16) -> RGB:
+    """Darken toward black by fraction ``t`` (adds depth to gradients)."""
+    return tuple(int(round(c * (1 - t))) for c in color)  # type: ignore[return-value]
+
+
+def linear_gradient(
+    size: tuple[int, int], top: RGB, bottom: RGB, *, horizontal: bool = False
+) -> Image.Image:
+    """A 2-stop linear gradient RGB image (vertical by default).
+
+    Rendered as a 1px strip then stretched — fast, and smooth once resized.
+    """
+    w, h = size
+    n = max(1, (w if horizontal else h))
+    strip = Image.new("RGB", (n, 1) if horizontal else (1, n))
+    px = strip.load()
+    for i in range(n):
+        t = i / max(1, n - 1)
+        color = tuple(int(round(top[j] + (bottom[j] - top[j]) * t)) for j in range(3))
+        px[(i, 0) if horizontal else (0, i)] = color
+    return strip.resize((w, h))
+
+
+def paint_background(img: Image.Image, theme: CardTheme) -> None:
+    """Fill the canvas with a subtle vertical gradient for depth.
+
+    Light themes ease from the off-white background into a whisper of the
+    band colour at the base; dark themes lift slightly toward the band so the
+    card never reads as a flat rectangle.
+    """
+    w, h = img.size
+    if theme.dark:
+        top = theme.background
+        bottom = _blend(theme.background, theme.band, 0.35)
+    else:
+        top = _lighten(theme.background, 0.15)
+        bottom = _blend(theme.background, theme.band, 0.07)
+    img.paste(linear_gradient((w, h), top, bottom), (0, 0))
+
+
+def _blend(a: RGB, b: RGB, t: float) -> RGB:
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))  # type: ignore[return-value]
+
+
 def apply_glass_frame(img: Image.Image, theme: CardTheme, *, band_h: int = 178) -> Image.Image:
     """Layer the glassy chrome onto a rendered background.
 
@@ -100,9 +144,19 @@ def draw_header_band(
     # Compact bands (landscape cards) keep everything on one line; the
     # decorative discs hang off the band's bottom-right in both modes.
     compact = band_h < 150
-    draw.rectangle((0, 0, size, band_h), fill=theme.band)
-    draw.ellipse((size - 150, band_h - 298, size + 130, band_h - 38),
-                 fill=theme.band_soft)
+    # Gradient band (a touch lighter at the top, deeper at the base) reads far
+    # more premium than a flat fill.
+    band_grad = linear_gradient(
+        (size, band_h), _blend(theme.band, (255, 255, 255), 0.10), _shade(theme.band, 0.14)
+    )
+    img.paste(band_grad, (0, 0))
+    # Soft translucent disc (glow) + a crisp accent disc for a modern accent.
+    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse(
+        (size - 150, band_h - 298, size + 130, band_h - 38),
+        fill=(*theme.band_soft, 150),
+    )
+    img.paste(Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB"), (0, 0))
     draw.ellipse((size - 92, band_h - 116, size - 12, band_h - 36),
                  fill=theme.accent)
 
