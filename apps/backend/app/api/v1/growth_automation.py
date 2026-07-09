@@ -94,7 +94,14 @@ async def deadline_reminders(
     except Exception:
         logger.warning("salary spotlight run failed", exc_info=True)
         spotlight = {"sent": 0, "skipped": 0, "reason": "error"}
-    return {**reminders, "salary_spotlight": spotlight}
+    # Also drain any due engagement polls on the same tick, so scheduled polls
+    # fire without needing a separate n8n cron. Best-effort.
+    try:
+        polls = await send_due_polls(supabase)
+    except Exception:
+        logger.warning("due-polls send failed", exc_info=True)
+        polls = {"sent": 0, "failed": 0, "reason": "error"}
+    return {**reminders, "salary_spotlight": spotlight, "polls": polls}
 
 
 @router.post("/weekly-growth-loop")

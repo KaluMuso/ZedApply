@@ -102,6 +102,8 @@ def social_graph_status() -> dict:
 async def publish_to_facebook_page(text: str, image_url: str | None = None) -> bool:
     if not facebook_enabled():
         return False
+    # Trailing '?' (supabase get_public_url quirk) breaks Graph's image fetch.
+    image_url = image_url.rstrip("?") if image_url else image_url
     s = get_settings()
     base = f"{_GRAPH}/{s.graph_api_version}/{s.facebook_page_id}"
     token = s.facebook_page_access_token
@@ -132,6 +134,9 @@ async def publish_to_facebook_page(text: str, image_url: str | None = None) -> b
 async def publish_to_instagram(image_url: str, caption: str) -> bool:
     if not instagram_enabled() or not image_url:
         return False
+    # IG media create fetches image_url server-side; a trailing '?' makes that
+    # fetch fail (recorded as graph_failed). Strip it.
+    image_url = image_url.rstrip("?")
     s = get_settings()
     base = f"{_GRAPH}/{s.graph_api_version}/{s.instagram_business_id}"
     token = s.facebook_page_access_token

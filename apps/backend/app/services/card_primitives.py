@@ -98,4 +98,9 @@ def _upload(png: bytes, supabase: Client, slug: str) -> tuple[str, str]:
                 time.sleep(0.5 * (attempt + 1))
                 continue
             raise
-    return path, supabase.storage.from_(_BUCKET).get_public_url(path)
+    # supabase-py's get_public_url appends an empty query string ("...png?").
+    # WAHA's sendImage URL validator and IG's image_url fetch both reject the
+    # trailing '?' (HTTP 422 / graph_failed), so the card never sends and the
+    # post degrades to text. Strip it — the clean URL serves identically.
+    url = supabase.storage.from_(_BUCKET).get_public_url(path).rstrip("?")
+    return path, url
