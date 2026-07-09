@@ -8,13 +8,25 @@ holds the drawing chrome; this holds text + storage plumbing).
 from __future__ import annotations
 
 import hashlib
+import logging
+import time
 from pathlib import Path
 
 from PIL import ImageDraw, ImageFont
 from supabase import Client
 
+logger = logging.getLogger(__name__)
+
 _BUCKET = "social-cards"
 _FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+
+# Storage upload is a live network call to Supabase from OCI; a transient blip
+# there took down the WHOLE card render (countdown/deadline cards fell back to
+# text with no image — "some jobs still have no cards"). storage3 masks the
+# real failure as `UnboundLocalError: 'response'` (its _request references an
+# unassigned local when the underlying httpx call raises), so retry a couple of
+# times before giving up.
+_UPLOAD_ATTEMPTS = 3
 
 
 def _font(bold: bool, size: int) -> ImageFont.FreeTypeFont:
@@ -66,11 +78,24 @@ def _initials(company: str) -> str:
 def _upload(png: bytes, supabase: Client, slug: str) -> tuple[str, str]:
     file_hash = hashlib.sha256(png).hexdigest()[:16]
     path = f"{slug}/{file_hash}.png"
-    try:
-        supabase.storage.from_(_BUCKET).upload(
-            path, png, {"content-type": "image/png"}
-        )
-    except Exception as exc:  # noqa: BLE001 — dedup by content hash is expected
-        if "Duplicate" not in str(exc) and "already exists" not in str(exc):
+    for attempt in range(_UPLOAD_ATTEMPTS):
+        try:
+            supabase.storage.from_(_BUCKET).upload(
+                path, png, {"content-type": "image/png"}
+            )
+            break
+        except Exception as exc:  # noqa: BLE001
+            msg = str(exc)
+            # Paths are content-hashed: an existing object is the SAME bytes a
+            # prior render already uploaded — reuse it, don't fail.
+            if "Duplicate" in msg or "already exists" in msg:
+                break
+            if attempt < _UPLOAD_ATTEMPTS - 1:
+                logger.warning(
+                    "social-card upload attempt %d/%d failed (%s); retrying",
+                    attempt + 1, _UPLOAD_ATTEMPTS, msg,
+                )
+                time.sleep(0.5 * (attempt + 1))
+                continue
             raise
     return path, supabase.storage.from_(_BUCKET).get_public_url(path)

@@ -24,7 +24,6 @@ Limit: 5 MB CSV per upload — matches companies endpoint.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
@@ -45,9 +44,12 @@ from app.services.tender_pdf_extractor import (
     extract_tenders_via_llm,
     upload_to_tender_docs,
 )
-from app.services.tender_ingestion import _ADMIN_MODERATION_FIELDS, ingest_tenders_pipeline
+from app.services.tender_ingestion import ingest_tenders_pipeline
+from app.services.tender_inline_extractor import (
+    _ADMIN_MODERATION_FIELDS,
+    extract_inline_tenders,
+)
 from app.services.tender_link_scraper import http_get as scraper_http_get, select_pdf_links
-import re
 
 logger = logging.getLogger(__name__)
 
@@ -442,83 +444,17 @@ async def scrape_source(
             logger.error(f"Failed to ingest PDF {pdf_link}: {exc}")
             errors.append(f"Failed to ingest {pdf_link}: {exc}")
             
-    # If no PDFs were found, we might want to pass the raw HTML text to the LLM (inline tenders).
+    # If no PDFs were found, extract tenders inline from the page text. This
+    # shared path (also used by the batch pipeline) handles the common case
+    # where a source lists tenders as HTML rows rather than linked PDFs.
     if not pdf_links:
-        # Simple HTML tag stripping
-        text = re.sub(r'<style[^>]*>.*?</style>', '', html, flags=re.IGNORECASE | re.DOTALL)
-        text = re.sub(r'<script[^>]*>.*?</script>', '', text, flags=re.IGNORECASE | re.DOTALL)
-        text = re.sub(r'<[^>]+>', ' ', text)
-        text = re.sub(r'\s+', ' ', text).strip()
-        
-        try:
-            extracted_list = await extract_tenders_via_llm(text, tender_url)
-            for tender_dict in extracted_list:
-                tender_dict["procuring_entity"] = source["name"]
-                tender_dict["source_url"] = tender_url
-                tender_dict["authenticity_status"] = "unverified"
-                # tenders.category is NOT NULL but the LLM often omits it for
-                # inline listings — a null here 23502'd the whole insert
-                # (Sentry ZEDCV-BACKEND-4B).
-                if not tender_dict.get("category"):
-                    tender_dict["category"] = "General"
+        ins, upd, inline_errors = await extract_inline_tenders(
+            supabase, html, tender_url, source["name"], preserve_moderation=True
+        )
+        tenders_inserted += ins
+        tenders_updated += upd
+        errors.extend(inline_errors)
 
-                if not tender_dict.get("title") or not tender_dict.get("procuring_entity") or not tender_dict.get("closing_date") or not tender_dict.get("province"):
-                    errors.append(f"Skipped missing required fields: {tender_dict.get('title')}")
-                    continue
-
-                # Pages often list historical awards; don't ingest tenders
-                # that closed long ago (the LLM once returned a 2022 notice).
-                try:
-                    closing = datetime.fromisoformat(
-                        str(tender_dict["closing_date"]).replace("Z", "+00:00")
-                    )
-                    if closing.tzinfo is None:
-                        closing = closing.replace(tzinfo=timezone.utc)
-                    if closing < datetime.now(timezone.utc) - timedelta(days=30):
-                        errors.append(
-                            f"Skipped stale tender (closed {closing.date()}): "
-                            f"{tender_dict.get('title')}"
-                        )
-                        continue
-                except ValueError:
-                    errors.append(
-                        f"Skipped unparseable closing_date: {tender_dict.get('title')}"
-                    )
-                    continue
-
-                result = await _upsert_tender(
-                    supabase, tender_dict, preserve_moderation=True
-                )
-                if result == "inserted":
-                    tenders_inserted += 1
-                else:
-                    tenders_updated += 1
-
-                # Backfill the embedding row matching depends on.
-                def _find_row():
-                    ref = tender_dict.get("reference_number")
-                    q = (
-                        supabase.table("tenders")
-                        .select("id")
-                        .eq("procuring_entity", tender_dict["procuring_entity"])
-                    )
-                    if ref:
-                        q = q.eq("reference_number", ref)
-                    else:
-                        q = q.eq("title", tender_dict["title"]).eq(
-                            "closing_date", tender_dict["closing_date"]
-                        )
-                    return q.limit(1).execute()
-
-                row_res = await run_in_threadpool(_find_row)
-                if row_res.data:
-                    await ensure_tender_embedding(
-                        supabase, row_res.data[0]["id"], tender_dict
-                    )
-        except Exception as exc:
-            logger.error(f"Failed to extract inline tenders: {exc}")
-            errors.append(f"Failed to extract inline tenders: {exc}")
-            
     return ScrapeSourceResponse(
         source_id=source_id,
         pdf_links_found=len(pdf_links),

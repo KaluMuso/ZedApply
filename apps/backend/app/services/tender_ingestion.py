@@ -15,7 +15,17 @@ from supabase import Client
 
 from app.services.gemini_direct import generate_json
 from app.services.tender_embeddings import ensure_tender_embedding
-from app.services.tender_link_scraper import download_pdf, fetch_pdf_links
+from app.services.tender_inline_extractor import (
+    _ADMIN_MODERATION_FIELDS,
+    _upsert_ingested_tender_sync as _upsert_ingested_tender,
+    extract_inline_tenders,
+)
+from app.services.tender_link_scraper import (
+    download_pdf,
+    fetch_pdf_links,
+    fetch_source_html,
+    select_pdf_links,
+)
 from app.services.tenders_csv import tender_row_to_upsert
 
 logger = logging.getLogger(__name__)
@@ -88,74 +98,6 @@ def extract_text_from_pdf(pdf_bytes: bytes, max_pages: int = 20) -> str:
     except Exception as exc:
         logger.warning("Failed to extract text from PDF: %s", exc)
         return ""
-
-
-# Admin-owned moderation fields that a re-scrape must never overwrite: a
-# tender deactivated or marked fraudulent by an admin must not be republished
-# as active/unverified just because the source PDF is still online.
-_ADMIN_MODERATION_FIELDS = (
-    "is_active",
-    "authenticity_status",
-    "authenticity_notes",
-    "procuring_entity_verified",
-)
-
-
-def _upsert_ingested_tender(supabase: Client, payload: dict) -> tuple[str, str]:
-    """Upsert logic mirroring _upsert_tender from admin_tenders.py.
-
-    Returns ("inserted" | "updated", tender_id) so callers can backfill the
-    tender_embeddings row that matching depends on.
-    """
-    reference_number = payload.get("reference_number")
-    procuring_entity = payload["procuring_entity"]
-
-    if reference_number:
-        existing = (
-            supabase.table("tenders")
-            .select("id, document_urls")
-            .eq("procuring_entity", procuring_entity)
-            .eq("reference_number", reference_number)
-            .limit(1)
-            .execute()
-        )
-    else:
-        existing = (
-            supabase.table("tenders")
-            .select("id, document_urls")
-            .eq("procuring_entity", procuring_entity)
-            .eq("title", payload["title"])
-            .eq("closing_date", payload["closing_date"])
-            .limit(1)
-            .execute()
-        )
-
-    if existing.data:
-        row_id = existing.data[0]["id"]
-
-        # Merge document_urls to prevent data loss
-        existing_urls = existing.data[0].get("document_urls") or []
-        new_urls = payload.get("document_urls") or []
-        merged_urls = []
-        for u in existing_urls + new_urls:
-            if u not in merged_urls:
-                merged_urls.append(u)
-        payload["document_urls"] = merged_urls
-
-        # Never overwrite admin-owned moderation fields on re-scrape.
-        payload = {
-            k: v for k, v in payload.items() if k not in _ADMIN_MODERATION_FIELDS
-        }
-
-        upd = supabase.table("tenders").update(payload).eq("id", row_id).execute()
-        if not upd.data:
-            raise RuntimeError("UPDATE returned empty.")
-        return "updated", row_id
-
-    ins = supabase.table("tenders").insert(payload).execute()
-    if not ins.data:
-        raise RuntimeError("INSERT returned empty.")
-    return "inserted", ins.data[0]["id"]
 
 
 async def process_pdf(pdf_url: str, source_slug: str, supabase: Client) -> tuple[int, int, int]:
@@ -308,10 +250,11 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
                 except Exception as e:
                     logger.warning("run-status update failed: %s", e)
 
-            pdf_links, fetch_error = await fetch_pdf_links(url)
+            html, fetch_error = await fetch_source_html(url)
             if fetch_error:
                 logger.error("Source %s fetch failed: %s", slug, fetch_error)
                 errors_count += 1
+            pdf_links = select_pdf_links(html, url) if html else []
 
             source_inserted = 0
             source_updated = 0
@@ -326,6 +269,24 @@ async def ingest_tenders_pipeline(supabase: Client, source_slug: str | None = No
                     errors_count += pdf_errors
                 except Exception as e:
                     logger.error("Pipeline process_pdf failed for %s: %s", link, e)
+                    source_errors += 1
+                    errors_count += 1
+
+            # Most sources list tenders as HTML rows rather than linked PDFs.
+            # With no PDF to process, extract inline from the page text (the
+            # same path the per-source admin endpoint uses) so those sources
+            # aren't silently skipped — this was why every batch run inserted 0.
+            if html and not pdf_links:
+                try:
+                    ins, upd, inline_errors = await extract_inline_tenders(
+                        supabase, html, url, source.get("name") or slug,
+                        preserve_moderation=True,
+                    )
+                    source_inserted += ins
+                    source_updated += upd
+                    source_errors += len(inline_errors)
+                except Exception as e:
+                    logger.error("Pipeline inline extract failed for %s: %s", slug, e)
                     source_errors += 1
                     errors_count += 1
 

@@ -147,12 +147,13 @@ def select_pdf_links(html_text: str, source_url: str) -> list[str]:
     return filtered[:MAX_PDF_LINKS_PER_SOURCE]
 
 
-async def fetch_pdf_links(url: str) -> tuple[list[str], str | None]:
-    """Fetch the source page and return (pdf_links, fetch_error).
+async def fetch_source_html(url: str) -> tuple[str, str | None]:
+    """Fetch a source page's HTML and return (html, fetch_error).
 
-    fetch_error is set only when the page could not be fetched at all —
-    callers must count it toward errors_count instead of silently yielding
-    an empty result.
+    Direct fetch with browser headers + TLS degrade; Jina reader fallback for
+    fetch-hostile / JS-rendered pages. ``fetch_error`` is set only when the
+    page could not be fetched at all. Shared by both the PDF-link path and the
+    inline-HTML tender-extraction path so they read the page exactly once each.
     """
     html_text = ""
     direct_error: str | None = None
@@ -164,7 +165,7 @@ async def fetch_pdf_links(url: str) -> tuple[list[str], str | None]:
             # Dead source URL — Jina cannot render a page that doesn't exist.
             # Surface it so admins fix the procurement_sources row.
             logger.warning("Source URL is dead (404): %s", url)
-            return [], f"Source URL returned 404: {url}"
+            return "", f"Source URL returned 404: {url}"
         direct_error = str(exc)
         logger.warning("Failed to fetch %s: %s", url, exc)
     except Exception as exc:
@@ -178,14 +179,27 @@ async def fetch_pdf_links(url: str) -> tuple[list[str], str | None]:
             html_text = resp.text
         except Exception as exc:
             logger.warning("Jina fallback failed for %s: %s", url, exc)
-            return [], (
+            return "", (
                 f"Failed to fetch source HTML (direct: {direct_error or 'empty body'}; "
                 f"jina: {exc})"
             )
 
     if not html_text:
-        return [], "Source page fetch returned an empty body"
+        return "", "Source page fetch returned an empty body"
 
+    return html_text, None
+
+
+async def fetch_pdf_links(url: str) -> tuple[list[str], str | None]:
+    """Fetch the source page and return (pdf_links, fetch_error).
+
+    fetch_error is set only when the page could not be fetched at all —
+    callers must count it toward errors_count instead of silently yielding
+    an empty result.
+    """
+    html_text, error = await fetch_source_html(url)
+    if error:
+        return [], error
     return select_pdf_links(html_text, url), None
 
 
