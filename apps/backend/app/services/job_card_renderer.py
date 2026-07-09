@@ -32,10 +32,13 @@ from app.services.card_chrome import (
     apply_glass_frame,
     draw_header_band,
     fetch_company_logo,
+    linear_gradient,
+    paint_background,
 )
+from app.services.card_kinds import draw_kind_emblem, kind_label, kind_of
 from app.services.card_primitives import _font, _initials, _upload, _wrap
 from app.services.card_qr import build_qr_tile
-from app.services.card_themes import CardTheme, resolve_card_theme
+from app.services.card_themes import RGB, CardTheme, resolve_card_theme
 
 logger = logging.getLogger(__name__)
 
@@ -59,11 +62,32 @@ _META_FIELDS: list[tuple[str, str]] = [
 # amber-600 — the "ZAQA required" ribbon colour (matches the website badge).
 _ZAQA_RIBBON = (202, 138, 4)
 
+# Per-opportunity-type call to action on the footer button.
+_CTA_BY_KIND: dict[str, str] = {
+    "job": "Apply free  →  zedapply.com",
+    "content": "Read more  →  zedapply.com",
+    "tender": "View tender  →  zedapply.com",
+    "grant": "View grant  →  zedapply.com",
+    "countdown": "Apply now  →  zedapply.com",
+}
+
 
 def _truthy(v: Any) -> bool:
     if isinstance(v, bool):
         return v
     return str(v or "").strip().lower() in ("1", "true", "yes", "y")
+
+
+def _fill_gradient_rounded(
+    img: Image.Image, box: tuple[int, int, int, int], top: RGB, bottom: RGB, radius: int
+) -> None:
+    """Paste a vertical-gradient-filled rounded rectangle into ``img``."""
+    x0, y0, x1, y1 = box
+    w, h = max(1, x1 - x0), max(1, y1 - y0)
+    grad = linear_gradient((w, h), top, bottom)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
+    img.paste(grad, (x0, y0), mask)
 
 
 def local_card_status() -> dict[str, Any]:
@@ -113,6 +137,7 @@ def _render_png(
     w, h = CARD_SIZES.get(size, CARD_SIZES["square"])
     landscape = h < w
     img = Image.new("RGB", (w, h), theme.background)
+    paint_background(img, theme)  # subtle depth gradient behind everything
     draw = ImageDraw.Draw(img)
 
     left = 72
@@ -138,14 +163,19 @@ def _render_png(
     company = (fields.get("company") or "").strip()
     meta = [(k, lbl) for k, lbl in _META_FIELDS if str(fields.get(k) or "").strip()]
 
-    # ── Category / kind pill ─────────────────────────────────────────────────
-    label = (fields.get("category") or fields.get("kind") or "OPPORTUNITY").upper()[:26]
+    # ── Opportunity-type pill (emblem + label, gradient fill) ────────────────
+    kind = kind_of(fields)
+    label = kind_label(fields)
     pill_font = _font(True, 22 if landscape else 26)
     pill_h = 44 if landscape else 50
+    es = pill_h - (22 if landscape else 20)
     tw = draw.textlength(label, font=pill_font)
-    draw.rounded_rectangle((left, y, left + tw + 46, y + pill_h),
-                           radius=pill_h // 2, fill=theme.accent)
-    draw.text((left + 23, y + (9 if landscape else 11)), label, font=pill_font,
+    text_x = left + 22 + es + 12
+    pill_w = int(text_x - left + tw + 24)
+    _fill_gradient_rounded(img, (left, y, left + pill_w, y + pill_h),
+                           theme.accent, theme.accent_dark, pill_h // 2)
+    draw_kind_emblem(draw, left + 22 + es // 2, y + pill_h // 2, es, kind, theme.on_accent)
+    draw.text((text_x, y + (9 if landscape else 11)), label, font=pill_font,
               fill=theme.on_accent)
     # ── "ZAQA required" ribbon (right-aligned on the pill row) ────────────────
     if _truthy(fields.get("requires_zaqa")):
@@ -238,11 +268,12 @@ def _render_png(
     qr_left = _paste_qr(img, fields, theme, right=right, height=h,
                         bottom=bottom, landscape=landscape)
     btn_right = right if qr_left is None else qr_left - 20
-    draw.rounded_rectangle(
-        (left, btn_top, btn_right, btn_top + btn_h), radius=26, fill=theme.band
+    btn_deep = tuple(int(round(c * 0.78)) for c in theme.band)  # type: ignore[assignment]
+    _fill_gradient_rounded(
+        img, (left, btn_top, btn_right, btn_top + btn_h), theme.band, btn_deep, 26
     )
     cta_font = _font(True, 32 if landscape else 37)
-    cta = "Apply free  →  zedapply.com"
+    cta = _CTA_BY_KIND.get(kind, _CTA_BY_KIND["job"])
     cw = draw.textlength(cta, font=cta_font)
     draw.text(
         ((left + btn_right - cw) / 2, btn_top + (btn_h - (40 if landscape else 46)) / 2),
