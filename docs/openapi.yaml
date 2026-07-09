@@ -8504,6 +8504,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/notifications/ad/{campaign_id}:
+    get:
+      tags:
+      - Notifications
+      summary: Sponsored Ad Click
+      description: Public — count a sponsored-ad click then 302-redirect to the advertiser URL.
+      operationId: sponsored_ad_click_api_v1_notifications_ad__campaign_id__get
+      parameters:
+      - name: campaign_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Campaign Id
+      responses:
+        '307':
+          description: Redirect to the advertiser URL
+        '404':
+          description: Not a sponsored campaign
   /api/v1/notifications/read-all:
     post:
       tags:
@@ -11034,6 +11053,37 @@ components:
           - type: 'null'
           title: Segment Value
           description: Value for a segment audience (province, active/dormant, daily/weekly).
+        target_skills:
+          anyOf:
+          - type: array
+            items:
+              type: string
+          - type: 'null'
+          title: Target Skills
+          description: Skills targeting — ANDs with the audience.
+        is_sponsored:
+          type: boolean
+          default: false
+          title: Is Sponsored
+        advertiser_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Advertiser Name
+        advertiser_logo_url:
+          anyOf:
+          - type: string
+            maxLength: 512
+          - type: 'null'
+          title: Advertiser Logo Url
+        click_url:
+          anyOf:
+          - type: string
+            maxLength: 1024
+          - type: 'null'
+          title: Click Url
+          description: External advertiser landing URL (sponsored ads only).
         scheduled_at:
           anyOf:
           - type: string

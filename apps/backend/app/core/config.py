@@ -201,6 +201,9 @@ class Settings(BaseSettings):
     # operator address that already appears in the footer + auth page.
     contact_email: str = "convergeozambia@gmail.com"
     app_url: str = "https://zedapply.com"
+    # Public base URL of THIS backend (used to build the sponsored-ad
+    # click-tracking redirect that a push notification opens).
+    public_api_url: str = "https://api.zedapply.com"
 
     # Google Search Console (read-only service account for indexation monitoring).
     # JSON key contents as a single-line env var. Add the service account email
@@ -251,6 +254,14 @@ class Settings(BaseSettings):
     channel_post_window_end_hour: int = 21
     # Zambia is CAT, UTC+2, no DST.
     channel_post_tz_offset_hours: int = 2
+
+    # Daily WhatsApp match digest: spread sends across [start, end) local hours
+    # so a 07:00 cron doesn't fire every user's digest in the same burst (WAHA
+    # rate-limit / spam risk). Each user gets a deterministic jittered slot in
+    # the window; the digest cron should tick every ~15 min across it. Start ==
+    # end disables the spread (send immediately when the cron fires).
+    whatsapp_digest_window_start_hour: int = 7
+    whatsapp_digest_window_end_hour: int = 9
 
     # Social card themes v2: render the local Pillow cards on the dark
     # palette variant by default. Per-call `dark=` overrides still win.
