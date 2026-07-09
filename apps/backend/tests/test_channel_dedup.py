@@ -93,12 +93,19 @@ class TestDeadlineDedup:
             "publish_text_to_channels",
             new_callable=AsyncMock,
             return_value={"whatsapp_channel": True},
-        ) as mock_pub:
+        ) as mock_pub, patch.object(
+            cp, "get_or_render_job_card", new_callable=AsyncMock
+        ) as mock_card:
             result = await cp.publish_deadline_reminders(supabase)
         mock_pub.assert_awaited_once()
         # publish_kind carries the offset so each day dedups independently.
         assert mock_pub.await_args.kwargs["publish_kind"] == "deadline_4d"
         assert result["sent"] == 1
+        # og:image warm-up: the linked job page must have a static card ready
+        # before the link goes out, or WhatsApp's crawler may show no preview
+        # at all while it round-trips the dynamic /api/og render.
+        mock_card.assert_awaited_once()
+        assert mock_card.await_args.args[1]["id"] == "job-1"
 
     @pytest.mark.asyncio
     async def test_skips_job_without_description(self):
@@ -119,6 +126,42 @@ class TestDeadlineDedup:
         mock_pub.assert_not_awaited()
         assert result["sent"] == 0
         assert result["skipped"] >= 1
+
+
+class TestDeadlineCardWarmUp:
+    @pytest.mark.asyncio
+    async def test_card_render_failure_does_not_block_the_post(self):
+        """get_or_render_job_card raising must not prevent the reminder from
+        sending — the warm-up is best-effort, the link preview degrading to
+        the dynamic route is acceptable, silently dropping the post is not."""
+        supabase = _supabase(
+            {
+                "jobs": [
+                    {
+                        "id": "job-2",
+                        "title": "Driver",
+                        "company": "Acme",
+                        "description": "Drive company vehicles safely between sites, "
+                        "maintain logs, assist with loading and deliveries daily.",
+                    }
+                ],
+                "channel_publish_log": [],
+            }
+        )
+        with patch.object(cp, "get_settings", return_value=_settings("4")), patch.object(
+            cp,
+            "publish_text_to_channels",
+            new_callable=AsyncMock,
+            return_value={"whatsapp_channel": True},
+        ) as mock_pub, patch.object(
+            cp,
+            "get_or_render_job_card",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("render service down"),
+        ):
+            result = await cp.publish_deadline_reminders(supabase)
+        mock_pub.assert_awaited_once()
+        assert result["sent"] == 1
 
 
 class TestDeadlineOffsets:

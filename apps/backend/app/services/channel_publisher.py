@@ -338,7 +338,10 @@ async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
         target = (today + timedelta(days=days)).isoformat()
         rows = (
             supabase.table("jobs")
-            .select("id, title, company, closing_date, description")
+            .select(
+                "id, title, company, closing_date, description, "
+                "salary_min, salary_max, location, social_card_url"
+            )
             .eq("is_active", True)
             .eq("is_review_required", False)
             .eq("closing_date", target)
@@ -356,6 +359,18 @@ async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
             if await _already_published(supabase, jid, kind):
                 skipped += 1
                 continue
+            # Warm jobs.social_card_url before the link goes out. A deadline
+            # reminder can be a job's FIRST channel post (e.g. it never got a
+            # "new job" announcement), so without this its /jobs/{id} og:image
+            # falls to the dynamic /api/og?jobId= route — a live render that
+            # round-trips to the backend for job data. That extra latency made
+            # WhatsApp's link-preview crawler show no image at all for some
+            # posts even after the og:image endpoint itself was fixed. The
+            # static card is a no-op re-render once already set.
+            try:
+                await get_or_render_job_card(supabase, job)
+            except Exception:
+                logger.warning("card warm-up failed job=%s", jid, exc_info=True)
             label = "today" if days == 0 else f"in {days} day{'s' if days != 1 else ''}"
             text = (
                 f"⏰ *Closing {label}*\n"
