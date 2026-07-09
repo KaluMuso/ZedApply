@@ -5821,6 +5821,144 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/growth/polls/schedule:
+    post:
+      tags:
+      - Admin Growth
+      summary: Polls Schedule
+      description: Queue a batch of WhatsApp channel engagement polls, spread across
+        over_days days at fuzzed in-window (07:00-21:00 CAT) times.
+      operationId: polls_schedule_api_v1_admin_growth_polls_schedule_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - polls
+              properties:
+                polls:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required:
+                    - question
+                    - options
+                    properties:
+                      question:
+                        type: string
+                      options:
+                        type: array
+                        items:
+                          type: string
+                      multiple_answers:
+                        type: boolean
+                        default: false
+                over_days:
+                  type: integer
+                  default: 5
+                  minimum: 1
+                  maximum: 60
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/growth/polls/tick:
+    post:
+      tags:
+      - Admin Growth
+      summary: Polls Tick
+      description: Cron - send any engagement polls whose fuzzed schedule time has
+        arrived.
+      operationId: polls_tick_api_v1_admin_growth_polls_tick_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/growth/weekly-growth-loop:
     post:
       tags:

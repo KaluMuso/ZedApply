@@ -78,3 +78,43 @@ async def waha_send_image(
         data = response.json()
         logger.debug("waha_send_image ok chat_id=%s", chat_id[:12])
         return data if isinstance(data, dict) else {"raw": data}
+
+
+async def waha_send_poll(
+    *,
+    chat_id: str,
+    question: str,
+    options: list[str],
+    multiple_answers: bool = False,
+    session: str | None = None,
+    settings: Settings | None = None,
+) -> dict:
+    """POST /api/sendPoll to WAHA (engagement poll). No retries.
+
+    WhatsApp polls allow 2..12 options — the caller (channel_polls) enforces
+    that before we get here.
+    """
+    cfg = settings or get_settings()
+    if not cfg.waha_api_url:
+        raise RuntimeError("WAHA_API_URL is not configured")
+
+    session_name = session or cfg.waha_session_name or "default"
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f"{cfg.waha_api_url.rstrip('/')}/api/sendPoll",
+            json={
+                "chatId": chat_id,
+                "poll": {
+                    "name": question,
+                    "options": options,
+                    "multipleAnswers": multiple_answers,
+                },
+                "session": session_name,
+            },
+            headers={"X-Api-Key": cfg.waha_api_key},
+            timeout=20.0,
+        )
+        response.raise_for_status()
+        data = response.json()
+        logger.debug("waha_send_poll ok chat_id=%s", chat_id[:12])
+        return data if isinstance(data, dict) else {"raw": data}
