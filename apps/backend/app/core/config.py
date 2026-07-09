@@ -252,6 +252,14 @@ class Settings(BaseSettings):
     # Zambia is CAT, UTC+2, no DST.
     channel_post_tz_offset_hours: int = 2
 
+    # Daily WhatsApp match digest: spread sends across [start, end) local hours
+    # so a 07:00 cron doesn't fire every user's digest in the same burst (WAHA
+    # rate-limit / spam risk). Each user gets a deterministic jittered slot in
+    # the window; the digest cron should tick every ~15 min across it. Start ==
+    # end disables the spread (send immediately when the cron fires).
+    whatsapp_digest_window_start_hour: int = 7
+    whatsapp_digest_window_end_hour: int = 9
+
     # Social card themes v2: render the local Pillow cards on the dark
     # palette variant by default. Per-call `dark=` overrides still win.
     social_card_dark_mode: bool = False

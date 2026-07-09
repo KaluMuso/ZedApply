@@ -1,6 +1,7 @@
 """Daily match digest batching — email (Resend) and WhatsApp (Starter+)."""
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -49,6 +50,37 @@ def _delivery_phone(row: dict[str, Any]) -> str | None:
         return str(row["whatsapp_number"])
     phone = row.get("phone")
     return str(phone) if phone else None
+
+
+def _digest_slot_reached(
+    user_id: str,
+    now: datetime,
+    *,
+    start_hour: int,
+    end_hour: int,
+    tz_offset: int,
+) -> bool:
+    """True once this user's deterministic jittered slot in the local send
+    window [start, end) has arrived.
+
+    A 07:00 cron would otherwise fire every user's digest in the same burst and
+    trip WAHA's rate limit. Each user is assigned a stable per-day slot inside
+    the window (hash of user_id + date, so re-runs pick the SAME minute and the
+    dedup stays idempotent). The digest cron should tick every ~15 min across
+    the window; a user sends on the first tick after their slot. ``start >= end``
+    disables the spread (always ready). Before the window opens no one is ready;
+    after it closes everyone is (catch-up).
+    """
+    if start_hour >= end_hour:
+        return True
+    local = now + timedelta(hours=tz_offset)
+    window_minutes = (end_hour - start_hour) * 60
+    seed = f"{user_id}:{local.date().isoformat()}"
+    jitter = int(hashlib.sha256(seed.encode()).hexdigest(), 16) % window_minutes
+    slot = local.replace(
+        hour=start_hour, minute=0, second=0, microsecond=0
+    ) + timedelta(minutes=jitter)
+    return local >= slot
 
 
 def format_daily_digest_message(
@@ -396,11 +428,18 @@ async def run_email_weekly_digest(supabase: Client) -> dict[str, int]:
 async def _run_whatsapp_digest_for_users(
     users: list[dict[str, Any]],
     supabase: Client,
+    *,
+    slot_window: tuple[int, int, int] | None = None,
 ) -> dict[str, int]:
-    """Send WhatsApp digests for a pre-filtered user list."""
+    """Send WhatsApp digests for a pre-filtered user list.
+
+    ``slot_window`` = (start_hour, end_hour, tz_offset). When set, a user is
+    only sent once their deterministic jittered slot in that window has arrived,
+    spreading the batch so it doesn't burst. None sends immediately.
+    """
     settings = get_settings()
     now = datetime.now(timezone.utc)
-    sent = skipped = failed = quiet_hours_skipped = 0
+    sent = skipped = failed = quiet_hours_skipped = window_skipped = 0
 
     for user in users:
         user_id = user.get("id")
@@ -410,6 +449,13 @@ async def _run_whatsapp_digest_for_users(
 
         if user_in_quiet_hours(user, now):
             quiet_hours_skipped += 1
+            continue
+
+        if slot_window is not None and not _digest_slot_reached(
+            str(user_id), now,
+            start_hour=slot_window[0], end_hour=slot_window[1], tz_offset=slot_window[2],
+        ):
+            window_skipped += 1
             continue
 
         matches = await _select_digest_matches(
@@ -458,14 +504,26 @@ async def _run_whatsapp_digest_for_users(
         "skipped": skipped,
         "failed": failed,
         "quiet_hours_skipped": quiet_hours_skipped,
+        "window_skipped": window_skipped,
     }
 
 
 async def run_whatsapp_daily_digest(supabase: Client) -> dict[str, int]:
-    """Send daily digests via WAHA for Starter+ users on the WhatsApp channel."""
+    """Send daily digests via WAHA for Starter+ users on the WhatsApp channel.
+
+    Sends are spread across the [start, end) local window (default 07:00-09:00
+    CAT) so a single cron fire doesn't burst every user's digest at once — the
+    cron should tick every ~15 min across that window.
+    """
+    s = get_settings()
     return await _run_whatsapp_digest_for_users(
         await _eligible_daily_users(supabase),
         supabase,
+        slot_window=(
+            s.whatsapp_digest_window_start_hour,
+            s.whatsapp_digest_window_end_hour,
+            s.channel_post_tz_offset_hours,
+        ),
     )
 
 
