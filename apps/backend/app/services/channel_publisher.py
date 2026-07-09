@@ -257,7 +257,7 @@ async def publish_job_to_channels(
         .select(
             "id, title, company, location, closing_date, employment_type, "
             "salary_min, salary_max, is_active, is_review_required, description, "
-            "social_card_url"
+            "social_card_url, requires_zaqa"
         )
         .eq("id", job_id)
         .limit(1)
@@ -340,7 +340,7 @@ async def publish_deadline_reminders(supabase: Client) -> dict[str, int]:
             supabase.table("jobs")
             .select(
                 "id, title, company, closing_date, description, "
-                "salary_min, salary_max, location, social_card_url"
+                "salary_min, salary_max, location, social_card_url, requires_zaqa"
             )
             .eq("is_active", True)
             .eq("is_review_required", False)

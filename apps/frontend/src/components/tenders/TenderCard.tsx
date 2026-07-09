@@ -7,6 +7,7 @@ import {
   AuthenticityBadge,
   ClosingCountdownPill,
 } from "@/components/tenders/tenderBadges";
+import { ZaqaBadge } from "@/components/ZaqaBadge";
 import { type TenderListItem, daysUntil, formatRange } from "@/lib/tenders-api";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +67,7 @@ export default function TenderCard({ tender, inline = false }: TenderCardProps) 
       {/* Meta row: closing, province, sector */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
         <ClosingCountdownPill closingDate={tender.closing_date} />
+        <ZaqaBadge required={tender.requires_zaqa} />
         <span className="inline-flex items-center gap-1">
           <MapPin className="h-3 w-3" />
           {tender.province}

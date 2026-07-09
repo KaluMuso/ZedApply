@@ -2103,6 +2103,9 @@ export interface Job {
   pay_frequency?: PayFrequency | null;
   bonus_structure?: string | null;
   equity_offered?: boolean | null;
+  // True when the posting requires a ZAQA (Zambia Qualifications Authority)
+  // certificate — drives the "ZAQA required" ribbon on cards + detail pages.
+  requires_zaqa?: boolean | null;
 }
 
 export interface JobListResponse {

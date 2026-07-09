@@ -39,6 +39,7 @@ export interface TenderListItem {
   document_fee_ngwee: number | null;
   authenticity_status: TenderAuthenticityStatus;
   is_active: boolean;
+  requires_zaqa?: boolean;
   created_at: string | null;
 }
 
@@ -64,6 +65,7 @@ export interface TenderPublicPreview {
   authenticity_status: TenderAuthenticityStatus;
   source_url: string | null;
   is_active: boolean;
+  requires_zaqa?: boolean;
 }
 
 // Tender document attachment shape. Backend stores as JSONB; we only
@@ -112,6 +114,7 @@ export interface TenderResponse {
   authenticity_notes: string | null;
   tier_gated: boolean;
   is_active: boolean;
+  requires_zaqa?: boolean;
   created_at: string | null;
   updated_at: string | null;
 }

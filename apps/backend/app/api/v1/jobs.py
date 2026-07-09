@@ -63,6 +63,7 @@ from app.services.job_publication import (
 )
 from app.services.job_scraping_sources import merge_scraping_sources
 from app.services.job_deadline_extractor import extract_closing_date_llm
+from app.services.zaqa import mentions_zaqa
 from app.services.job_visibility import (
     CLOSED_FEED_STATUSES,
 )
@@ -1215,6 +1216,15 @@ async def _ingest_one_job(
         )
         apply_review_state_to_row(job_data, review)
         apply_contact_activation(job_data)
+        # ZAQA ribbon: flag postings that need a Zambia Qualifications Authority
+        # certificate. Deterministic keyword scan over the posting text, OR'd
+        # with the extraction LLM's hint so either signal lights the ribbon.
+        job_data["requires_zaqa"] = bool(getattr(job, "requires_zaqa", False)) or mentions_zaqa(
+            job.title,
+            job_data.get("description") or job.description,
+            job_data.get("requirements"),
+            job_data.get("qualifications_required"),
+        )
         if job_data.get("deactivation_reason"):
             job_data["is_active"] = False
         review_reasons = (

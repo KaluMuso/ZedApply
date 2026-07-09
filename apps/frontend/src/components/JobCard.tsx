@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SaveJobButton } from "@/components/SaveJobButton";
+import { ZaqaBadge } from "@/components/ZaqaBadge";
 import { Icon } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,8 @@ interface JobCardProps {
   onSaveChange?: (jobId: string, nextSaved: boolean) => void;
   /** Greyed closed listing still visible in the 3-day grace window. */
   listingClosed?: boolean;
+  /** Shows a "ZAQA required" ribbon when the posting needs a ZAQA certificate. */
+  requiresZaqa?: boolean | null;
 }
 
 const EMPLOYMENT_TYPE_LABEL: Record<string, string> = {
@@ -213,6 +216,7 @@ export function JobCard({
   jobSaved = false,
   onSaveChange,
   listingClosed = false,
+  requiresZaqa = false,
 }: JobCardProps) {
   const router = useRouter();
   const matchedSet = new Set(matchedSkills.map((s) => s.toLowerCase()));
@@ -250,6 +254,7 @@ export function JobCard({
               {title}
             </h3>
             <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+              <ZaqaBadge required={requiresZaqa} />
               <ClosesInPill closingDate={closingDate} />
               {typeof matchScore === "number" && <MatchPill score={matchScore} />}
             </div>

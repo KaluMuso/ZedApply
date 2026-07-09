@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
 from app.core.deps import get_supabase
 from app.api.v1.admin_ingest import _require_cron_auth
+from app.services.channel_polls import PollValidationError, schedule_polls, send_due_polls
 from app.services.behavioral_content import build_behavioral_payload, run_behavioral_content_engine
 from app.services.channel_publisher import publish_deadline_reminders, publish_job_to_channels
 from app.services.content_channel_publisher import repost_unpublished_content_to_channel
@@ -201,3 +203,54 @@ async def automation_metrics_snapshot(
     )
     res = supabase.table("automation_metrics").select("*").execute()
     return {"metrics": res.data or []}
+
+
+class PollItem(BaseModel):
+    question: str
+    options: list[str]
+    multiple_answers: bool = False
+
+
+class PollScheduleRequest(BaseModel):
+    polls: list[PollItem] = Field(..., min_length=1)
+    # Spread the batch across this many days at fuzzed in-window times.
+    over_days: int = Field(5, ge=1, le=60)
+
+
+@router.post("/polls/schedule")
+async def polls_schedule(
+    body: PollScheduleRequest,
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    supabase=Depends(get_supabase),
+    settings: Settings = Depends(get_settings),
+):
+    """Queue a batch of engagement polls, fuzzed across `over_days` days."""
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    try:
+        rows = schedule_polls(
+            supabase, [p.model_dump() for p in body.polls], over_days=body.over_days
+        )
+    except PollValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"scheduled": len(rows), "polls": rows}
+
+
+@router.post("/polls/tick")
+async def polls_tick(
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    supabase=Depends(get_supabase),
+    settings: Settings = Depends(get_settings),
+):
+    """Send any polls whose fuzzed schedule time has arrived (n8n cron tick)."""
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    return await send_due_polls(supabase)

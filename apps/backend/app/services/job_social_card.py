@@ -56,6 +56,8 @@ def build_job_card_fields(job: dict[str, Any]) -> dict[str, str]:
         "deadline": str(job.get("closing_date") or ""),
         "category": "New Job",
         "qr_url": job_page_url(job_id) if job_id else "",
+        # Drives the "ZAQA required" ribbon on the branded card.
+        "requires_zaqa": "true" if job.get("requires_zaqa") else "",
     }
 
 

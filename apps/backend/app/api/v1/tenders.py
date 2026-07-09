@@ -55,7 +55,7 @@ _TENDER_LIST_COLUMNS = (
     "closing_date, opening_date, pre_bid_meeting_at, "
     "estimated_value_min_ngwee, estimated_value_max_ngwee, "
     "bid_security_amount_ngwee, bid_security_currency, document_fee_ngwee, "
-    "authenticity_status, is_active, created_at"
+    "authenticity_status, is_active, requires_zaqa, created_at"
 )
 
 # Hard cap on page size to prevent unbounded reads.
@@ -385,7 +385,7 @@ async def ingest_tenders(
 _TENDER_PUBLIC_COLUMNS = (
     "id, title, procuring_entity, procuring_entity_verified, reference_number, "
     "category, sector, province, closing_date, description, scope_of_work, "
-    "authenticity_status, source_url, is_active"
+    "authenticity_status, source_url, is_active, requires_zaqa"
 )
 
 

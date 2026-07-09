@@ -148,9 +148,9 @@ async def test_bug_c_heartbeat_written():
 
     with (
         patch(
-            "app.services.tender_ingestion.fetch_pdf_links",
+            "app.services.tender_ingestion.fetch_source_html",
             new_callable=AsyncMock,
-            return_value=([], None),
+            return_value=("", None),
         ),
         patch(
             "app.services.tender_ingestion.run_in_threadpool",

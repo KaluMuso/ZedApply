@@ -127,6 +127,7 @@ export function SeoJobsFeedClient({
               employmentType={job.employment_type}
               workArrangement={job.work_arrangement}
               payFrequency={job.pay_frequency}
+              requiresZaqa={job.requires_zaqa}
             />
           ))}
         </div>
