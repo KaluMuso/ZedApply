@@ -1,11 +1,11 @@
 /**
- * Canonical matching weights (migration 060 / AGENTS.md invariants).
+ * Canonical matching weights (migration 192 / AGENTS.md invariants).
  * Keep marketing, FAQ, and Bwana-facing site copy aligned with prod RPC.
  */
 export const MATCH_WEIGHTS = {
-  semantic: 50,
-  skills: 20,
-  experience: 15,
+  semantic: 35,
+  skills: 40,
+  experience: 10,
   location: 10,
   recency: 5,
 } as const;
@@ -14,11 +14,11 @@ export const MATCH_WEIGHT_COMPONENT_COUNT = 5;
 
 /** One-line summary for step cards and hero subcopy. */
 export const MATCH_WEIGHTS_HYBRID_LINE =
-  "Hybrid match: 50% semantic similarity + 20% skills overlap + 15% experience + 10% location + 5% recency.";
+  "Hybrid match: 35% semantic similarity + 40% skills overlap + 10% experience + 10% location + 5% recency.";
 
 /** Homepage / pricing FAQ answer for “What's the matching score?” */
 export const MATCH_SCORE_FAQ_ANSWER =
-  "Every job gets a 0–100 score from your CV. It's a blend of five signals: semantic similarity between your CV and the job description (50%), how your skills overlap with what the role asks for (20%), experience fit (15%), location (10%), and how fresh the listing is (5%). Each match shows you the full breakdown.";
+  "Every job gets a 0–100 score from your CV. It's a blend of five signals: semantic similarity between your CV and the job description (35%), how your skills overlap with what the role asks for (40%), experience fit (10%), location (10%), and how fresh the listing is (5%). A job only counts as a match when you share at least 3 skills with it, or at least 30% of the skills it lists. Each match shows you the full breakdown.";
 
 /** Labels + weight % for score breakdown visuals (bar width = weight, not sub-score). */
 export const MATCH_WEIGHT_BARS = [
@@ -32,15 +32,15 @@ export const MATCH_WEIGHT_BARS = [
 /** Bullet list for transparent scoring section. */
 export const MATCH_WEIGHT_BULLETS = [
   {
-    title: "Semantic similarity (50%)",
+    title: "Semantic similarity (35%)",
     body: "Vector match between your CV and the job description",
   },
   {
-    title: "Skills overlap (20%)",
-    body: "How many required skills you have, canonicalised",
+    title: "Skills overlap (40%)",
+    body: "How many of the skills the job asks for you have. A job needs at least 3 shared skills, or 30% of its listed skills, to count as a match",
   },
   {
-    title: "Experience fit (15%)",
+    title: "Experience fit (10%)",
     body: "Seniority and years aligned with what the role asks for",
   },
   {

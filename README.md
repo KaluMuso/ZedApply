@@ -8,7 +8,7 @@ Zed CV helps Zambian job seekers find the perfect roles using advanced AI matchi
 
 ## Features
 
-- **AI Job Matching**: Hybrid scoring — 50% semantic, 20% skills, 15% experience, 10% location, 5% recency (migration 060).
+- **AI Job Matching**: Hybrid scoring — 35% semantic, 40% skills, 10% experience, 10% location, 5% recency, behind a skill gate of 3+ shared skills or 30% of the job's skills (migration 192).
 - **WhatsApp Integration**: Receive job alerts and interact with the platform via WhatsApp.
 - **CV & Cover Letter Generation**: Professionally tailored documents using AI.
 - **Mobile Money Support**: Seamless payments via MTN and Airtel (DPO Pay).

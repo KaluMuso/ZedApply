@@ -94,6 +94,11 @@ export function CondensedJobCard({ job }: { job: CondensedMatchJob }) {
               {job.salaryLabel}/mo
             </p>
           ) : null}
+          {job.skillsSummary ? (
+            <p className="mt-1 text-xs" style={{ color: "var(--ink)" }} data-testid="dashboard-match-skills-summary">
+              {job.skillsSummary}
+            </p>
+          ) : null}
           {job.matchedSkills.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1">
               {job.matchedSkills.slice(0, 3).map((skill) => (

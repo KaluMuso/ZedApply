@@ -11,6 +11,8 @@ export type CondensedMatchJob = {
   location: string;
   matchScore: number;
   matchedSkills: string[];
+  /** "You have 5 of the 15 skills this job asks for"; null when no shared skills. */
+  skillsSummary?: string | null;
   salaryLabel: string | null;
 };
 

@@ -123,6 +123,6 @@ def test_build_match_explanation_lists_five_components():
     )
     assert "Python" in text
     assert "FastAPI" in text
-    assert "42/50" in text
-    assert "14/20" in text
+    assert "42/35" in text
+    assert "14/40" in text
     assert "Kubernetes" in text

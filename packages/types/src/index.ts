@@ -50,7 +50,8 @@ export interface MatchResult {
   semantic_score?: number; skills_score?: number;
   vector_score: number; skill_score: number; bonus_score: number;
   experience_score?: number; location_score?: number; recency_score?: number;
-  matched_skills: string[]; missing_skills: string[]; explanation: string | null; created_at: string;
+  matched_skills: string[]; missing_skills: string[];
+  skills_matched_count?: number | null; job_skills_total?: number | null; explanation: string | null; created_at: string;
 }
 export interface MatchList { matches: MatchResult[]; remaining_quota: number; }
 

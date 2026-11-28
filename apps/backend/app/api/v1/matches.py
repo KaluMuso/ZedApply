@@ -28,6 +28,7 @@ from app.core.tier_gating import (
 from app.services.cv_generator import generate_tailored_cv_for_match
 from app.services.job_hydration import skills_from_job_embed
 from app.services.non_job_listing import job_row_is_non_job
+from app.services.skill_gate import filter_rows_by_skill_gate, with_skill_counts
 from app.core.rate_limit import limiter
 from app.schemas.match_feedback import (
     VALID_DISMISS_REASONS,
@@ -203,7 +204,11 @@ def _rows_to_match_results(
     rows: list[dict],
     preferences: dict | None,
 ) -> list[MatchResult]:
-    rows = [r for r in dedupe_match_rows_by_listing(rows) if not job_row_is_non_job(r.get("jobs"))]
+    rows = [
+        with_skill_counts(r)
+        for r in filter_rows_by_skill_gate(dedupe_match_rows_by_listing(rows))
+        if not job_row_is_non_job(r.get("jobs"))
+    ]
     matches: list[MatchResult] = []
     for raw in rows:
         m = dict(raw)

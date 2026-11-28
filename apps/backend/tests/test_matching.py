@@ -83,7 +83,7 @@ class TestGetMatches:
                         "location_score": 10.0,
                         "recency_score": 4.5,
                         "bonus_score": 14.5,
-                        "matched_skills": ["python", "fastapi"],
+                        "matched_skills": ["python", "fastapi", "sql"],
                         "missing_skills": ["kubernetes"],
                         "explanation": "Strong backend fit",
                         "created_at": "2025-01-01T00:00:00Z",
@@ -340,7 +340,7 @@ class TestMatchRpcRegression:
                         "skill_score": 85.0,
                         "bonus_score": 70.0,
                         "final_score": 80.0,
-                        "matched_skills": ["python", "fastapi"],
+                        "matched_skills": ["python", "fastapi", "sql"],
                         "missing_skills": ["kubernetes"],
                     }
                 ]

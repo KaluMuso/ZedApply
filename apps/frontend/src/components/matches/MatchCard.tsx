@@ -12,6 +12,7 @@ import {
 import type { MatchData } from "@/lib/api";
 import { isGreyedClosedListing, isRecentlyClosedJob } from "@/lib/jobVisibility";
 import { SkillBadge } from "@/components/SkillBadge";
+import { skillsSummaryForMatch } from "@/lib/matchSkillsSummary";
 import {
   MATCH_CARD_MAX_MATCHED_SKILLS,
   MATCH_CARD_MAX_MISSING_SKILLS,
@@ -71,6 +72,7 @@ export function MatchCard({
     match.missing_skills,
     MATCH_CARD_MAX_MISSING_SKILLS,
   );
+  const skillsSummary = skillsSummaryForMatch(match);
   const matchedOverflow = formatSkillOverflowSuffix(matchedPreview.overflowCount);
   const missingOverflow = formatSkillOverflowSuffix(missingPreview.overflowCount);
 
@@ -128,6 +130,15 @@ export function MatchCard({
           {match.created_at ? (
             <p className="text-xs mt-1.5" style={{ color: "var(--muted)" }}>
               {formatMatchedRelative(match.created_at)}
+            </p>
+          ) : null}
+          {skillsSummary ? (
+            <p
+              className="text-sm mt-2 font-medium"
+              style={{ color: "var(--ink)" }}
+              data-testid="match-card-skills-summary"
+            >
+              {skillsSummary}
             </p>
           ) : null}
           {(matchedPreview.visible.length > 0 || missingPreview.visible.length > 0) && (

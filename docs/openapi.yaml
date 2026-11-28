@@ -16919,6 +16919,21 @@ components:
           type: array
           title: Missing Skills
           default: []
+        skills_matched_count:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+          title: Skills Matched Count
+          description: Distinct non-generic skills shared with the job (migration 192
+            skill gate; >= 3 or >= 30% of the job's listed skills).
+        job_skills_total:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+          title: Job Skills Total
+          description: Non-generic skills the job lists; null when the job lists none.
         explanation:
           anyOf:
           - type: string

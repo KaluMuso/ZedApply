@@ -40,7 +40,7 @@ def test_migration_138_repins_search_path():
     assert "SET search_path = public, pg_catalog" in sql
 
 
-def test_migration_188_is_latest_match_jobs_definition():
+def test_migration_192_is_latest_match_jobs_definition():
     """The intended definition must out-number every other migration that
     (re)defines the function, so it is the one that actually applies.
 
@@ -53,7 +53,9 @@ def test_migration_188_is_latest_match_jobs_definition():
     skills weigh more) via the skill_idf materialized view. 182 retuned the
     semantic ramp (0.60/0.12) for the typed (RETRIEVAL_DOCUMENT/QUERY)
     embeddings shipped by the #10 activation. 188 added the text-overlap
-    skills fallback (job_skills empty/sparse) and non-job exclusion. Bump this constant deliberately
+    skills fallback (job_skills empty/sparse) and non-job exclusion. 192 added
+    the skill gate (3+ shared skills or 30% of listed) and 35/40/10/10/5
+    weights. Bump this constant deliberately
     whenever the function is redefined — it exists to catch accidental
     lower-numbered overrides.
     """
@@ -68,6 +70,6 @@ def test_migration_188_is_latest_match_jobs_definition():
             defining.append(path.name)
     prefixes = sorted(int(name.split("_", 1)[0]) for name in defining)
     assert prefixes, "no migration defines match_jobs_for_user"
-    assert max(prefixes) == 188, (
-        f"188 must be the highest match_jobs_for_user definition; found {defining}"
+    assert max(prefixes) == 192, (
+        f"192 must be the highest match_jobs_for_user definition; found {defining}"
     )

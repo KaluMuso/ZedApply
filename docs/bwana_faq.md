@@ -13,7 +13,7 @@ user message (after trim).
 | `matches` | my matches, job matches, no matches | `/matches`; 50/20/15/10/5 scoring |
 | `digest` | digest, whatsapp time, daily message, 07:00 | Daily digest ~07:00 CAT via WAHA |
 | `payment` | pay, lenco, mtn, airtel, mobile money, dpo | Lenco MTN/Airtel + card via DPO |
-| `algorithm` | how matching works, match score, algorithm | 50% semantic + 20% skills + 15% exp + 10% loc + 5% recency |
+| `algorithm` | how matching works, match score, algorithm | 35% semantic + 40% skills + 10% exp + 10% loc + 5% recency |
 | `cover_letter` | cover letter | Professional tier; per-match generation |
 | `tailored_cv` | tailored cv, rewrite cv, cv generator | Professional+ (not Starter) |
 | `otp` | otp, verification code, login code | WhatsApp OTP; 5 min expiry |

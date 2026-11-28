@@ -130,7 +130,7 @@ class TestRefreshEndpoint:
                 "location_score": 8.0,
                 "recency_score": 4.0,
                 "bonus_score": 12.0,
-                "matched_skills": [],
+                "matched_skills": ["python", "fastapi", "sql"],
                 "missing_skills": [],
                 "explanation": "fit",
                 "created_at": "2026-05-22T10:00:00Z",

@@ -34,7 +34,7 @@ ZedApply had strong **individual** job-seeker infrastructure (OTP auth, CV parsi
 - CV upload queue drain (`/admin/cv-queue/drain`)
 
 ### Matching
-- RPC `match_jobs_for_user` — 50% semantic / 20% skills / 15% experience / 10% location / 5% recency
+- RPC `match_jobs_for_user` — 35% semantic / 40% skills / 10% experience / 10% location / 5% recency
 - `employment_type=internship` feed at `/internships`
 - No `apprenticeship` type
 

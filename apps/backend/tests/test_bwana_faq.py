@@ -12,13 +12,12 @@ from app.services.tier_config import TierPricingSnapshot, clear_tier_config_cach
 from tests.test_tier_config_admin import _TierConfigQuery, _tier_config_rows
 
 
-def test_algorithm_faq_uses_50_20_15_10_5():
+def test_algorithm_faq_uses_35_40_10_10_5():
     match = match_faq("how does matching work?")
     assert match is not None
     assert match.intent_id == "algorithm"
-    assert "50%" in match.response
-    assert "20%" in match.response
-    assert "15%" in match.response
+    assert "35%" in match.response
+    assert "40%" in match.response
     assert "10%" in match.response
     assert "5%" in match.response
 
@@ -65,7 +64,8 @@ async def test_match_faq_from_db_reads_tier_config(fake_supabase):
 
 
 def test_matching_weights_constants():
-    assert MATCH_WEIGHTS["semantic"] == 50
+    assert MATCH_WEIGHTS["semantic"] == 35
+    assert MATCH_WEIGHTS["skills"] == 40
     assert sum(MATCH_WEIGHTS.values()) == 100
 
 

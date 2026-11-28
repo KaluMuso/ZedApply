@@ -25,12 +25,12 @@ def _strength_phrase(
 ) -> str:
     if matched_skills:
         skills_text = _format_skill_list(matched_skills)
-        if skills_score >= 12:
+        if skills_score >= 20:
             return f"Strong skill overlap on {skills_text}."
         return f"Your CV lines up on {skills_text}; semantic fit carries the rest of the score."
-    if semantic_score >= 35:
-        return "Your CV reads like a strong semantic fit for this role even without overlapping skill tags."
     if semantic_score >= 25:
+        return "Your CV reads like a strong semantic fit for this role even without overlapping skill tags."
+    if semantic_score >= 18:
         return "Solid CV–job similarity; add more role-specific keywords to lift the score."
     return "Moderate fit — consider tailoring your CV toward the job description."
 
@@ -64,8 +64,8 @@ def build_match_explanation(
 
     # One compact line for power users who read the modal without opening breakdown.
     components = (
-        f"Score mix: semantic {semantic_score:.0f}/50, skills {skills_score:.0f}/20, "
-        f"experience {experience_score:.0f}/15, location {location_score:.0f}/10, "
+        f"Score mix: semantic {semantic_score:.0f}/35, skills {skills_score:.0f}/40, "
+        f"experience {experience_score:.0f}/10, location {location_score:.0f}/10, "
         f"recency {recency_score:.0f}/5."
     )
     return f"{lead}{gap} {components}".strip()

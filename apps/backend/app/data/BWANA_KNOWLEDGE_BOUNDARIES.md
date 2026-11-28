@@ -31,7 +31,7 @@ from platform config.
 ## Safe to explain (high level)
 
 - Public pricing tiers and feature gates (from `tier_config` + tier marketing)
-- Matching weights: 50% semantic / 20% skills / 15% experience / 10% location / 5% recency
+- Matching weights: 35% semantic / 40% skills / 10% experience / 10% location / 5% recency
 - User-facing flows: CV upload, `/matches`, WhatsApp digest, Lenco/DPO checkout
 - Career coaching: CV tips, interview prep (no guarantees of employment)
 

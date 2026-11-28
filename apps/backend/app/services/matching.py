@@ -8,6 +8,7 @@ from app.core.tier_gating import UNLIMITED_MATCHES, get_effective_match_limit, n
 from app.services.match_explanation import build_match_explanation
 from app.services.non_job_listing import job_row_is_non_job
 from app.services.role_relevance import role_title_relevance
+from app.services.skill_gate import filter_rows_by_skill_gate
 from app.services.placement_matching import apply_placement_boost, user_is_institution_student
 
 # Rows visible in /matches feeds (excludes user-dismissed).
@@ -182,10 +183,11 @@ async def fetch_delivered_match_rows(
     result = query.execute()
     rows = list(result.data or [])
     if include_archived:
-        return [r for r in rows if not job_row_is_non_job(r.get("jobs"))][:limit]
+        gated = filter_rows_by_skill_gate(rows)
+        return [r for r in gated if not job_row_is_non_job(r.get("jobs"))][:limit]
     visible = [
         row
-        for row in rows
+        for row in filter_rows_by_skill_gate(rows)
         if isinstance(row.get("jobs"), dict)
         and include_in_default_feed(row["jobs"], include_archived=False)
         and not job_row_is_non_job(row["jobs"])
@@ -307,6 +309,9 @@ def normalize_rpc_match_row(row: dict[str, Any]) -> dict[str, Any]:
         "matched_skills": matched,
         "missing_skills": missing,
         "explanation": explanation,
+        # Migration 192: explainability counts straight from the RPC.
+        "skills_matched_count": row.get("skills_matched_count"),
+        "job_skills_total": row.get("job_skills_total"),
     }
 
 
