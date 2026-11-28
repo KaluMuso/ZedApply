@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
   const who = card.sender_first_name ? `${card.sender_first_name}'s` : "A";
-  const titleLine = `${card.score}% match for ${card.title} via ZedApply`;
+  const titleLine = `${Math.round(card.score)}% match for ${card.title} via ZedApply`;
   const desc = card.sender_first_name
     ? `${card.sender_first_name} found this match on ZedApply. Upload your CV and AI will find roles like this for you in 30 seconds.`
     : `${who} match on ZedApply. Upload your CV and AI will find roles like this for you in 30 seconds.`;
@@ -155,7 +155,7 @@ export default async function MatchCardPage({ params }: Props) {
                 color: "var(--copper-500, #C46B3D)",
               }}
             >
-              {card.score}%
+              {Math.round(card.score)}%
             </span>
             <span className="text-sm" style={{ color: "var(--muted)" }}>
               match score

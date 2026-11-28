@@ -27,6 +27,7 @@ from app.core.tier_gating import (
 )
 from app.services.cv_generator import generate_tailored_cv_for_match
 from app.services.job_hydration import skills_from_job_embed
+from app.services.non_job_listing import job_row_is_non_job
 from app.core.rate_limit import limiter
 from app.schemas.match_feedback import (
     VALID_DISMISS_REASONS,
@@ -202,11 +203,16 @@ def _rows_to_match_results(
     rows: list[dict],
     preferences: dict | None,
 ) -> list[MatchResult]:
-    rows = dedupe_match_rows_by_listing(rows)
+    rows = [r for r in dedupe_match_rows_by_listing(rows) if not job_row_is_non_job(r.get("jobs"))]
     matches: list[MatchResult] = []
     for raw in rows:
         m = dict(raw)
         job_data = m.pop("jobs", {}) if isinstance(m, dict) else {}
+        if isinstance(job_data, dict) and "job_skills" in job_data:
+            job_skill_names = skills_from_job_embed(job_data)
+            job_data = {k: v for k, v in job_data.items() if k != "job_skills"}
+            job_data["skills_required"] = job_skill_names
+            job_data["skills"] = job_skill_names
         adjusted_score, adjusted_bonus, adjustment_note = apply_preferences_to_match(
             base_score=m["score"],
             base_bonus=float(m.get("bonus_score") or 0),

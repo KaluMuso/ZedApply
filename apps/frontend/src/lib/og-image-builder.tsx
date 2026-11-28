@@ -245,7 +245,7 @@ export function buildMatchOgImageElement(card: OgMatchCardInput): ReactElement {
           >
             {/* Single string child — see the job-card note: multi-child divs
                 without display:flex crash Satori and yield an empty image. */}
-            {`${card.score}%`}
+            {`${Math.round(card.score)}%`}
           </div>
           <div style={{ display: "flex", fontSize: 28, color: "rgba(255,255,255,0.78)" }}>
             match score

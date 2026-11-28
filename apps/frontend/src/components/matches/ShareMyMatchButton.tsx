@@ -46,7 +46,7 @@ function buildShareMessage(
 ): string {
   const intro =
     typeof matchScore === "number" && jobTitle
-      ? `I'm a ${matchScore}% match for ${jobTitle} on ZedApply.`
+      ? `I'm a ${Math.round(matchScore)}% match for ${jobTitle} on ZedApply.`
       : jobTitle
         ? `Check out this job match I found on ZedApply: ${jobTitle}.`
         : `Check out this job match I found on ZedApply.`;

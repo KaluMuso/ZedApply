@@ -272,7 +272,7 @@ export function CvSkillsTab({
                       minWidth: 52,
                     }}
                   >
-                    <span className="text-base font-semibold tabular-nums">{m.score}%</span>
+                    <span className="text-base font-semibold tabular-nums">{Math.round(m.score)}%</span>
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">

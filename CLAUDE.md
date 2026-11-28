@@ -5,7 +5,7 @@
 - **Budget**: $30/mo max. Free tiers everywhere possible.
 - **Currency**: ZMW (Zambian Kwacha). All amounts stored as ngwee (like cents).
 - **Phones**: Always +260XXXXXXXXX format.
-- **Matching**: 50% semantic + 20% skills + 15% experience + 10% location + 5% recency (migration 060).
+- **Matching**: 50% semantic + 25% skills + 10% experience + 10% location + 5% recency (migration 060, reweighted 178, skills text-overlap fallback + non-job exclusion in 188); target-role fit is a capped re-rank bonus (`role_relevance.py`, max +9). See `docs/MATCHING_QUALITY_2026_11.md`.
 
 ## Before You Code
 1. Read `AI_CONTEXT.md` for full architecture details
