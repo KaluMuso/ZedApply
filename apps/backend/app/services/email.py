@@ -20,9 +20,11 @@ from app.core.config import get_settings
 from app.core.deps import get_supabase
 from app.services.email_delivery import (
     EMAIL_PROVIDER_UNAVAILABLE,
+    RESEND_API_KEY_INVALID,
     EmailDeliveryError,
     classify_resend_error,
 )
+from app.services.resend_alerts import report_resend_failure
 from app.lib.delivery_retry import call_with_delivery_retry
 
 logger = logging.getLogger(__name__)
@@ -76,7 +78,12 @@ def _send(to: str, subject: str, html: str, *, idempotency_key: str | None = Non
         call_with_delivery_retry(_send_once, log_prefix=f"resend to {to}")
         return True
     except Exception as e:
-        logger.error(f"resend send failed: to={to} subject={subject} err={e}")
+        code = classify_resend_error(e)
+        report_resend_failure(
+            f"resend send failed: to={to} subject={subject}",
+            context={"to": to, "subject": subject, "code": code},
+            level="error" if code == RESEND_API_KEY_INVALID else "warning",
+        )
         return False
 
 
@@ -110,11 +117,11 @@ def _send_with_template(
         )
         return True
     except Exception as e:
-        logger.error(
-            "resend template send failed: to=%s template=%s err=%s",
-            to,
-            template_id,
-            e,
+        code = classify_resend_error(e)
+        report_resend_failure(
+            f"resend template send failed: template={template_id}",
+            context={"to": to, "template_id": template_id, "code": code},
+            level="error" if code == RESEND_API_KEY_INVALID else "warning",
         )
         return False
 

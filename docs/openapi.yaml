@@ -5021,6 +5021,66 @@ paths:
               schema: {}
       security:
       - HTTPBearer: []
+  /api/v1/admin/resend/health-probe:
+    post:
+      tags:
+      - Admin Cron
+      summary: Resend Health Probe
+      description: 'Hourly cron: probe Resend API (Domains.list) using backend RESEND_API_KEY.
+        Returns 503 and ops alerts when the key is revoked or misconfigured (e.g. HTTP 403).'
+      operationId: resend_health_probe_api_v1_admin_resend_health_probe_post
+      parameters:
+      - name: ADMIN_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Admin Api Key
+      - name: X-ADMIN-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Admin-Api-Key
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ingest Api Key
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Ingest-Api-Key
+      responses:
+        '200':
+          description: Resend reachable and sender domain healthy
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Resend probe failed (alert emitted server-side)
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/check-review-queue:
     post:
       tags:
