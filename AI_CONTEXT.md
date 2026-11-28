@@ -47,11 +47,13 @@ Implemented in Postgres RPC `match_jobs_for_user` (migration **060**). Weights a
 | Component | Weight | Notes |
 |-----------|--------|--------|
 | Semantic | **50%** | `(1 - cosine_distance) * 50` between CV and job embeddings |
-| Skills | **20%** | Required-skill overlap |
-| Experience | **15%** | `compute_experience_score` vs job min/max years |
+| Skills | **25%** (178) | IDF-weighted `job_skills` overlap, GREATEST with title/requirements/description text overlap vs user skills+aliases when job skills are empty/sparse (188) |
+| Experience | **10%** (178) | `compute_experience_score` vs job min/max years |
 | Location | **10%** | Exact location or remote/hybrid |
 | Recency | **5%** | Linear decay over ~30 days |
 
+- **Non-jobs:** training programmes/courses/webinars/scholarships are excluded (188 `is_non_job_title`, `services/non_job_listing.py`) unless employment_type is internship/apprenticeship/industrial_attachment.
+- **Target roles:** `apply_preferences_to_match` adds up to +6 (cap +9 with other preferences) from fuzzy title/target-role token match (`services/role_relevance.py`).
 - **Hard floor:** RPC returns nothing below **35**; HTTP `/matches` typically filters at **50** (`p_min_score`).
 - **Explanations:** Human-readable breakdown from `app/services/match_explanation.py` (stored on match rows). Do not change RPC column names without updating OpenAPI and frontend Zod schemas.
 - **Re-embed:** If `EMBEDDING_MODEL` changes, run `POST /api/v1/admin/re-embed?target=all` on both jobs and CVs.

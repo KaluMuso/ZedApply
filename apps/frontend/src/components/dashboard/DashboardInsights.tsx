@@ -97,7 +97,7 @@ export function DashboardInsights({
         />
         <TrendPill
           label="Avg. score"
-          value={avgScore != null ? `${avgScore}%` : "—"}
+          value={avgScore != null ? `${Math.round(avgScore)}%` : "—"}
           hint={
             avgScore != null
               ? avgScore >= 70
@@ -109,7 +109,7 @@ export function DashboardInsights({
         />
         <TrendPill
           label="Best match"
-          value={topScore != null ? `${topScore}%` : "—"}
+          value={topScore != null ? `${Math.round(topScore)}%` : "—"}
           hint="Highest current score"
           trend={topScore != null && topScore >= 85 ? "up" : "neutral"}
         />

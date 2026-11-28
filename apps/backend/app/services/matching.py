@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 from supabase import Client
 from app.core.tier_gating import UNLIMITED_MATCHES, get_effective_match_limit, normalize_tier
 from app.services.match_explanation import build_match_explanation
+from app.services.non_job_listing import job_row_is_non_job
+from app.services.role_relevance import role_title_relevance
 from app.services.placement_matching import apply_placement_boost, user_is_institution_student
 
 # Rows visible in /matches feeds (excludes user-dismissed).
@@ -21,8 +23,10 @@ _DELIVERY_TZ = ZoneInfo("Africa/Lusaka")
 # PREFERENCE_BONUS_CAP so a perfect-preference job can move past a
 # slightly-better-fit-on-skills job, but a poor-fit-on-skills job
 # can't win on preferences alone.
-PREFERENCE_BONUS_CAP = 6.0
-ROLE_BONUS = 3.0
+# Target-role fit is the strongest preference signal (fuzzy token match via
+# role_relevance.py, scaled by relevance 0..1); cap raised 6 -> 9 to fit it.
+PREFERENCE_BONUS_CAP = 9.0
+ROLE_BONUS = 6.0
 SALARY_BONUS = 1.5
 ARRANGEMENT_BONUS = 1.5
 REGION_BONUS = 1.0
@@ -165,7 +169,7 @@ async def fetch_delivered_match_rows(
     window = limit if include_archived else max(limit, min(limit * 3, 300))
     query = (
         supabase.table("matches")
-        .select("*, jobs(*, companies(slug))")
+        .select("*, jobs(*, companies(slug), job_skills(skills(name)))")
         .eq("user_id", user_id)
         .in_("status", list(_MATCH_ACTIVE_STATUSES))
         .not_.is_("credited_at", "null")
@@ -178,12 +182,13 @@ async def fetch_delivered_match_rows(
     result = query.execute()
     rows = list(result.data or [])
     if include_archived:
-        return rows[:limit]
+        return [r for r in rows if not job_row_is_non_job(r.get("jobs"))][:limit]
     visible = [
         row
         for row in rows
         if isinstance(row.get("jobs"), dict)
         and include_in_default_feed(row["jobs"], include_archived=False)
+        and not job_row_is_non_job(row["jobs"])
     ]
     return visible[:limit]
 
@@ -340,7 +345,7 @@ async def fetch_jobs_by_ids(job_ids: list[str], supabase: Client) -> dict[str, d
         return {}
     result = (
         supabase.table("jobs")
-        .select("*")
+        .select("*, job_skills(skills(name))")
         .in_("id", job_ids)
         .eq("is_active", True)
         .execute()
@@ -383,17 +388,11 @@ def apply_preferences_to_match(
     bonus = 0.0
     notes: list[str] = []
 
-    title = (job.get("title") or "").lower()
     target_roles = preferences.get("target_roles") or []
-    for role in target_roles:
-        if not isinstance(role, str):
-            continue
-        if not role.strip():
-            continue
-        if role.lower() in title:
-            bonus += ROLE_BONUS
-            notes.append(f"target role match ({role})")
-            break  # one role match is enough; don't compound
+    relevance, matched_role = role_title_relevance(job.get("title"), target_roles)
+    if relevance > 0 and matched_role:
+        bonus += ROLE_BONUS * relevance
+        notes.append(f"target role match ({matched_role})")
 
     arrangement = preferences.get("preferred_work_arrangement")
     if arrangement and arrangement != "any":

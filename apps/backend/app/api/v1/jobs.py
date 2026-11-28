@@ -38,6 +38,7 @@ from app.services.embedding import generate_embedding
 from app.services.embedding_inputs import build_job_embedding_text, job_task_type
 from app.services.job_enricher import enrich_job
 from app.services.job_enrichment import apply_job_enrichment
+from app.services.job_skill_text_fallback import attach_text_fallback_skills
 from app.services.deep_link_enricher import schedule_deep_link_enrichment
 from app.services.job_page_text_extractor import (
     is_aggregator,
@@ -1291,6 +1292,16 @@ async def _ingest_one_job(
                 job.title,
                 exc,
             )
+
+        # LLM enrichment can silently return nothing (429 / circuit open);
+        # guarantee some skill links from the text so the skills score is real.
+        attach_text_fallback_skills(
+            supabase,
+            job_id,
+            title=job.title,
+            description=job.description,
+            requirements=getattr(job, "requirements", None),
+        )
 
         schedule_deep_link_enrichment(supabase, job_id, new_job)
         try:

@@ -75,3 +75,13 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 - **Rollback:** new higher-numbered migration re-applying the 166
   `match_jobs_for_user` body and the 060 `compute_experience_score` body
   (both recorded verbatim in their files).
+
+### 188_match_skills_text_fallback_non_job_exclusion.sql (matching quality 2026-11-28)
+
+- **Effect:** `match_jobs_for_user` v9 — skills component also scores overlap of
+  the user's skills/aliases against job title + requirements + description when
+  `job_skills` is empty/sparse; generic skills ignored; sparse job_skills ratio
+  shrunk (denominator >= 3); non-job listings (courses, webinars, scholarships)
+  excluded. Adds `norm_skill_term()` and `is_non_job_title()`. Weights unchanged.
+- **Rollback:** new higher-numbered migration re-applying the 182
+  `match_jobs_for_user` body; then `DROP FUNCTION public.is_non_job_title(text, text), public.norm_skill_term(text);`

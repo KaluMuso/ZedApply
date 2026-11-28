@@ -110,7 +110,7 @@ export function UserDashboard({
         },
         {
           label: "Avg. match score",
-          value: liveData!.avgScore != null ? `${liveData!.avgScore}%` : "—",
+          value: liveData!.avgScore != null ? `${Math.round(liveData!.avgScore)}%` : "—",
           detail: liveData!.avgScore != null && liveData!.avgScore >= 70 ? "Strong" : undefined,
         },
       ]
