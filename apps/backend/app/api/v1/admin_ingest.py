@@ -1,7 +1,8 @@
 """Admin cron endpoints authenticated via admin / ingest API key (n8n)."""
+import asyncio
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, status
 
 from app.core.admin_auth import require_cron_api_key
 from app.core.config import Settings, get_settings
@@ -23,7 +24,9 @@ from app.services.daily_digest import (
     run_whatsapp_weekly_digest,
 )
 from app.services.growth_insights import fetch_growth_insights
+from app.services.resend_probe import check_resend_send_probe
 from app.services.renewal_reminders import run_renewal_reminder_emails
+from app.services.resend_alerts import report_resend_failure
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,39 @@ async def check_review_queue(
         settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
     )
     return await check_review_queue_and_alert(supabase, settings)
+
+
+@router.post("/resend/health-probe")
+async def resend_health_probe(
+    admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
+    x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
+    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
+    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
+    settings: Settings = Depends(get_settings),
+):
+    """6-hourly cron: send one test email to delivered@resend.dev (works with a
+    Sending-access-only key; no domain listing). 503 + Sentry on failure.
+    No WhatsApp/WAHA path: n8n marks the run failed and its error workflow emails."""
+    _require_cron_auth(
+        settings, admin_api_key, x_admin_api_key, ingest_api_key, x_ingest_api_key
+    )
+    report = await asyncio.to_thread(
+        check_resend_send_probe,
+        resend_api_key=settings.resend_api_key,
+        resend_from_email=settings.resend_from_email,
+    )
+    payload = report.as_dict()
+    if report.status != "ok":
+        report_resend_failure(
+            report.message,
+            context={"code": report.code, "probe": "send_probe"},
+            level="error",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=payload,
+        )
+    return payload
 
 
 @router.post("/trigger-daily-digest-email", response_model=DailyDigestSendResponse)

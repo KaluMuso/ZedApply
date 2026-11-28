@@ -13,6 +13,7 @@ EMAIL_PROVIDER_UNAVAILABLE = "email_provider_unavailable"
 EMAIL_SEND_FAILED = "email_send_failed"
 EMAIL_DOMAIN_UNVERIFIED = "email_domain_unverified"
 EMAIL_TEMPLATE_MISSING = "email_template_missing"
+RESEND_API_KEY_INVALID = "resend_api_key_invalid"
 
 
 class EmailDeliveryError(Exception):
@@ -27,6 +28,16 @@ class EmailDeliveryError(Exception):
 def classify_resend_error(exc: Exception) -> str:
     """Map Resend API errors to stable problem codes for Sentry/admin."""
     msg = str(exc).lower()
+    # Resend also answers 403 for an unverified sender domain: that is not a bad key.
+    if "domain" in msg and ("not verified" in msg or "verify" in msg):
+        return EMAIL_DOMAIN_UNVERIFIED
+    if "403" in msg or "forbidden" in msg or "invalid api key" in msg:
+        return RESEND_API_KEY_INVALID
+    if hasattr(exc, "code") and str(getattr(exc, "code", "")).strip() in ("403", "401"):
+        return RESEND_API_KEY_INVALID
+    status = getattr(exc, "status_code", None)
+    if status in (401, 403):
+        return RESEND_API_KEY_INVALID
     if "template" in msg and ("not found" in msg or "missing" in msg):
         return EMAIL_TEMPLATE_MISSING
     if "domain" in msg and ("verify" in msg or "not verified" in msg):
@@ -139,10 +150,19 @@ def check_resend_health(
             domains_listed=len(rows),
         )
     except Exception as exc:
-        logger.warning("Resend health check failed: %s", exc)
+        code = classify_resend_error(exc)
+        log_fn = logger.error if code == RESEND_API_KEY_INVALID else logger.warning
+        log_fn("Resend health check failed: %s", exc)
+        from app.services.resend_alerts import report_resend_failure
+
+        report_resend_failure(
+            f"Resend Domains.list health check failed: {exc}",
+            context={"code": code, "probe": "domains.list"},
+            level="error" if code == RESEND_API_KEY_INVALID else "warning",
+        )
         return ResendHealthReport(
             status="error",
-            code=classify_resend_error(exc),
+            code=code,
             message=str(exc)[:300],
             api_key_configured=True,
             from_email=resend_from_email,

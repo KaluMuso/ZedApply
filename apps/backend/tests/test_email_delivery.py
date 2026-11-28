@@ -5,9 +5,16 @@ import pytest
 
 from app.services.email_delivery import (
     EMAIL_PROVIDER_UNAVAILABLE,
+    RESEND_API_KEY_INVALID,
     EmailDeliveryError,
+    classify_resend_error,
     check_resend_health,
 )
+
+
+class TestClassifyResendError:
+    def test_403_invalid_key(self):
+        assert classify_resend_error(Exception("403 API key is invalid")) == RESEND_API_KEY_INVALID
 
 
 class TestCheckResendHealth:

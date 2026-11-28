@@ -73,6 +73,16 @@ def validate_workflows(n8n_dir: str) -> list[str]:
             if "+260761359005" in raw:
                 errors.append(f"{filename}: hardcoded operator phone found")
 
+        with open(file_path, "r", encoding="utf-8") as handle:
+            raw = handle.read()
+        if "re_" in raw and "RESEND_API_KEY" not in raw and "resend.com" not in raw:
+            import re
+
+            if re.search(r"re_[A-Za-z0-9]{8,}", raw):
+                errors.append(
+                    f"{filename}: hardcoded Resend API key literal found — use backend RESEND_API_KEY"
+                )
+
         if filename in DEPRECATED_ACTIVE_FALSE:
             if workflow_data.get("active") is not False:
                 errors.append(f"{filename}: deprecated workflow must set active: false")

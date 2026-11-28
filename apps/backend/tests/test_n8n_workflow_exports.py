@@ -121,6 +121,19 @@ def test_cron_http_nodes_have_retry(filename: str) -> None:
         assert retry.get("maxTries", 0) >= 2
 
 
+def test_resend_health_probe_uses_backend_not_hardcoded_key() -> None:
+    data = _load_workflow("resend_health_probe_hourly.json")
+    raw = (N8N_DIR / "resend_health_probe_hourly.json").read_text(encoding="utf-8")
+    assert "/api/v1/admin/resend/health-probe" in raw
+    assert "re_" not in raw
+    http_nodes = [
+        node for node in data["nodes"] if node["type"] == "n8n-nodes-base.httpRequest"
+    ]
+    assert http_nodes
+    retry = http_nodes[0]["parameters"].get("options", {}).get("retry", {})
+    assert retry.get("enabled") is False
+
+
 def test_subscription_renewal_canonical_not_deprecated() -> None:
     data = _load_workflow("subscription_renewal_reminder.json")
     assert data.get("active") is not False
