@@ -60,7 +60,7 @@ class ReviewQueueBulkDismissAllResponse(BaseModel):
     "/review-jobs/bulk-auto-dismiss-hidden",
     response_model=ReviewQueueAutoDismissResponse,
 )
-async def bulk_auto_dismiss_hidden(
+def bulk_auto_dismiss_hidden(
     body: ReviewQueueAutoDismissRequest,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -113,7 +113,7 @@ async def bulk_auto_dismiss_hidden(
     "/review-jobs/bulk-dismiss-expired",
     response_model=ReviewQueueBulkDismissResponse,
 )
-async def bulk_dismiss_expired_review(
+def bulk_dismiss_expired_review(
     body: ReviewQueueAutoDismissRequest,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -167,7 +167,7 @@ async def bulk_dismiss_expired_review(
     "/review-jobs/bulk-dismiss-junk",
     response_model=ReviewQueueBulkDismissResponse,
 )
-async def bulk_dismiss_junk_review(
+def bulk_dismiss_junk_review(
     body: ReviewQueueAutoDismissRequest,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -244,7 +244,7 @@ async def bulk_dismiss_safe_review(
 
 
 @router.post("/review-jobs/bulk-mark-duplicate")
-async def bulk_mark_duplicate(
+def bulk_mark_duplicate(
     body: ReviewJobsBulkRequest,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -265,7 +265,7 @@ async def bulk_mark_duplicate(
 
 
 @router.post("/review-jobs/bulk-permanently-inactive")
-async def bulk_permanently_inactive(
+def bulk_permanently_inactive(
     body: ReviewJobsBulkRequest,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),

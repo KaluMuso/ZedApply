@@ -307,7 +307,7 @@ async def mock_answer(
     response_model=AptitudePackResponse,
     dependencies=[Depends(require_tier_access(FEATURE_INTERVIEW_PREP))],
 )
-async def aptitude_pack(
+def aptitude_pack(
     pack: AptitudePack,
     current_user: dict = Depends(get_current_user),
     supabase=Depends(get_supabase),
@@ -358,7 +358,7 @@ async def aptitude_pack(
     dependencies=[Depends(require_tier_access(FEATURE_INTERVIEW_PREP))],
 )
 @limiter.limit("15/minute")
-async def aptitude_score(
+def aptitude_score(
     request: Request,
     body: AptitudeScoreRequest,
     current_user: dict = Depends(get_current_user),
@@ -410,7 +410,7 @@ async def aptitude_score(
     response_model=InterviewHistoryResponse,
     dependencies=[Depends(require_tier_access(FEATURE_INTERVIEW_PREP))],
 )
-async def interview_history(
+def interview_history(
     current_user: dict = Depends(get_current_user),
     supabase=Depends(get_supabase),
 ):

@@ -46,7 +46,7 @@ _TRANSIENT_SUPABASE_ERRORS: tuple[type[BaseException], ...] = (
 )
 
 
-def disable_http2(client):
+def disable_http2(client, keepalive_seconds: float = 15.0):
     """Rebuild the Supabase PostgREST session to speak HTTP/1.1.
 
     Best-effort: if the supabase/postgrest internals change shape we log
@@ -66,6 +66,13 @@ def disable_http2(client):
             verify=True,
             follow_redirects=True,
             http2=False,
+            # Short keep-alive: reuse warm connections across requests but
+            # close them before the Oracle NAT silently drops idle flows.
+            limits=httpx.Limits(
+                max_connections=50,
+                max_keepalive_connections=20,
+                keepalive_expiry=keepalive_seconds,
+            ),
         )
         old_session.close()
         postgrest.session = new_session

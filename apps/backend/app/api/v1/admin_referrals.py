@@ -17,13 +17,13 @@ class ReferralConfigPatch(BaseModel):
 
 
 @router.get("/config")
-async def get_referral_config(supabase=Depends(get_supabase)):
+def get_referral_config(supabase=Depends(get_supabase)):
     res = supabase.table("referral_config").select("*").order("reward_type").execute()
     return {"configs": res.data or []}
 
 
 @router.get("/payouts")
-async def get_pending_payouts(supabase=Depends(get_supabase)):
+def get_pending_payouts(supabase=Depends(get_supabase)):
     res = (
         supabase.table("referral_rewards")
         .select("id, user_id, reward_value, earned_at, status, users(phone)")
@@ -49,7 +49,7 @@ async def get_pending_payouts(supabase=Depends(get_supabase)):
 
 
 @router.post("/payouts/{reward_id}/mark-paid")
-async def mark_payout_paid(reward_id: str, supabase=Depends(get_supabase)):
+def mark_payout_paid(reward_id: str, supabase=Depends(get_supabase)):
     res = (
         supabase.table("referral_rewards")
         .update({"status": "credited"})
@@ -62,7 +62,7 @@ async def mark_payout_paid(reward_id: str, supabase=Depends(get_supabase)):
 
 
 @router.patch("/config/{reward_type}")
-async def update_referral_config(
+def update_referral_config(
     reward_type: str,
     body: ReferralConfigPatch,
     supabase=Depends(get_supabase),

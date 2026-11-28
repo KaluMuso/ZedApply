@@ -55,7 +55,7 @@ def _company_public(row: dict, supabase: Client) -> CompanyPublic:
 
 
 @router.get("", response_model=CompanyListResponse)
-async def list_companies(
+def list_companies(
     industry: str | None = Query(None, description="Exact industry match."),
     province: str | None = Query(
         None,
@@ -108,7 +108,7 @@ async def list_companies(
 
 
 @router.get("/sitemap")
-async def list_companies_for_sitemap(supabase: Client = Depends(get_supabase)):
+def list_companies_for_sitemap(supabase: Client = Depends(get_supabase)):
     """Slug-only export of active companies for sitemap generation."""
     rows = (
         supabase.table("companies")
@@ -130,7 +130,7 @@ async def list_companies_for_sitemap(supabase: Client = Depends(get_supabase)):
 
 
 @router.get("/{slug}", response_model=CompanyPublic)
-async def get_company_by_slug(
+def get_company_by_slug(
     slug: str,
     supabase: Client = Depends(get_supabase),
 ) -> CompanyPublic:
@@ -194,7 +194,7 @@ def _hydrate_company_jobs(supabase: Client, rows: list[dict]) -> list[Job]:
 
 
 @router.get("/{slug}/jobs", response_model=CompanyJobsResponse)
-async def get_company_jobs(
+def get_company_jobs(
     slug: str,
     limit: int = Query(
         _COMPANY_JOBS_MAX_LIMIT,

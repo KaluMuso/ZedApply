@@ -20,7 +20,7 @@ router = APIRouter(prefix="/admin/institutions", tags=["Admin Institutions"])
 
 
 @router.post("", response_model=TrainingInstitutionRow, status_code=status.HTTP_201_CREATED)
-async def create_institution(
+def create_institution(
     body: InstitutionCreateBody,
     _admin: dict = Depends(require_admin),
     supabase: Client = Depends(get_supabase),
@@ -53,7 +53,7 @@ async def create_institution(
 
 
 @router.post("/{institution_id}/admins/{target_user_id}")
-async def assign_institution_admin(
+def assign_institution_admin(
     institution_id: str,
     target_user_id: str,
     role: InstitutionAdminRole = InstitutionAdminRole.COORDINATOR,
@@ -72,7 +72,7 @@ async def assign_institution_admin(
 
 
 @router.post("/{institution_id}/verify")
-async def verify_institution(
+def verify_institution(
     institution_id: str,
     _admin: dict = Depends(require_admin),
     supabase: Client = Depends(get_supabase),

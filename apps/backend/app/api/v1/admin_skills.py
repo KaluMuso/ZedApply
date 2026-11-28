@@ -32,7 +32,7 @@ router = APIRouter(
 
 
 @router.get("/pending", response_model=PendingRawSkillsResponse)
-async def list_pending_raw_skills(supabase=Depends(get_supabase)):
+def list_pending_raw_skills(supabase=Depends(get_supabase)):
     """Raw scraper skills awaiting canonical mapping (by occurrences desc)."""
     rows = skills_dictionary.list_pending_raw_skills(supabase)
     return PendingRawSkillsResponse(
@@ -41,7 +41,7 @@ async def list_pending_raw_skills(supabase=Depends(get_supabase)):
 
 
 @router.post("/merge", response_model=MergeRawSkillResponse)
-async def merge_raw_skill(
+def merge_raw_skill(
     body: MergeRawSkillRequest,
     supabase=Depends(get_supabase),
 ):
@@ -80,7 +80,7 @@ async def merge_raw_skill(
 
 
 @router.get("/review-queue", response_model=SkillReviewQueueResponse)
-async def skill_review_queue(
+def skill_review_queue(
     limit: int = Query(default=skill_review.REVIEW_QUEUE_LIMIT, ge=1, le=100),
     supabase=Depends(get_supabase),
 ):
@@ -97,7 +97,7 @@ async def skill_review_queue(
 
 
 @router.post("/{candidate_id}/merge", response_model=SkillMergeResponse)
-async def merge_skill_candidate(
+def merge_skill_candidate(
     candidate_id: UUID,
     body: SkillMergeRequest,
     supabase=Depends(get_supabase),
@@ -130,7 +130,7 @@ async def merge_skill_candidate(
 
 
 @router.post("/{candidate_id}/dismiss", response_model=SkillDismissResponse)
-async def dismiss_skill_candidate(
+def dismiss_skill_candidate(
     candidate_id: UUID,
     supabase=Depends(get_supabase),
 ):

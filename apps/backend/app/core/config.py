@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     # Supabase
     supabase_url: str
     supabase_key: str  # service_role key for backend
+    # Reuse one Supabase client per process (fast). false = legacy per-request client.
+    supabase_reuse_client: bool = True
+    # Idle keep-alive for Supabase HTTP connections; keep below Oracle NAT idle timeout.
+    supabase_keepalive_seconds: float = 15.0
 
     # AI: Embeddings (Google Gemini)
     # gemini-embedding-001 is the current modern model (native 3072 dim,

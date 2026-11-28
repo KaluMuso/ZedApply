@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.get("/list", response_model=list[dict[str, Any]])
-async def list_targets(
+def list_targets(
     supabase: Client = Depends(get_supabase),
     _=Depends(require_admin),
 ):
@@ -30,7 +30,7 @@ class AddTargetRequest(BaseModel):
     target_type: str = "jobs"
 
 @router.post("/add", response_model=dict[str, Any])
-async def add_target(
+def add_target(
     req: AddTargetRequest,
     supabase: Client = Depends(get_supabase),
     _=Depends(require_admin),
@@ -48,7 +48,7 @@ class ToggleTargetRequest(BaseModel):
     is_active: bool
 
 @router.patch("/toggle", response_model=dict[str, Any])
-async def toggle_target(
+def toggle_target(
     req: ToggleTargetRequest,
     supabase: Client = Depends(get_supabase),
     _=Depends(require_admin),
@@ -60,7 +60,7 @@ class DeleteTargetRequest(BaseModel):
     id: str
 
 @router.delete("/delete", response_model=dict[str, Any])
-async def delete_target(
+def delete_target(
     req: DeleteTargetRequest,
     supabase: Client = Depends(get_supabase),
     _=Depends(require_admin),
@@ -103,7 +103,7 @@ class ForceScrapeStatusResponse(BaseModel):
 
 
 @router.post("/force", response_model=ForceScrapeStartResponse)
-async def force_scrape_target(
+def force_scrape_target(
     req: ForceScrapeRequest,
     background_tasks: BackgroundTasks,
     supabase: Client = Depends(get_supabase),
@@ -144,7 +144,7 @@ async def force_scrape_target(
 
 
 @router.get("/force/{run_id}", response_model=ForceScrapeStatusResponse)
-async def force_scrape_status(
+def force_scrape_status(
     run_id: str,
     supabase: Client = Depends(get_supabase),
     _=Depends(require_admin),
@@ -176,7 +176,7 @@ class ScrapeRunListResponse(BaseModel):
 
 
 @router.get("/runs", response_model=ScrapeRunListResponse)
-async def list_scrape_runs(
+def list_scrape_runs(
     limit: int = Query(20, ge=1, le=100),
     target_id: str | None = Query(None),
     supabase: Client = Depends(get_supabase),

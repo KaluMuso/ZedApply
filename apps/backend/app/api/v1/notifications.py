@@ -16,11 +16,13 @@ from app.services.in_app_notifications import (
     mark_all_notifications_read,
     mark_notification_read,
 )
+from app.lib.offload import offload_event_loop
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
 @router.get("", response_model=InAppNotificationList)
+@offload_event_loop
 async def get_notifications(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -55,7 +57,7 @@ async def mark_notification_as_read(
 
 
 @router.get("/ad/{campaign_id}")
-async def sponsored_ad_click(campaign_id: str, supabase=Depends(get_supabase)):
+def sponsored_ad_click(campaign_id: str, supabase=Depends(get_supabase)):
     """PUBLIC: count a sponsored-ad click, then redirect to the advertiser URL.
 
     No auth — this is the URL a sponsored push opens. Counts best-effort so a

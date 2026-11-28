@@ -116,7 +116,7 @@ router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(requir
 
 
 @router.get("/stats", response_model=AdminStats)
-async def get_stats(supabase=Depends(get_supabase)):
+def get_stats(supabase=Depends(get_supabase)):
     """Aggregate counters for the admin dashboard."""
     rpc_res = supabase.rpc("admin_stats").execute()
     data = rpc_res.data
@@ -194,7 +194,7 @@ _FUNNEL_EVENT_STEPS: list[tuple[str, str]] = [
 
 
 @router.get("/funnel", response_model=AdminFunnel)
-async def get_funnel(
+def get_funnel(
     days: int = Query(14, ge=1, le=90),
     supabase=Depends(get_supabase),
 ):
@@ -352,7 +352,7 @@ def _aggregate_llm_cost_rows(rows: list[dict], *, days: int) -> AdminLlmCostStat
 
 
 @router.get("/llm-cost-stats", response_model=AdminLlmCostStats)
-async def get_llm_cost_stats(
+def get_llm_cost_stats(
     supabase=Depends(get_supabase),
     days: int = Query(7, ge=1, le=90, description="Rolling window in calendar days"),
 ):
@@ -378,7 +378,7 @@ async def get_llm_cost_stats(
 
 
 @router.get("/scraper-stats", response_model=AdminScraperStats)
-async def get_scraper_stats(
+def get_scraper_stats(
     supabase=Depends(get_supabase),
     days: int = Query(7, ge=1, le=90, description="Number of calendar days to include"),
 ):
@@ -608,7 +608,7 @@ async def drain_cv_queue(
 
 
 @router.get("/email/health")
-async def email_health(settings: Settings = Depends(get_settings)):
+def email_health(settings: Settings = Depends(get_settings)):
     """Resend connectivity check (domains list) — no email is sent."""
     from app.services.email_delivery import check_resend_health
 
@@ -677,7 +677,7 @@ async def bootstrap_waha_session_endpoint(
 
 
 @router.post("/jobs/backfill-html-strip")
-async def backfill_jobs_html_strip(
+def backfill_jobs_html_strip(
     limit: int = Query(500, ge=1, le=2000, description="Max rows to scan per call"),
     dry_run: bool = Query(False, description="If true, count rows that would change but don't write"),
     supabase=Depends(get_supabase),
@@ -755,7 +755,7 @@ async def backfill_jobs_html_strip(
     }
 
 @router.post("/jobs/bulk-deactivate-expired")
-async def bulk_deactivate_expired(
+def bulk_deactivate_expired(
     supabase=Depends(get_supabase),
     current_user: dict = Depends(require_admin),
 ):
@@ -766,7 +766,7 @@ async def bulk_deactivate_expired(
 
 
 @router.delete("/jobs/{job_id}/hard-delete")
-async def hard_delete_job(
+def hard_delete_job(
     job_id: str,
     supabase=Depends(get_supabase),
     current_user: dict = Depends(require_superadmin),
@@ -876,7 +876,7 @@ async def re_embed_all(
 
 
 @router.get("/capacity")
-async def get_capacity(supabase=Depends(get_supabase)):
+def get_capacity(supabase=Depends(get_supabase)):
     """Capacity gauges across the free-tier ceilings we actually have.
 
     Returns a uniform shape per resource:
@@ -1099,7 +1099,7 @@ async def repair_user_delivery_quota(
 
 
 @router.get("/jobs", response_model=AdminJobList)
-async def list_jobs(
+def list_jobs(
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=10000),
     expired: bool | None = Query(None, description="true = past closing_date and still active"),
@@ -1181,7 +1181,7 @@ def _load_needs_contact_fix_queue(supabase) -> list[dict]:
 
 
 @router.get("/jobs/needs-contact-fix", response_model=AdminContactFixJobList)
-async def list_jobs_needs_contact_fix(
+def list_jobs_needs_contact_fix(
     page: int = Query(1, ge=1),
     per_page: int = Query(1, ge=1, le=50),
     supabase=Depends(get_supabase),
@@ -1216,7 +1216,7 @@ async def list_jobs_needs_contact_fix(
 
 
 @router.patch("/jobs/{job_id}/contact")
-async def patch_job_contact(
+def patch_job_contact(
     job_id: str,
     body: AdminJobContactPatch,
     current_user: dict = Depends(require_admin),
@@ -1313,7 +1313,7 @@ async def patch_job_contact(
 
 
 @router.get("/jobs/review-queue", response_model=AdminJobReviewQueue)
-async def review_queue(
+def review_queue(
     page: int = Query(1, ge=1),
     per_page: int = Query(25, ge=1, le=100),
     supabase=Depends(get_supabase),
@@ -1345,7 +1345,7 @@ async def review_queue(
 
 
 @router.post("/jobs/{job_id}/approve")
-async def approve_review_job(
+def approve_review_job(
     job_id: str,
     body: AdminJobReviewUpdate | None = None,
     current_user: dict = Depends(require_admin),
@@ -1381,7 +1381,7 @@ async def approve_review_job(
 
 
 @router.post("/jobs/{job_id}/dismiss")
-async def dismiss_review_job(
+def dismiss_review_job(
     job_id: str,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -1415,7 +1415,7 @@ async def dismiss_review_job(
 
 
 @router.post("/jobs/bulk-deactivate", response_model=BulkDeactivateResponse)
-async def bulk_deactivate(
+def bulk_deactivate(
     body: BulkDeactivateRequest,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -1515,7 +1515,7 @@ async def get_payment_detail(
 
 
 @router.get("/payments", response_model=AdminPaymentList)
-async def list_payments(
+def list_payments(
     page: int = Query(1, ge=1),
     per_page: int = Query(25, ge=1, le=100),
     status_filter: str | None = Query(None, alias="status"),
@@ -1582,7 +1582,7 @@ async def list_payments(
 
 
 @router.patch("/users/{user_id}/role")
-async def update_user_role(
+def update_user_role(
     user_id: str,
     body: dict,
     supabase=Depends(get_supabase),
@@ -1988,7 +1988,7 @@ async def admin_re_enrich_job(
 
 
 @router.delete("/jobs/{job_id}")
-async def delete_admin_job(
+def delete_admin_job(
     job_id: str,
     current_user: dict = Depends(require_superadmin),
     supabase=Depends(get_supabase),
@@ -2021,7 +2021,7 @@ async def delete_admin_job(
 
 
 @router.get("/matches", response_model=AdminMatchList)
-async def list_matches(
+def list_matches(
     page: int = Query(1, ge=1),
     per_page: int = Query(25, ge=1, le=100),
     min_score: float | None = Query(None, ge=0, le=100),
@@ -2153,7 +2153,7 @@ async def list_subscriptions(
 
 
 @router.get("/subscriptions/metrics", response_model=AdminSubscriptionMetrics)
-async def subscription_metrics(supabase=Depends(get_supabase)):
+def subscription_metrics(supabase=Depends(get_supabase)):
     """MRR and monthly churn for the admin subscriptions dashboard."""
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)

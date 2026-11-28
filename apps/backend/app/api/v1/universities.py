@@ -21,7 +21,7 @@ _COLUMNS = "id, name, slug, short_name, type, province, city, website"
 
 
 @router.get("", response_model=UniversityListResponse)
-async def list_universities(
+def list_universities(
     q: str | None = Query(None, max_length=200, description="Search by name or short name."),
     province: str | None = Query(None, max_length=80),
     offset: int = Query(0, ge=0),

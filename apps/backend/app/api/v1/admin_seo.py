@@ -94,7 +94,7 @@ async def seo_indexation_audit(
 
 
 @router.get("/snapshots", response_model=GscSnapshotListResponse)
-async def list_gsc_snapshots(
+def list_gsc_snapshots(
     limit: int = 12,
     _admin: dict = Depends(require_admin),
     supabase=Depends(get_supabase),

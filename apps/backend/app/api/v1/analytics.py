@@ -23,7 +23,7 @@ class AnalyticsEventCreate(BaseModel):
 
 
 @router.post("/events", status_code=204)
-async def track_event(
+def track_event(
     body: AnalyticsEventCreate,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

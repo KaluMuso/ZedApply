@@ -888,7 +888,7 @@ async def generate(
 # re-running the LLM (saves OpenRouter spend). RLS on cv_generations already
 # scopes rows to auth.uid(), but we also filter by user_id for clarity.
 @router.get("/generations", response_model=CVGenerationsListResponse)
-async def list_generations(
+def list_generations(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
     limit: int = 50,
@@ -993,7 +993,7 @@ def _scratch_to_raw_text(body: BuildFromScratchBody) -> str:
 
 
 @router.get("/skills/suggest", response_model=SkillSuggestResponse)
-async def suggest_skills(
+def suggest_skills(
     q: str = "",
     limit: int = 12,
     user_id: str = Depends(get_current_user_id),
@@ -1077,7 +1077,7 @@ def _cv_export_filename(full_name: str) -> str:
 
 @router.post("/export/docx")
 @limiter.limit("10/minute")
-async def export_cv_docx(
+def export_cv_docx(
     request: Request,
     body: BuildFromScratchBody,
     user_id: str = Depends(get_current_user_id),
@@ -1205,7 +1205,7 @@ async def build_from_scratch(
 
 
 @router.get("/generations/{generation_id}", response_model=CVGenerationDetail)
-async def get_generation(
+def get_generation(
     generation_id: str,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

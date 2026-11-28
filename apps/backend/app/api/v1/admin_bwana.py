@@ -33,14 +33,14 @@ router = APIRouter(
 
 
 @router.get("/config", response_model=BwanaConfig)
-async def get_admin_bwana_config(
+def get_admin_bwana_config(
     supabase=Depends(get_supabase),
 ) -> BwanaConfig:
     return get_bwana_config(supabase, force=True)
 
 
 @router.patch("/config", response_model=BwanaConfig)
-async def patch_admin_bwana_config(
+def patch_admin_bwana_config(
     body: BwanaConfigPatch,
     current_user: dict = Depends(require_admin),
     supabase=Depends(get_supabase),
@@ -84,7 +84,7 @@ async def get_bwana_prompt_preview(
 
 
 @router.get("/analytics", response_model=BwanaAnalyticsSummary)
-async def get_bwana_analytics(
+def get_bwana_analytics(
     days: int = 7,
     supabase=Depends(get_supabase),
 ) -> BwanaAnalyticsSummary:
@@ -94,7 +94,7 @@ async def get_bwana_analytics(
 
 
 @router.get("/conversations", response_model=BwanaConversationList)
-async def list_bwana_conversations_admin(
+def list_bwana_conversations_admin(
     q: str | None = Query(None, max_length=200),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0, le=5000),
@@ -105,7 +105,7 @@ async def list_bwana_conversations_admin(
 
 
 @router.get("/conversations/export")
-async def export_bwana_conversations_admin(
+def export_bwana_conversations_admin(
     q: str | None = Query(None, max_length=200),
     supabase=Depends(get_supabase),
 ) -> Response:

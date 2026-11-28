@@ -20,6 +20,7 @@ from app.schemas.user import (
     UserSkillUpdate,
     UserSkillsList,
 )
+from app.lib.offload import offload_event_loop
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/profile", tags=["Profile"])
@@ -121,6 +122,7 @@ async def _build_profile(user_id: str, supabase) -> UserProfile:
 
 
 @router.get("", response_model=UserProfile)
+@offload_event_loop
 async def get_profile(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -143,7 +145,7 @@ async def update_profile(
 
 
 @router.delete("", response_model=ProfileDeleted)
-async def delete_profile(
+def delete_profile(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -161,7 +163,7 @@ async def delete_profile(
 
 
 @router.get("/preferences", response_model=NotificationPreferences)
-async def get_preferences(
+def get_preferences(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -182,7 +184,7 @@ async def get_preferences(
 
 
 @router.patch("/preferences", response_model=NotificationPreferences)
-async def update_preferences(
+def update_preferences(
     body: NotificationPreferencesUpdate,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -251,7 +253,7 @@ def _list_user_skills(user_id: str, supabase) -> list[UserSkill]:
 
 
 @router.get("/skills", response_model=UserSkillsList)
-async def list_skills(
+def list_skills(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -259,7 +261,7 @@ async def list_skills(
 
 
 @router.post("/skills", response_model=UserSkillsList, status_code=status.HTTP_201_CREATED)
-async def add_skill(
+def add_skill(
     body: UserSkillCreate,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -288,7 +290,7 @@ async def add_skill(
 
 
 @router.patch("/skills/{name}", response_model=UserSkillsList)
-async def update_skill(
+def update_skill(
     name: str,
     body: UserSkillUpdate,
     user_id: str = Depends(get_current_user_id),
@@ -314,7 +316,7 @@ async def update_skill(
 
 
 @router.delete("/skills/{name}", response_model=UserSkillsList)
-async def remove_skill(
+def remove_skill(
     name: str,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

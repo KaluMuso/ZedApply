@@ -14,7 +14,7 @@ router = APIRouter(prefix="/referrals", tags=["Referrals"])
 
 
 @router.get("/click/{referral_ref}")
-async def track_referral_click(
+def track_referral_click(
     referral_ref: str,
     request: Request,
     supabase=Depends(get_supabase),
@@ -37,7 +37,7 @@ async def track_referral_click(
 
 
 @router.get("/dashboard", response_model=ReferralDashboardResponse)
-async def get_referral_dashboard(
+def get_referral_dashboard(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):

@@ -34,7 +34,7 @@ _PROCSRC_PUBLIC_COLUMNS = (
 
 
 @router.get("", response_model=ProcurementSourceListResponse)
-async def list_procurement_sources(
+def list_procurement_sources(
     industry: str | None = Query(None),
     province: str | None = Query(None),
     opportunity_type: str | None = Query(
@@ -82,7 +82,7 @@ async def list_procurement_sources(
 
 
 @router.get("/{slug}", response_model=ProcurementSourcePublic)
-async def get_procurement_source_by_slug(
+def get_procurement_source_by_slug(
     slug: str,
     supabase: Client = Depends(get_supabase),
 ) -> ProcurementSourcePublic:

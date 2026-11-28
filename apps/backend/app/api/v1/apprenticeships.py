@@ -28,7 +28,7 @@ _MAX_LIMIT = 100
 
 
 @router.get("", response_model=ApprenticeshipListResponse)
-async def list_apprenticeships(
+def list_apprenticeships(
     location: str | None = Query(None, max_length=100),
     employment_type: str | None = Query(
         None,

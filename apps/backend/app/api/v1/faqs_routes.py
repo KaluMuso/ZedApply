@@ -46,7 +46,7 @@ admin_router = APIRouter(
 
 
 @public_router.get("", response_model=FaqList)
-async def list_public_faqs(supabase=Depends(get_supabase)):
+def list_public_faqs(supabase=Depends(get_supabase)):
     """Public FAQ catalog."""
     result = (
         supabase.table("site_faqs")
@@ -59,7 +59,7 @@ async def list_public_faqs(supabase=Depends(get_supabase)):
 
 
 @admin_router.get("", response_model=FaqList)
-async def list_admin_faqs(supabase=Depends(get_supabase)):
+def list_admin_faqs(supabase=Depends(get_supabase)):
     """Admin FAQ catalog."""
     result = (
         supabase.table("site_faqs")
@@ -71,7 +71,7 @@ async def list_admin_faqs(supabase=Depends(get_supabase)):
 
 
 @admin_router.post("", response_model=FaqRow)
-async def create_admin_faq(
+def create_admin_faq(
     body: FaqCreate,
     supabase=Depends(get_supabase),
 ):
@@ -84,7 +84,7 @@ async def create_admin_faq(
 
 
 @admin_router.patch("/{faq_id}", response_model=FaqRow)
-async def update_admin_faq(
+def update_admin_faq(
     faq_id: UUID,
     body: FaqUpdate,
     supabase=Depends(get_supabase),
@@ -102,7 +102,7 @@ async def update_admin_faq(
 
 
 @admin_router.delete("/{faq_id}")
-async def delete_admin_faq(
+def delete_admin_faq(
     faq_id: UUID,
     supabase=Depends(get_supabase),
 ):

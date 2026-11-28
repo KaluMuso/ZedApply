@@ -116,7 +116,7 @@ def _fetch_tier_fields(supabase: Client, user_id: str) -> dict:
 # ── List ────────────────────────────────────────────────────────────────────
 
 @router.get("", response_model=TenderListResponse)
-async def list_tenders(
+def list_tenders(
     sector: str | None = Query(None, description="Exact sector match (Construction, ICT, Health, …)."),
     tender_type: str | None = Query(None, description="Open, Selective, RFP, …"),
     province: str | None = Query(None, description="Exact Zambian province match."),
@@ -390,7 +390,7 @@ _TENDER_PUBLIC_COLUMNS = (
 
 
 @router.get("/sitemap")
-async def list_tenders_for_sitemap(supabase: Client = Depends(get_supabase)):
+def list_tenders_for_sitemap(supabase: Client = Depends(get_supabase)):
     """ID-only export of active tenders for sitemap generation."""
     rows = (
         supabase.table("tenders")
@@ -413,7 +413,7 @@ async def list_tenders_for_sitemap(supabase: Client = Depends(get_supabase)):
 
 
 @router.get("/{tender_id}/public", response_model=TenderPublicPreview)
-async def get_tender_public_preview(
+def get_tender_public_preview(
     tender_id: str,
     supabase: Client = Depends(get_supabase),
 ) -> TenderPublicPreview:
@@ -453,7 +453,7 @@ async def get_tender_public_preview(
 # ── Detail (parametric — MUST be registered LAST among GET /tenders/*) ──────
 
 @router.get("/{tender_id}", response_model=TenderResponse)
-async def get_tender_detail(
+def get_tender_detail(
     tender_id: str,
     current_user: dict = Depends(get_current_user),
     supabase: Client = Depends(get_supabase),

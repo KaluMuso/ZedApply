@@ -45,7 +45,7 @@ def _rows_to_csv(rows: list[dict[str, Any]]) -> str:
 
 
 @router.get("/companies.csv")
-async def export_companies_csv(supabase=Depends(get_supabase)) -> Response:
+def export_companies_csv(supabase=Depends(get_supabase)) -> Response:
     """Download CSV of all companies with job counts and contact info."""
     result = supabase.rpc("admin_export_companies").execute()
     data = result.data if result.data is not None else []

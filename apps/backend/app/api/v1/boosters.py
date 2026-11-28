@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/boosters", tags=["Boosters"])
 
 @router.get("", response_model=List[EntitlementResponse])
-async def list_boosters(
+def list_boosters(
     user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase)
 ):
@@ -25,7 +25,7 @@ async def list_boosters(
     return res.data
 
 @router.post("/purchase", response_model=BoosterPurchaseResponse)
-async def purchase_booster(
+def purchase_booster(
     req: BoosterPurchaseRequest,
     user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase)
@@ -68,7 +68,7 @@ async def purchase_booster(
     )
 
 @router.post("/{id}/consume")
-async def consume_booster(
+def consume_booster(
     id: str,
     req: ConsumeBoosterRequest,
     user_id: str = Depends(get_current_user_id),

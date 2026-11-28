@@ -78,6 +78,7 @@ from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_match_digest
 from app.services.notifications import notify_high_match_web_pushes
 from app.services.job_visibility import include_in_default_feed
+from app.lib.offload import offload_event_loop
 
 logger = logging.getLogger(__name__)
 
@@ -373,6 +374,7 @@ async def _send_due_digest(user: dict, supabase, now: datetime) -> bool:
 
 
 @router.get("", response_model=MatchList)
+@offload_event_loop
 async def get_matches(
     min_score: float = Query(_MATCH_API_DISPLAY_MIN_SCORE, ge=0, le=100),
     limit: int = Query(10, ge=1, le=50),
@@ -453,7 +455,7 @@ def _resolve_owned_match_row(
 
 
 @router.post("/{match_id}/dismiss", response_model=MatchDismissResponse)
-async def dismiss_match(
+def dismiss_match(
     match_id: str,
     body: MatchDismissRequest | None = None,
     user_id: str = Depends(get_current_user_id),
@@ -663,6 +665,7 @@ async def tailor_cv_for_match(
 
 
 @router.get("/{user_id}", response_model=MatchList, deprecated=True)
+@offload_event_loop
 async def get_matches_for_user(
     user_id: str,
     response: Response,

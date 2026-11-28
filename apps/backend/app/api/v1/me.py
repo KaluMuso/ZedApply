@@ -208,7 +208,7 @@ def _build_export_bundle(user_id: str, supabase) -> dict[str, Any]:
 
 @router.get("/export")
 @limiter.limit("1/hour", key_func=_per_user_key)
-async def export_my_data(
+def export_my_data(
     request: Request,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -274,7 +274,7 @@ def _purge_cv_storage(user_id: str, supabase) -> int:
 
 
 @router.delete("", response_model=AccountDeletionResult)
-async def delete_my_account(
+def delete_my_account(
     body: AccountDeletionRequest,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

@@ -307,7 +307,7 @@ _ALLOWED_SORT = {"relevance", "recent", "closing"}
 
 
 @router.get("", response_model=JobList)
-async def list_jobs(
+def list_jobs(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=50),
     location: str | None = None,
@@ -640,7 +640,7 @@ async def list_jobs(
 
 
 @router.get("/sitemap")
-async def list_jobs_for_sitemap(supabase=Depends(get_supabase)):
+def list_jobs_for_sitemap(supabase=Depends(get_supabase)):
     """ID-only export of active jobs for /sitemap.xml.
 
     Public, auth-free, and deliberately narrow: only `id` + a `lastmod`
@@ -714,7 +714,7 @@ async def deep_enrich_tick(
 
 
 @router.post("/{job_id}/save", response_model=SaveJobResponse)
-async def save_job(
+def save_job(
     job_id: str,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -732,7 +732,7 @@ async def save_job(
 
 
 @router.delete("/{job_id}/save", status_code=status.HTTP_204_NO_CONTENT)
-async def unsave_job(
+def unsave_job(
     job_id: str,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -744,7 +744,7 @@ async def unsave_job(
 
 
 @router.get("/{job_id}", response_model=Job)
-async def get_job(job_id: str, supabase=Depends(get_supabase)):
+def get_job(job_id: str, supabase=Depends(get_supabase)):
     """Return a job by id including inactive/closed rows (frontend renders closure UX)."""
     result = supabase.table("jobs").select("*, companies(slug), job_skills(skills(name))").eq("id", job_id).maybe_single().execute()
     data = getattr(result, "data", None) if result else None
@@ -755,7 +755,7 @@ async def get_job(job_id: str, supabase=Depends(get_supabase)):
 
 @router.patch("/{job_id}/enrich", response_model=Job)
 @limiter.limit("60/minute")
-async def enrich_job_listing(
+def enrich_job_listing(
     request: Request,
     job_id: str,
     body: JobEnrichPatch,

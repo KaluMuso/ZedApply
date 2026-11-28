@@ -289,7 +289,7 @@ async def get_student_verification_status(
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
-async def cancel_pending_verification(
+def cancel_pending_verification(
     current_user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase),
 ):

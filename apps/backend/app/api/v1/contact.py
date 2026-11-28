@@ -76,7 +76,7 @@ def _render_email_html(req: ContactRequest) -> str:
 
 @router.post("", response_model=ContactResponse)
 @limiter.limit("2/hour")
-async def submit_contact(
+def submit_contact(
     request: Request,
     body: ContactRequest,
     settings: Settings = Depends(get_settings),
