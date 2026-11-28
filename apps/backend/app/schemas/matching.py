@@ -6,15 +6,19 @@ from app.schemas.jobs import Job
 
 # Field validation allows legacy raw 0–100 rows; RPC 060+ returns pre-weighted buckets.
 COMPONENT_SCORE_MAX = 100.0
-SEMANTIC_WEIGHT = 0.50
-SKILLS_WEIGHT = 0.20
-EXPERIENCE_WEIGHT = 0.15
+# Current weights (migration 192): 35 / 40 / 10 / 10 / 5.
+SEMANTIC_WEIGHT = 0.35
+SKILLS_WEIGHT = 0.40
+EXPERIENCE_WEIGHT = 0.10
 LOCATION_WEIGHT = 0.10
 RECENCY_WEIGHT = 0.05
 
-# match_jobs_for_user (migration 060) additive caps — sum to 100.
+# Pre-weighted bucket detection caps. These are the per-component MAXIMUM across
+# every RPC generation still present in stored rows (semantic 50 before 192,
+# skills 40 from 192, experience 15 before 178) so old and new rows both classify
+# as buckets. Current weights (192) sum to 100: 35 / 40 / 10 / 10 / 5.
 V2_SEMANTIC_CAP = 50.0
-V2_SKILLS_CAP = 20.0
+V2_SKILLS_CAP = 40.0
 V2_EXPERIENCE_CAP = 15.0
 V2_LOCATION_CAP = 10.0
 V2_RECENCY_CAP = 5.0
@@ -62,7 +66,7 @@ class MatchResult(BaseModel):
         0,
         ge=0,
         le=COMPONENT_SCORE_MAX,
-        description="Skills points: 0–20 v2 bucket or raw 0–100 overlap for legacy rows.",
+        description="Skills points: 0–40 v2 bucket or raw 0–100 overlap for legacy rows.",
     )
     experience_score: float = Field(
         0,
@@ -103,6 +107,16 @@ class MatchResult(BaseModel):
     )
     matched_skills: list[str] = []
     missing_skills: list[str] = []
+    skills_matched_count: Optional[int] = Field(
+        None,
+        ge=0,
+        description="Distinct non-generic skills shared with the job (migration 192).",
+    )
+    job_skills_total: Optional[int] = Field(
+        None,
+        ge=0,
+        description="Non-generic skills the job lists; null when the job lists none.",
+    )
     explanation: Optional[str] = None
     created_at: datetime
 
@@ -195,6 +209,8 @@ class MatchResult(BaseModel):
             skill_score=skills,
             matched_skills=list(row.get("matched_skills") or []),
             missing_skills=list(row.get("missing_skills") or []),
+            skills_matched_count=row.get("skills_matched_count"),
+            job_skills_total=row.get("job_skills_total"),
             explanation=explanation or row.get("explanation"),
             created_at=row["created_at"],
             scores_are_weighted_buckets=v2_buckets,
@@ -238,6 +254,8 @@ class MatchResult(BaseModel):
             skill_score=skills,
             matched_skills=list(row.get("matched_skills") or []),
             missing_skills=list(row.get("missing_skills") or []),
+            skills_matched_count=row.get("skills_matched_count"),
+            job_skills_total=row.get("job_skills_total"),
             explanation=explanation or row.get("explanation"),
             created_at=created_at or datetime.now(timezone.utc),
             scores_are_weighted_buckets=True,

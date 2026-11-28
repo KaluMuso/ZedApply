@@ -42,16 +42,17 @@ Zed CV is an AI-powered job matching SaaS for Zambia. It scrapes/ingests job lis
 
 ## Matching Algorithm
 
-Implemented in Postgres RPC `match_jobs_for_user` (migration **060**). Weights are **additive components** (max 100), not a single cosine blend:
+Implemented in Postgres RPC `match_jobs_for_user` (migration **060**, current v10 in **192**). Weights are **additive components** (max 100), not a single cosine blend:
 
 | Component | Weight | Notes |
 |-----------|--------|--------|
-| Semantic | **50%** | `(1 - cosine_distance) * 50` between CV and job embeddings |
-| Skills | **25%** (178) | IDF-weighted `job_skills` overlap, GREATEST with title/requirements/description text overlap vs user skills+aliases when job skills are empty/sparse (188) |
+| Semantic | **35%** (192) | ramp `((sim-0.60)/0.12)` x 35 between CV and job embeddings |
+| Skills | **40%** (192) | IDF-weighted `job_skills` overlap, GREATEST with title/requirements/description text overlap vs user skills+aliases when job skills are empty/sparse (188) |
 | Experience | **10%** (178) | `compute_experience_score` vs job min/max years |
 | Location | **10%** | Exact location or remote/hybrid |
 | Recency | **5%** | Linear decay over ~30 days |
 
+- **Skill gate (192):** a job is only returned when the user shares >= 3 skills with it OR >= 30% of the job's non-generic listed skills (shared = distinct union of `job_skills` matches and text-derived matches; generic skills never count; no `job_skills` => only the 3+ branch). Internships follow the same gate. Stored matches that fail it are hidden at read time (`services/skill_gate.py`) unless saved/applied. RPC and API expose `skills_matched_count` / `job_skills_total` (null when unknown); the match card shows "You have 5 of the 15 skills this job asks for".
 - **Non-jobs:** training programmes/courses/webinars/scholarships are excluded (188 `is_non_job_title`, `services/non_job_listing.py`) unless employment_type is internship/apprenticeship/industrial_attachment.
 - **Target roles:** `apply_preferences_to_match` adds up to +6 (cap +9 with other preferences) from fuzzy title/target-role token match (`services/role_relevance.py`).
 - **Hard floor:** RPC returns nothing below **35**; HTTP `/matches` typically filters at **50** (`p_min_score`).

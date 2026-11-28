@@ -85,3 +85,13 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
   excluded. Adds `norm_skill_term()` and `is_non_job_title()`. Weights unchanged.
 - **Rollback:** new higher-numbered migration re-applying the 182
   `match_jobs_for_user` body; then `DROP FUNCTION public.is_non_job_title(text, text), public.norm_skill_term(text);`
+
+### 192_skill_gate_weights.sql (owner matching rules 2026-11-28)
+
+- **Effect:** `match_jobs_for_user` v10 — skill gate (>= 3 shared skills OR >= 30%
+  of the job's non-generic listed skills; shared = union of job_skills and text
+  matches), weights 35 semantic / 40 skills / 10 experience / 10 location / 5
+  recency, new return columns `skills_matched_count` and `job_skills_total`.
+- **Rollback:** `DROP FUNCTION public.match_jobs_for_user(uuid, real, integer);`
+  then re-run the `match_jobs_for_user` body from 188 (verbatim in that file) in
+  a new higher-numbered migration. Then re-run `scripts/rescore_matches.py --all --apply`.

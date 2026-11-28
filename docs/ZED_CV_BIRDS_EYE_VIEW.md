@@ -8,7 +8,7 @@
 
 ## 1. What Is Zed CV?
 
-Zed CV is an AI-powered job matching SaaS for Zambian professionals. Users upload their CV, the system parses it with AI, generates vector embeddings, and matches them against scraped/posted jobs using a weighted hybrid score (50% semantic, 20% skills, 15% experience, 10% location, 5% recency — migration 060). Notifications go out via WhatsApp (primary) and email (secondary). Payment is via MTN MoMo / Airtel Money through DPO Pay (Lenco initiation live, webhook handler still missing).
+Zed CV is an AI-powered job matching SaaS for Zambian professionals. Users upload their CV, the system parses it with AI, generates vector embeddings, and matches them against scraped/posted jobs using a weighted hybrid score (35% semantic, 40% skills, 10% experience, 10% location, 5% recency — migration 060). Notifications go out via WhatsApp (primary) and email (secondary). Payment is via MTN MoMo / Airtel Money through DPO Pay (Lenco initiation live, webhook handler still missing).
 
 **Live URLs:**
 - Frontend: https://www.zedapply.com (Vercel, project: prj_Hp6wJwdSO7XVGjy5n1UGJBnrsAmr) - Domain recently changed from zedcv.vergeo.company
@@ -96,7 +96,7 @@ The platform is **deployed but not yet in active use**. Verified via Supabase: *
 - `cv_generations` — tracks CV generation usage per user
 
 **Key RPC functions:**
-- `match_jobs_for_user(user_id, limit, min_score)` — weighted hybrid: 50% semantic, 20% skills, 15% experience, 10% location, 5% recency (floor 35)
+- `match_jobs_for_user(user_id, limit, min_score)` — weighted hybrid: 35% semantic, 40% skills, 10% experience, 10% location, 5% recency (floor 35)
 - `calculate_job_quality(job_id)` — auto-scores job listing quality (0-100)
 - `deactivate_expired_jobs()` — cron-callable cleanup
 

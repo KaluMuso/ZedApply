@@ -2312,6 +2312,10 @@ export interface MatchData {
   recency_score?: number | null;
   matched_skills: string[];
   missing_skills: string[];
+  /** Distinct non-generic skills shared with the job (migration 192). */
+  skills_matched_count?: number | null;
+  /** Non-generic skills the job lists; null/absent when unknown. */
+  job_skills_total?: number | null;
   explanation: string | null;
   job: {
     id: string;

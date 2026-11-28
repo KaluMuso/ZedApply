@@ -23,7 +23,7 @@ the dashboard showed "Best match 69.7206%".
   distinct user skills (name or alias, generic terms excluded) found as whole phrases in
   title + requirements + description, saturating at 5 (x0.6 when job has >= 3 job_skills).
   Sparse job_skills ratio uses denominator >= 3; generic skills never count in numerator.
-  Non-job titles excluded (`is_non_job_title`). Weights unchanged (50/25/10/10/5).
+  Non-job titles excluded (`is_non_job_title`). Weights 50/25/10/10/5 at the time (superseded by 192).
 - `services/job_skill_text_fallback.py`: deterministic extraction used at ingest when
   enrichment yields nothing, and by `scripts/backfill_job_skills_text.py`.
 - `services/role_relevance.py`: token/acronym-aware target-role match, bonus = 6 x relevance,
@@ -31,6 +31,20 @@ the dashboard showed "Best match 69.7206%".
 - `services/non_job_listing.py`: same filter applied at read time so already-stored matches vanish.
 - `/matches` payload now carries `skills`/`skills_required`.
 - Frontend scores rounded to whole percentages.
+
+## Owner rules, migration 192
+- Skill gate: a job only matches when the user shares >= 3 skills OR >= 30% of the job's listed skills.
+  Shared = distinct union of job_skills matches and text-derived matches; generic skills never count.
+  Listed = the job's non-generic required job_skills; with none, only the 3+ branch applies.
+  Internships/apprenticeships follow the same gate. Stored matches that fail it are hidden at read
+  time (`services/skill_gate.py`) unless saved/applied; the counts are computed from
+  `matched_skills` and the embedded `job_skills` (no new columns).
+- Weights: semantic 35 / skills 40 / experience 10 / location 10 / recency 5 (sem gate 10 -> 7, same similarity).
+- Explainability: `skills_matched_count` and `job_skills_total` (null when unknown) on RPC rows and
+  `MatchResult`; match card text "You have 5 of the 15 skills this job asks for".
+- Rollback: re-run the 188 body (see ROLLBACK_NOTES.md).
+- Runbook: apply `192_skill_gate_weights.sql` (and its migration registry row), deploy the backend, then
+  `python scripts/rescore_matches.py --all --apply` (rows that fail the gate drop to score 0; saved/applied are kept).
 
 ## Production runbook
 1. Apply migration `188_match_skills_text_fallback_non_job_exclusion.sql`.

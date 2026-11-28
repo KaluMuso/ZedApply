@@ -1,5 +1,6 @@
 "use client";
 
+import { skillsSummaryForMatch } from "@/lib/matchSkillsSummary";
 import Link from "next/link";
 import { btnClass } from "@/lib/cn-ui";
 import type { MatchData, Subscription } from "@/lib/api";
@@ -60,6 +61,7 @@ function mapMatchToCondensed(m: MatchData) {
     location: m.job.location || "Zambia",
     matchScore: m.score,
     matchedSkills: m.matched_skills.slice(0, 4),
+    skillsSummary: skillsSummaryForMatch(m),
     salaryLabel: salary,
   };
 }

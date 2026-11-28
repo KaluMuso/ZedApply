@@ -220,7 +220,7 @@ The n8n workflow `TPDJ5S1HaRKZTdb1` remains optional for legacy routing; escalat
 
 ## Bwana chat: FAQ matching weights
 
-Production RPC `match_jobs_for_user` (migration 060) uses **50% semantic / 20% skills / 15% experience / 10% location / 5% recency** (hard floor 35).
+Production RPC `match_jobs_for_user` (migration 192) uses **35% semantic / 40% skills / 10% experience / 10% location / 5% recency** (hard floor 35).
 
 Repo export `bwana_chat_pipeline.json` uses these weights in:
 

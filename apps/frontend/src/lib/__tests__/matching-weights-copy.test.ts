@@ -11,9 +11,9 @@ describe("matching-weights-copy", () => {
     expect(total).toBe(100);
   });
 
-  it("FAQ and hybrid line use canonical 50/20/15/10/5 split", () => {
-    expect(MATCH_WEIGHTS_HYBRID_LINE).toContain("50%");
-    expect(MATCH_WEIGHTS_HYBRID_LINE).toContain("20%");
+  it("FAQ and hybrid line use canonical 35/40/10/10/5 split", () => {
+    expect(MATCH_WEIGHTS_HYBRID_LINE).toContain("35%");
+    expect(MATCH_WEIGHTS_HYBRID_LINE).toContain("40%");
     expect(MATCH_WEIGHTS_HYBRID_LINE).not.toContain("60%");
     expect(MATCH_SCORE_FAQ_ANSWER).toContain("five signals");
     expect(MATCH_SCORE_FAQ_ANSWER).not.toContain("60%");

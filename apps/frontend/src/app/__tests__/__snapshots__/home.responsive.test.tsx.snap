@@ -1034,7 +1034,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
             <p
               class="m-0 mt-2 text-sm leading-relaxed text-slate-400"
             >
-              Hybrid match: 50% semantic similarity + 20% skills overlap + 15% experience + 10% location + 5% recency.
+              Hybrid match: 35% semantic similarity + 40% skills overlap + 10% experience + 10% location + 5% recency.
             </p>
           </article>
           <article
@@ -1198,7 +1198,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                   <div
                     class="font-semibold text-foreground"
                   >
-                    Semantic similarity (50%)
+                    Semantic similarity (35%)
                   </div>
                   <div
                     class="text-sm text-muted-foreground"
@@ -1236,12 +1236,12 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                   <div
                     class="font-semibold text-foreground"
                   >
-                    Skills overlap (20%)
+                    Skills overlap (40%)
                   </div>
                   <div
                     class="text-sm text-muted-foreground"
                   >
-                    How many required skills you have, canonicalised
+                    How many of the skills the job asks for you have. A job needs at least 3 shared skills, or 30% of its listed skills, to count as a match
                   </div>
                 </div>
               </li>
@@ -1274,7 +1274,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                   <div
                     class="font-semibold text-foreground"
                   >
-                    Experience fit (15%)
+                    Experience fit (10%)
                   </div>
                   <div
                     class="text-sm text-muted-foreground"
@@ -4708,7 +4708,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
             <p
               class="m-0 mt-2 text-sm leading-relaxed text-slate-400"
             >
-              Hybrid match: 50% semantic similarity + 20% skills overlap + 15% experience + 10% location + 5% recency.
+              Hybrid match: 35% semantic similarity + 40% skills overlap + 10% experience + 10% location + 5% recency.
             </p>
           </article>
           <article
@@ -4872,7 +4872,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                   <div
                     class="font-semibold text-foreground"
                   >
-                    Semantic similarity (50%)
+                    Semantic similarity (35%)
                   </div>
                   <div
                     class="text-sm text-muted-foreground"
@@ -4910,12 +4910,12 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                   <div
                     class="font-semibold text-foreground"
                   >
-                    Skills overlap (20%)
+                    Skills overlap (40%)
                   </div>
                   <div
                     class="text-sm text-muted-foreground"
                   >
-                    How many required skills you have, canonicalised
+                    How many of the skills the job asks for you have. A job needs at least 3 shared skills, or 30% of its listed skills, to count as a match
                   </div>
                 </div>
               </li>
@@ -4948,7 +4948,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                   <div
                     class="font-semibold text-foreground"
                   >
-                    Experience fit (15%)
+                    Experience fit (10%)
                   </div>
                   <div
                     class="text-sm text-muted-foreground"

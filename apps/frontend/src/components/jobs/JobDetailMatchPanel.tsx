@@ -1,5 +1,6 @@
 "use client";
 
+import { skillsSummaryForMatch } from "@/lib/matchSkillsSummary";
 import type { MatchData } from "@/lib/api";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import { SkillBadge } from "@/components/SkillBadge";
@@ -132,6 +133,11 @@ export function JobDetailMatchPanel({
         <p className="mt-2 text-xs max-w-[220px]" style={{ color: "var(--muted)" }}>
           {matchStrengthCopy(match.score)}
         </p>
+        {skillsSummaryForMatch(match) ? (
+          <p className="mt-2 text-xs font-medium max-w-[240px]" style={{ color: "var(--ink)" }}>
+            {skillsSummaryForMatch(match)}
+          </p>
+        ) : null}
       </div>
 
       {breakdownUnlocked ? (

@@ -79,8 +79,8 @@ def test_match_result_weighted_contributions_from_raw_scores():
             "created_at": datetime(2025, 6, 1, tzinfo=timezone.utc),
         },
     )
-    assert result.weighted_semantic_contribution == 50.0
-    assert result.weighted_skills_contribution == 10.0
+    assert result.weighted_semantic_contribution == 35.0
+    assert result.weighted_skills_contribution == 20.0
 
 
 def test_match_result_still_accepts_legacy_weighted_rpc_shape():
@@ -145,6 +145,6 @@ def test_stored_v2_row_detected_for_weighted_contributions():
 
 def test_component_score_max_is_100():
     assert COMPONENT_SCORE_MAX == 100.0
-    assert SEMANTIC_WEIGHT * 100 == 50.0
-    assert SKILLS_WEIGHT * 100 == 20.0
+    assert SEMANTIC_WEIGHT * 100 == 35.0
+    assert SKILLS_WEIGHT * 100 == 40.0
     assert RECENCY_WEIGHT * 100 == 5.0
