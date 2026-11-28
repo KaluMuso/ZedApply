@@ -9,7 +9,6 @@ from typing import Any
 from supabase import Client
 
 from app.lib.delivery_retry import is_retryable_delivery_error
-from app.services.notification_delivery import record_notification_failure
 from app.services.notification_queue.constants import (
     RETRY_DELAYS_SECONDS,
     RECEIPT_SENT,
@@ -18,6 +17,15 @@ from app.services.notification_queue.constants import (
     STATUS_PENDING,
     STATUS_PROCESSING,
     STATUS_SENT,
+)
+from app.services.notification_queue.delivery_state import (
+    _defer_unavailable,
+    _is_session_error,
+    _move_to_dead_letter,
+)
+from app.services.notification_queue.session_gate import (
+    check_session_ready,
+    invalidate_session_cache,
 )
 from app.services.notification_queue.waha_client import waha_send_image, waha_send_text
 
@@ -91,39 +99,6 @@ async def _record_receipt(
     ).execute()
 
 
-async def _move_to_dead_letter(supabase: Client, row: dict[str, Any], error: str) -> None:
-    queue_id = row["id"]
-    supabase.table("notification_dead_letters").insert(
-        {
-            "queue_id": queue_id,
-            "user_id": row.get("user_id"),
-            "channel": row["channel"],
-            "destination": row["destination"],
-            "message_type": row["message_type"],
-            "body": row["body"],
-            "metadata": row.get("metadata") or {},
-            "last_error": error[:2000],
-            "attempts": row.get("attempt_count", 0),
-        }
-    ).execute()
-    supabase.table("notification_queue").update(
-        {
-            "status": STATUS_DEAD_LETTER,
-            "last_error": error[:2000],
-            "updated_at": _iso(_utcnow()),
-        }
-    ).eq("id", queue_id).execute()
-    record_notification_failure(
-        supabase,
-        channel=row["channel"],
-        error_message=error,
-        attempts=row.get("attempt_count", 0),
-        user_id=row.get("user_id"),
-        destination=row.get("destination"),
-        payload_preview=(row.get("body") or "")[:500],
-    )
-
-
 STATUS_PROCESSING_STALE_SECONDS = 300
 
 
@@ -169,6 +144,19 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
             except ValueError:
                 pass
 
+    if int(row.get("attempt_count") or 0) >= int(row.get("max_attempts") or 7):
+        # Exhausted but never dead-lettered (e.g. crash between steps): finish
+        # the move instead of re-sending, so it can never loop.
+        await _move_to_dead_letter(
+            supabase, row, row.get("last_error") or "max attempts exhausted"
+        )
+        return {"status": "dead_letter", "queue_id": queue_id}
+
+    # Session gate: do not burn attempts while WhatsApp is not linked.
+    ready, reason = await check_session_ready()
+    if not ready:
+        return await _defer_unavailable(supabase, queue_id, row, reason)
+
     claimed = await _claim_queue_item(supabase, queue_id)
     if not claimed:
         refetch = (
@@ -190,13 +178,10 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
     row = claimed
 
     attempt_number = int(row.get("attempt_count") or 0) + 1
-    from app.services.whatsapp import ensure_session_started
-
     # The SEND is wrapped on its own — a bookkeeping error AFTER a successful
     # send must never fall into the failure handler (that would reschedule and
     # re-send the message, or false dead-letter it).
     try:
-        await ensure_session_started(timeout_seconds=20)
         image_url = (row.get("metadata") or {}).get("image_url")
         if image_url:
             # Image message with the body as the caption (job/countdown card).
@@ -227,6 +212,11 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
             )
     except Exception as exc:
         error = str(exc)
+        if _is_session_error(exc):
+            # Session dropped between the gate check and the send: not the
+            # message's fault, so no attempt is consumed.
+            invalidate_session_cache()
+            return await _defer_unavailable(supabase, queue_id, row, error)
         retryable = is_retryable_delivery_error(exc)
         await _record_attempt(
             supabase,
@@ -391,6 +381,10 @@ async def wait_for_queue_delivery(
         if status == STATUS_DEAD_LETTER:
             raise RuntimeError(row.data[0].get("last_error") or "delivery failed")
         if status in (STATUS_PENDING, STATUS_FAILED):
-            await dispatch_queue_item(supabase, queue_id)
+            result = await dispatch_queue_item(supabase, queue_id)
+            outcome = result.get("status")
+            if outcome in ("retry_scheduled", "waha_unavailable", "dead_letter"):
+                # Retry is scheduled by the queue; never spin on a failing item.
+                raise RuntimeError(result.get("error") or "delivery failed")
         await asyncio.sleep(poll_interval)
     raise TimeoutError(f"queue delivery timed out after {timeout_seconds}s")

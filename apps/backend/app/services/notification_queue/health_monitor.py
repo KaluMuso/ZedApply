@@ -87,13 +87,15 @@ async def _fetch_sessions(settings: Settings) -> tuple[bool, str | None, list[di
     return False, "unreachable", []
 
 
-async def _send_admin_email_alert(settings: Settings, message: str) -> None:
-    if not settings.resend_api_key or not settings.contact_email:
+async def _send_admin_email_alert(
+    settings: Settings, message: str, supabase: Client | None = None
+) -> None:
+    """Throttled (once per cooldown window) so an outage is one email, not hourly."""
+    if supabase is None:
         return
-    from app.services.email import _send
+    from app.services.notification_queue.session_gate import alert_session_down_once
 
-    html = f"<p>{message}</p><p>Check the admin WhatsApp dashboard.</p>"
-    _send(settings.contact_email, "ZedApply WAHA Alert", html)
+    await alert_session_down_once(supabase, settings, message)
 
 
 async def _send_admin_whatsapp_alert(supabase: Client, settings: Settings, message: str) -> None:
@@ -191,7 +193,7 @@ async def run_waha_health_check(
         if recovery == "auto_restart_failed":
             msg += " Automatic session restart was attempted and failed."
         try:
-            await _send_admin_email_alert(cfg, msg)
+            await _send_admin_email_alert(cfg, msg, supabase)
         except Exception:
             logger.exception("waha health email alert failed")
         try:

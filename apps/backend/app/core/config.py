@@ -195,6 +195,9 @@ class Settings(BaseSettings):
     # Email (Resend) — sender must use a domain verified in Resend (vergeo.company).
     resend_api_key: str = ""
     resend_from_email: str = "Zed CV <info@vergeo.company>"
+    # Optional separate sender for ops/admin alert emails (WAHA down, etc.).
+    # Empty -> falls back to resend_from_email. Must be a Resend-verified domain.
+    admin_alert_from_email: str = ""
     # Published Resend template alias/id for daily match digests ({{{USER_NAME}}}, etc.).
     resend_daily_digest_template_id: str = "daily-job-matches"
     # Inbox the /contact form delivers to (task #65). Defaults to the
