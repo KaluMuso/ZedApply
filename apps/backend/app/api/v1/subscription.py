@@ -1,5 +1,7 @@
 """Subscription and payment routes."""
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
@@ -24,6 +26,26 @@ from app.lib.offload import offload_event_loop
 
 router = APIRouter(prefix="/subscription", tags=["Subscription"])
 
+
+
+def _subscription_row_active(sub: dict) -> bool:
+    """Active only while status is active AND the paid period hasn't ended.
+
+    Free/comped rows without a period end stay active. Guards against the
+    daily downgrade cron lagging (an expired paid plan must not show active).
+    """
+    if sub.get("status") != "active":
+        return False
+    end_raw = sub.get("current_period_end")
+    if not end_raw or (sub.get("tier") or "free") == "free":
+        return True
+    try:
+        end = datetime.fromisoformat(str(end_raw).replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=timezone.utc)
+    return end > datetime.now(timezone.utc)
 
 @router.get("", response_model=Subscription)
 @offload_event_loop
@@ -62,7 +84,7 @@ async def get_subscription(
         matches_used=matches_used,
         matches_limit=matches_limit,
         matches_unlimited=matches_limit >= UNLIMITED_MATCHES,
-        active=sub["status"] == "active",
+        active=_subscription_row_active(sub),
         expires_at=sub.get("current_period_end"),
         welcome_match_bonus=user_data.get("welcome_match_bonus"),
         welcome_match_bonus_until=welcome_until,
