@@ -140,3 +140,21 @@ There is **no** bulk “undo”. Re-queue would require per-job SQL or manual PA
 | [admin_alerts.md](admin_alerts.md) | Review queue WhatsApp alert cron |
 | [RUNBOOK_INDEX.md](RUNBOOK_INDEX.md) | Ops index |
 | [openapi.yaml](openapi.yaml) | Request/response schemas |
+
+---
+
+## Re-processing after an LLM outage (2026-11 incident)
+
+From 2026-11-24 the batch LLM was failing (retired `gemini-2.0-flash` 404s, OpenRouter 429s) and deep-enrich
+patches were rejected by `jobs_apply_source_check`, so rows stayed in the queue with thin descriptions / no skills.
+After deploying migration `190_jobs_apply_source_widen.sql` and the model fixes:
+
+1. Baseline: `GET /admin/review-jobs/overview`.
+2. Re-run enrichment in batches: `POST /admin/review-jobs/deep-enrich-tick?limit=50` (repeat until `processed` drops; add `dry_run=true` first).
+3. Dry-run approval (default is dry run): `POST /admin/review-jobs/bulk-approve-passing` body `{"limit": 200}`.
+   Inspect `eligible`, `still_failing` and `sample_job_ids`.
+4. Approve: same call with `{"dry_run": false, "limit": 200}`; repeat until `eligible` is 0.
+   Only rows that fully pass `compute_review_state` (apply path, future closing date, description >= 300 chars,
+   >= 3 skills, not a tender notice), are already embedded, are not junk-marked and have never been admin-reviewed are published.
+   No channel posts are sent and nothing is deleted.
+5. Clear hidden junk: `POST /admin/review-jobs/bulk-dismiss-safe` (dry run first, see above).

@@ -1186,6 +1186,11 @@ export interface ScrapeTarget {
   cron_interval_hours: number;
   last_scraped_at?: string | null;
   is_active: boolean;
+  last_status?: "ok" | "error" | null;
+  last_error?: string | null;
+  last_error_at?: string | null;
+  last_success_at?: string | null;
+  consecutive_failures?: number;
 }
 
 export interface ForceScrapeStart {

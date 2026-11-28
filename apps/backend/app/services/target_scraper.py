@@ -2,10 +2,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-import httpx
 from supabase import Client
 
 from app.services.gemini_direct import generate_json
+from app.services.scrape_target_status import TargetScrapeError, record_target_result
+from app.services.tender_link_scraper import fetch_source_html
 
 logger = logging.getLogger(__name__)
 
@@ -86,14 +87,9 @@ TENDER_LIST_SCHEMA = {
 }
 
 async def fetch_and_extract_tenders(company_name: str, url: str) -> list[dict[str, str]]:
-    html_text = ""
-    try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            html_text = resp.text
-    except Exception as exc:
-        logger.warning("Failed to fetch target URL %s: %s", url, exc)
+    # Shared hardened fetch: browser headers + TLS degrade, Jina reader, then a
+    # lenient direct GET (Jina answers 422 for some hosts, ZEDCV-BACKEND-4V).
+    html_text, fetch_error = await fetch_source_html(url)
 
     tenders = []
     if html_text:
@@ -131,22 +127,18 @@ async def fetch_and_extract_tenders(company_name: str, url: str) -> list[dict[st
                 return result.get("tenders", [])
     except Exception as exc:
         logger.warning("Playwright fallback failed for %s: %s", url, exc)
-    # Reached when the Playwright fallback rendered an empty page or found
-    # nothing — an implicit None here previously crashed the whole batch
-    # (len(None) in trigger_scrape_targets).
+    if fetch_error:
+        raise TargetScrapeError(fetch_error)
+    # Page fetched but nothing found (or Playwright empty). Returning a list
+    # (never None) keeps trigger_scrape_targets' len() safe.
     return []
 
 
 async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, str]]:
     # 1. Try standard HTTP fetch first
-    html_text = ""
-    try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            html_text = resp.text
-    except Exception as exc:
-        logger.warning("Failed to fetch target URL %s: %s", url, exc)
+    # Shared hardened fetch: browser headers + TLS degrade, Jina reader, then a
+    # lenient direct GET (Jina answers 422 for some hosts, ZEDCV-BACKEND-4V).
+    html_text, fetch_error = await fetch_source_html(url)
 
     jobs = []
     if html_text:
@@ -188,7 +180,8 @@ async def fetch_and_extract_jobs(company_name: str, url: str) -> list[dict[str, 
                 return result.get("jobs", [])
     except Exception as exc:
         logger.warning("Playwright fallback failed for %s: %s", url, exc)
-    # Same implicit-None guard as fetch_and_extract_tenders.
+    if fetch_error:
+        raise TargetScrapeError(fetch_error)
     return []
 
 
@@ -223,25 +216,32 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
         # single crash (e.g. the JS-heavy Standard Bank/StanChart targets)
         # 500'd the run and left every remaining target unscraped.
         try:
+            # Claim up front so an n8n retry / overlapping hourly tick skips
+            # this target instead of scraping and inserting it twice.
+            supabase.table("scrape_targets").update(
+                {"last_scraped_at": now.isoformat()}
+            ).eq("id", target_id).execute()
             if target_type == "tenders":
                 items = await fetch_and_extract_tenders(company_name, url)
             else:
                 items = await fetch_and_extract_jobs(company_name, url)
-        except Exception:
-            logger.exception(
-                "scrape target failed company=%s url=%s", company_name, url
-            )
-            # Stamp last_scraped_at so a poison target doesn't stay
-            # permanently due and re-crash at the top of every run.
-            supabase.table("scrape_targets").update(
-                {"last_scraped_at": now.isoformat()}
-            ).eq("id", target_id).execute()
+        except Exception as exc:
+            if isinstance(exc, TargetScrapeError):
+                logger.warning("scrape target unreachable company=%s: %s", company_name, exc)
+            else:
+                logger.exception(
+                    "scrape target failed company=%s url=%s", company_name, url
+                )
+            # Stamp last_scraped_at (+ error state) so a poison target doesn't
+            # stay permanently due and re-crash at the top of every run.
+            record_target_result(supabase, target, now, error=str(exc) or "scrape_failed")
             results.append({
                 "company_name": company_name,
                 "target_type": target_type,
                 "items_found": 0,
                 "new_inserted": 0,
                 "error": "scrape_failed",
+                "error_detail": str(exc)[:200],
             })
             continue
 
@@ -323,7 +323,7 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                 new_inserted += 1
 
         # Update last_scraped_at
-        supabase.table("scrape_targets").update({"last_scraped_at": now.isoformat()}).eq("id", target_id).execute()
+        record_target_result(supabase, target, now)
         
         results.append({
             "company_name": company_name,

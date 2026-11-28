@@ -4,6 +4,7 @@ import hashlib
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from app.core.config import get_settings
 from app.core.deps import get_supabase, get_current_user, is_superadmin
 from app.core.rate_limit import limiter
 from app.services.interview_prep import generate_interview_prep
@@ -198,7 +199,7 @@ async def generate(
             (cv.get("raw_text") or "").encode() + body.job_id.encode()
         ).hexdigest(),
         "result": result,
-        "model": "google/gemini-flash-2.0",
+        "model": get_settings().llm_model,
     }).execute()
 
     return InterviewPrepResponse(

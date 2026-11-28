@@ -455,7 +455,7 @@ Workflow JSON in git is updated when you merge a PR that touches `infra/n8n/job_
 3. **⋮** menu → **Import from File** → choose `infra/n8n/job_scraper.json` from the merged branch.
    - Prefer **Update existing workflow** (same ID) so credentials and schedule stay attached.
    - If n8n offers a duplicate, cancel and open `rsgZLi6UAcC3lXvu` first, then import again.
-4. **Settings → Variables** (instance): confirm `OPENROUTER_API_KEY`, `INGEST_API_KEY`, `FASTAPI_URL` (and optional `OPENROUTER_MODEL=google/gemini-2.0-flash`).
+4. **Settings → Variables** (instance): confirm `OPENROUTER_API_KEY`, `INGEST_API_KEY`, `FASTAPI_URL` (and optional `OPENROUTER_MODEL=google/gemini-2.5-flash`).
 5. Map credentials on the four **AI Parse \*** nodes (OpenRouter HTTP Header Auth — not Google AI).
 6. **Save** → **Publish** (workflow must stay **Active** for the 12h schedule).
 7. **Execute workflow** (manual) → **Send to ZedApply** should return HTTP 200 with `{ "ingested": N, ... }` (per-row 422s for thin rows should be rare after Normalize).
@@ -480,7 +480,7 @@ Repo export `job_scraper.json` is the source of truth. Live n8n must match it be
 
 1. Sign in to `https://automation.vergeo.company`.
 2. **Workflows** → open **ZedApply Job Scraper** (ID `rsgZLi6UAcC3lXvu`).
-3. **Settings → Variables**: `OPENROUTER_API_KEY` (required), optional `OPENROUTER_MODEL=google/gemini-2.0-flash` (repo default; `max_tokens` 8192 on AI Parse nodes).
+3. **Settings → Variables**: `OPENROUTER_API_KEY` (required), optional `OPENROUTER_MODEL=google/gemini-2.5-flash` (repo default; `max_tokens` 8192 on AI Parse nodes).
 4. Re-import `infra/n8n/job_scraper.json` or update all four **AI Parse \*** nodes to POST `https://openrouter.ai/api/v1/chat/completions` with Bearer auth (remove **Google AI** credential).
 5. Open the **Send to ZedApply** HTTP Request node.
 6. Set **Method** `POST` and URL:
@@ -570,7 +570,7 @@ SUPABASE_SERVICE_ROLE_KEY=...   # or SUPABASE_SERVICE_KEY / SUPABASE_ZEDCV_SERVI
 WAHA_API_URL=...
 WAHA_API_KEY=...
 OPENROUTER_API_KEY=...
-OPENROUTER_MODEL=google/gemini-2.0-flash-001
+OPENROUTER_MODEL=google/gemini-2.5-flash
 ADMIN_ALERT_PHONE=+260...
 SENTRY_ALERT_WEBHOOK_PATH=sentry-alert
 ```

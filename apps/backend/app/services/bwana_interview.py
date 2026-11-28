@@ -1,4 +1,4 @@
-"""Bwana Interview — mock interview LLM via OpenRouter (google/gemini-2.0-flash-001)."""
+"""Bwana Interview — mock interview LLM via OpenRouter (model from settings)."""
 from __future__ import annotations
 
 import asyncio
@@ -23,7 +23,6 @@ from app.services.openrouter_helpers import (
 logger = logging.getLogger(__name__)
 
 MOCK_QUESTION_COUNT = 7
-BWANA_INTERVIEW_MODEL = "google/gemini-2.0-flash-001"
 
 _APTITUDE_BENCHMARK_MEAN = 50.0
 _APTITUDE_BENCHMARK_STDDEV = 15.0
@@ -107,7 +106,7 @@ async def _call_openrouter(
                     route=route,
                     user_id=user_id,
                 ),
-                model=BWANA_INTERVIEW_MODEL,
+                model=get_settings().bwana_interview_model.strip() or get_settings().llm_model,
                 max_tokens=max_tokens,
                 temperature=0.4,
                 messages=payload_messages,

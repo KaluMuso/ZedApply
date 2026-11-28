@@ -783,7 +783,7 @@ async def analyze(
         "cache_type": CacheType.cv_analysis.value,
         "input_hash": hashlib.sha256((cv.get("raw_text") or "").encode()).hexdigest(),
         "result": result,
-        "model": "google/gemini-flash-2.0",
+        "model": get_settings().llm_model,
     }).execute()
 
     return CVAnalysisResponse(cached=False, **result)
