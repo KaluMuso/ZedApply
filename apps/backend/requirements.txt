@@ -42,10 +42,10 @@ slowapi==0.1.9
 # limiter falls back to in-memory when REDIS_URL is unset. Required as
 # an installed dep so the import path works on prod where REDIS_URL is
 # expected to be set.
-redis>=5.0.0
-resend>=2.0.0
-defusedxml>=0.7.1
-sentry-sdk[fastapi]>=2.0.0
+redis==8.0.1  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
+resend==2.32.2  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
+defusedxml==0.7.1  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
+sentry-sdk[fastapi]==2.64.0  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
 # libmagic-based MIME sniffing for the CV upload route (task #77).
 # Verifies the file's actual contents against the claimed extension so a
 # renamed .exe ??? .pdf can't be stored. Requires the libmagic shared
@@ -54,22 +54,22 @@ sentry-sdk[fastapi]>=2.0.0
 #   - macOS dev:           brew install libmagic
 #   - Windows CI/dev:      pip install python-magic-bin instead (bundles
 #                          the binaries; mutually exclusive with this).
-python-magic>=0.4.27
+python-magic==0.4.27  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
 # Markdown ??? HTML conversion for the admin-editable /legal/* pages
 # (task #62). Pure-Python, MIT, no native deps. We use the stock
 # extension set + extras (fenced_code, tables) because legal copy
 # occasionally uses both. The sanitiser below catches anything the
 # converter would otherwise emit verbatim from inline HTML.
-markdown>=3.6
+markdown==3.10.2  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
 # HTML sanitiser ??? the Python equivalent of rehype-sanitize. Runs on
 # the rendered HTML before it lands in legal_docs.content_html so a
 # stored XSS via the admin editor is closed at the storage boundary.
 # Defense in depth: the public legal page renderer ALSO sanitises at
 # render time via rehype-sanitize, but we don't rely on that being
 # the last line of defence.
-bleach>=6.1.0
+bleach==6.4.0  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
 # HTML parsing for deep-link apply enrichment (Track 4d).
-beautifulsoup4>=4.12.0
+beautifulsoup4==4.15.0  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
 tenacity>=8.2.0,<9.0.0
 # Server-side CV PDF export for the manual wizard (build-from-scratch).
 # Requires libpango / libcairo on Linux hosts (apt: libpango-1.0-0 libpangocairo-1.0-0).
@@ -77,7 +77,7 @@ weasyprint>=62.0,<64.0
 # Web Push (VAPID) for high-match browser alerts (migration 079).
 pywebpush>=2.0.0,<3.0.0
 # PDF text extraction fallback
-pdfminer.six>=20221105
-playwright>=1.44.0
+pdfminer.six==20260107  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
+playwright==1.61.0  # pinned to version proven in prod (unpinned sentry-sdk 3.x broke startup 2026-11-28)
 
 
