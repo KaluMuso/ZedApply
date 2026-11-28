@@ -10,7 +10,7 @@ import type { TendersFilterState } from "./TendersFilters";
 // arrive via a crafted URL (admin-only per RLS) — label them plainly.
 const AUTH_STATUS_LABELS: Record<TenderAuthenticityStatus, string> = {
   verified: "Verified only",
-  unverified: "Pending verification",
+  unverified: "Unverified",
   suspicious: "Suspicious",
   fraudulent: "Fraudulent",
 };

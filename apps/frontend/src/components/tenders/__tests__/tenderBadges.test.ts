@@ -12,10 +12,10 @@ describe("authenticityBadgeSpec", () => {
     expect(spec?.variant).toBe("success");
   });
 
-  it("maps unverified to a muted 'Pending verification' pill", () => {
+  it("maps unverified to a warning 'Unverified' pill", () => {
     const spec = authenticityBadgeSpec("unverified");
-    expect(spec?.label).toBe("Pending verification");
-    expect(spec?.variant).toBe("muted");
+    expect(spec?.label).toBe("Unverified");
+    expect(spec?.variant).toBe("warning");
   });
 
   it("maps suspicious and fraudulent to a warning 'Flagged' pill", () => {
