@@ -5027,7 +5027,9 @@ paths:
       - Admin Cron
       summary: Check Review Queue
       description: 'Hourly cron: alert admin when review backlog crosses 10/25/50/100
-        jobs.'
+        jobs. Enqueues the WhatsApp alert and returns immediately (never waits for
+        delivery). Repeat alerts are throttled to once per 24h unless the count
+        changes materially; response reason may be throttled.'
       operationId: check_review_queue_api_v1_admin_check_review_queue_post
       parameters:
       - name: ADMIN_API_KEY
@@ -6802,6 +6804,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/whatsapp/session:
+    get:
+      tags:
+      - Admin WhatsApp
+      summary: Waha Session Status
+      description: 'Live (uncached) WAHA session status plus the time of the last
+        session-down admin alert. status is WAHA''s state (WORKING, STARTING, SCAN_QR_CODE,
+        STOPPED, FAILED) or unreachable / no_session / not_configured. Anything but
+        WORKING means queued WhatsApp messages are paused, not lost.'
+      operationId: waha_session_status_api_v1_admin_whatsapp_session_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: INGEST_API_KEY
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-INGEST-API-KEY
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Session status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_name: {type: string}
+                  reachable: {type: boolean}
+                  status: {type: string}
+                  working: {type: boolean}
+                  engine: {type: string, nullable: true}
+                  last_down_alert_at: {type: string, nullable: true}
   /api/v1/admin/whatsapp/health/check:
     post:
       tags:

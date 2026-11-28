@@ -10,6 +10,23 @@ from app.core.config import Settings, get_settings
 logger = logging.getLogger(__name__)
 
 
+def _raise_for_status(response: httpx.Response) -> None:
+    """raise_for_status, but keep WAHA's response body in the message.
+
+    WAHA's 422 body says *why* (session not WORKING, bad chatId, ...); the
+    stock httpx message drops it, which hid the root cause in Sentry.
+    """
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        body = (response.text or "").strip().replace("\n", " ")[:500]
+        raise httpx.HTTPStatusError(
+            f"{exc} | WAHA body: {body}" if body else str(exc),
+            request=exc.request,
+            response=exc.response,
+        ) from exc
+
+
 async def waha_send_text(
     *,
     chat_id: str,
@@ -42,7 +59,7 @@ async def waha_send_text(
             headers={"X-Api-Key": cfg.waha_api_key},
             timeout=20.0,
         )
-        response.raise_for_status()
+        _raise_for_status(response)
         data = response.json()
         logger.debug("waha_send_text ok chat_id=%s", chat_id[:12])
         return data if isinstance(data, dict) else {"raw": data}
@@ -81,7 +98,7 @@ async def waha_send_image(
             headers={"X-Api-Key": cfg.waha_api_key},
             timeout=30.0,
         )
-        response.raise_for_status()
+        _raise_for_status(response)
         data = response.json()
         logger.debug("waha_send_image ok chat_id=%s", chat_id[:12])
         return data if isinstance(data, dict) else {"raw": data}
@@ -121,7 +138,7 @@ async def waha_send_poll(
             headers={"X-Api-Key": cfg.waha_api_key},
             timeout=20.0,
         )
-        response.raise_for_status()
+        _raise_for_status(response)
         data = response.json()
         logger.debug("waha_send_poll ok chat_id=%s", chat_id[:12])
         return data if isinstance(data, dict) else {"raw": data}

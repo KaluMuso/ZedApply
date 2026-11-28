@@ -56,13 +56,20 @@ async def _resolve_recipient(user_id: str, supabase) -> tuple[bool, Optional[str
     return bool(enabled and email), email
 
 
-def _send(to: str, subject: str, html: str, *, idempotency_key: str | None = None) -> bool:
+def _send(
+    to: str,
+    subject: str,
+    html: str,
+    *,
+    idempotency_key: str | None = None,
+    from_email: str | None = None,
+) -> bool:
     if not _api_ready():
         logger.info(f"[email skipped: no api key] to={to} subject={subject}")
         return False
     settings = get_settings()
     payload: dict[str, object] = {
-        "from": settings.resend_from_email,
+        "from": from_email or settings.resend_from_email,
         "to": [to],
         "subject": subject,
         "html": html,
@@ -78,6 +85,15 @@ def _send(to: str, subject: str, html: str, *, idempotency_key: str | None = Non
     except Exception as e:
         logger.error(f"resend send failed: to={to} subject={subject} err={e}")
         return False
+
+
+def send_admin_email(to: str, subject: str, html: str) -> bool:
+    """Ops alert email; sender from ADMIN_ALERT_FROM_EMAIL (else RESEND_FROM_EMAIL)."""
+    settings = get_settings()
+    return _send(
+        to, subject, html,
+        from_email=settings.admin_alert_from_email or settings.resend_from_email,
+    )
 
 
 def _send_with_template(
