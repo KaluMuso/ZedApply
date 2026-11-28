@@ -26,7 +26,7 @@ def _count_referral_clicks(referrer_user_id: str, supabase: Client) -> int:
 def _count_paid_referrals(referrer_user_id: str, supabase: Client) -> int:
     res = (
         supabase.table("referral_events")
-        .select("referred_user_id, users!inner(first_payment_at)")
+        .select("referred_user_id, users!referred_user_id!inner(first_payment_at)")
         .eq("referrer_user_id", referrer_user_id)
         .not_.is_("users.first_payment_at", "null")
         .execute()

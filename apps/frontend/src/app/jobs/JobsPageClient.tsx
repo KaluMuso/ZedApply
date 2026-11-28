@@ -91,6 +91,16 @@ const FILTERS_AVAILABLE = {
 // usable results, replace this with a data-driven list. The backend
 // `skills_aliases` table also covers fuzzy matches like "reactjs" →
 // "react", so a single chip catches several spellings.
+const CHIP_ACRONYMS: Record<string, string> = { it: "IT", ngo: "NGO", hr: "HR", ict: "ICT", gis: "GIS" };
+
+/** Title-case a skill chip while keeping acronyms (IT, NGO) upper-case. */
+function skillChipLabel(skill: string): string {
+  return skill
+    .split(" ")
+    .map((w) => CHIP_ACRONYMS[w.toLowerCase()] ?? w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 const POPULAR_SKILLS = [
   "accounting",
   "sales",
@@ -769,13 +779,13 @@ export default function JobsPageClient({
               key={skill}
               onClick={() => toggleSkill(skill)}
               className={cn(
-                tagClass(active ? "green" : "mono", "shrink-0 cursor-pointer capitalize snap-start"),
+                tagClass(active ? "green" : "mono", "shrink-0 cursor-pointer snap-start"),
               )}
               type="button"
               aria-pressed={active}
             >
               {active && <Icon name="check" size={10} />}
-              {skill}
+              {skillChipLabel(skill)}
             </button>
           );
         })}
