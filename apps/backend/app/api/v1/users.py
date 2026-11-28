@@ -39,6 +39,7 @@ from app.services.notification_channels import (
     validate_channel_update,
     whatsapp_digest_allowed,
 )
+from app.lib.offload import offload_event_loop
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -101,7 +102,7 @@ def _parse_application_status(raw: object) -> ApplicationStatus:
 
 
 @router.get("/me/saved-jobs", response_model=SavedJobsList)
-async def list_saved_jobs(
+def list_saved_jobs(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -143,7 +144,7 @@ async def list_saved_jobs(
     "/me/saved-jobs/{job_id}/status",
     response_model=ApplicationStatusResponse,
 )
-async def update_saved_job_status(
+def update_saved_job_status(
     job_id: UUID,
     body: ApplicationStatusUpdate,
     user_id: str = Depends(get_current_user_id),
@@ -221,6 +222,7 @@ def _channels(raw: object) -> NotificationChannels:
 
 
 @router.get("/me/preferences", response_model=UserPreferences)
+@offload_event_loop
 async def get_user_preferences(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -263,7 +265,7 @@ async def update_user_preferences(
 
 
 @router.get("/me/preferences/auto-match", response_model=AutoMatchPreferences)
-async def get_auto_match_preferences(
+def get_auto_match_preferences(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -360,7 +362,7 @@ def _latest_consent_by_type(user_id: str, supabase) -> tuple[dict[str, bool], di
 
 
 @router.get("/me/consent", response_model=ConsentStatusResponse)
-async def get_consent_status(
+def get_consent_status(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -370,7 +372,7 @@ async def get_consent_status(
 
 
 @router.post("/me/consent", response_model=ConsentUpdateResponse)
-async def record_consent(
+def record_consent(
     body: ConsentUpdateBody,
     request: Request,
     user_id: str = Depends(get_current_user_id),
@@ -418,7 +420,7 @@ def _row_to_saved_search(row: dict[str, Any]) -> SavedSearch:
 
 
 @router.get("/me/saved-searches", response_model=SavedSearchListResponse)
-async def list_saved_searches(
+def list_saved_searches(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -435,7 +437,7 @@ async def list_saved_searches(
 
 
 @router.post("/me/saved-searches", response_model=SavedSearch, status_code=201)
-async def create_saved_search(
+def create_saved_search(
     body: SavedSearchCreate,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -461,7 +463,7 @@ async def create_saved_search(
 
 
 @router.patch("/me/saved-searches/{search_id}", response_model=SavedSearch)
-async def update_saved_search(
+def update_saved_search(
     search_id: UUID,
     body: SavedSearchUpdate,
     user_id: str = Depends(get_current_user_id),
@@ -489,7 +491,7 @@ async def update_saved_search(
 
 
 @router.delete("/me/saved-searches/{search_id}", status_code=204)
-async def delete_saved_search(
+def delete_saved_search(
     search_id: UUID,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

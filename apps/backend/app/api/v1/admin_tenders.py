@@ -471,7 +471,7 @@ class ActiveSourceInfo(BaseModel):
     priority_score: int | None = None
 
 @router.get("/procurement-sources/active", response_model=list[ActiveSourceInfo])
-async def list_active_procurement_sources(
+def list_active_procurement_sources(
     _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),
 ) -> list[ActiveSourceInfo]:
@@ -497,7 +497,7 @@ class TenderIngestPipelineStatusResponse(BaseModel):
     errors_count: int
 
 @router.post("/tenders/ingest-pipeline", response_model=TenderIngestPipelineStartResponse)
-async def start_ingest_pipeline(
+def start_ingest_pipeline(
     background_tasks: BackgroundTasks,
     _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),
@@ -522,7 +522,7 @@ async def start_ingest_pipeline(
     )
 
 @router.get("/tenders/ingest-pipeline/{run_id}", response_model=TenderIngestPipelineStatusResponse)
-async def get_ingest_pipeline_status(
+def get_ingest_pipeline_status(
     run_id: str,
     _admin: dict = Depends(require_admin_or_ingest_key),
     supabase: Client = Depends(get_supabase),

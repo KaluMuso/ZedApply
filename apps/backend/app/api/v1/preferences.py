@@ -207,7 +207,7 @@ def _log_event(supabase, user_id: str, event: str, properties: dict[str, Any]) -
 
 
 @router.get("", response_model=JobPreferences)
-async def get_preferences(
+def get_preferences(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -216,7 +216,7 @@ async def get_preferences(
 
 
 @router.patch("", response_model=JobPreferences)
-async def update_preferences(
+def update_preferences(
     body: JobPreferencesUpdate,
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),

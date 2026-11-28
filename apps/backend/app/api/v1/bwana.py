@@ -14,7 +14,7 @@ router = APIRouter(prefix="/bwana", tags=["Bwana"])
 
 
 @router.get("/public-config", response_model=BwanaPublicConfig)
-async def bwana_public_config(supabase=Depends(get_supabase)) -> BwanaPublicConfig:
+def bwana_public_config(supabase=Depends(get_supabase)) -> BwanaPublicConfig:
     """Public support contact for widget footer (no escalation WhatsApp)."""
     cfg = get_bwana_config(supabase)
     return BwanaPublicConfig(

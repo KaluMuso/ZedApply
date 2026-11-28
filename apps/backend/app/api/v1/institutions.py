@@ -21,7 +21,7 @@ _MAX_LIMIT = 100
 
 
 @router.get("", response_model=TrainingInstitutionListResponse)
-async def list_institutions(
+def list_institutions(
     institution_type: InstitutionType | None = Query(None),
     province: str | None = Query(None, max_length=100),
     verified_only: bool = Query(False),
@@ -58,7 +58,7 @@ async def list_institutions(
 
 
 @router.get("/{institution_id}", response_model=TrainingInstitutionRow)
-async def get_institution(
+def get_institution(
     institution_id: str,
     supabase: Client = Depends(get_supabase),
 ):

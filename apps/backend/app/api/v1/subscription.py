@@ -20,11 +20,13 @@ from app.core.tier_gating import get_effective_match_limit, welcome_bonus_active
 from app.schemas.tier_config import UNLIMITED_MATCHES
 from app.services.matching import get_credited_match_count
 from app.services.pricing import load_user_promotion_until
+from app.lib.offload import offload_event_loop
 
 router = APIRouter(prefix="/subscription", tags=["Subscription"])
 
 
 @router.get("", response_model=Subscription)
+@offload_event_loop
 async def get_subscription(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
@@ -72,7 +74,7 @@ async def get_subscription(
 
 
 @router.get("/payments", response_model=PaymentHistoryList)
-async def list_my_payments(
+def list_my_payments(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
     limit: int = Query(50, ge=1, le=100),
@@ -172,7 +174,7 @@ async def email_payment_invoice(
 
 
 @router.post("/cancel", response_model=SubscriptionCancelResponse)
-async def cancel_subscription(
+def cancel_subscription(
     user_id: str = Depends(get_current_user_id),
     supabase=Depends(get_supabase),
 ):
@@ -225,7 +227,7 @@ async def cancel_subscription(
 
 @router.post("/pay", response_model=PaymentInitiateResponse)
 @limiter.limit("3/minute")
-async def initiate_payment(
+def initiate_payment(
     request: Request,
     body: PaymentInitiate,
     user_id: str = Depends(get_current_user_id),

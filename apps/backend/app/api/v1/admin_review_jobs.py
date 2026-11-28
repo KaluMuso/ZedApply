@@ -58,7 +58,7 @@ def _merged_reasons(row: dict) -> list[str]:
 
 
 @router.get("/review-jobs/overview", response_model=AdminReviewQueueOverview)
-async def review_jobs_overview(supabase=Depends(get_supabase)):
+def review_jobs_overview(supabase=Depends(get_supabase)):
     """Need-review vs deactivated vs customer-visible job counts."""
     from datetime import date
 
@@ -137,7 +137,7 @@ async def review_jobs_overview(supabase=Depends(get_supabase)):
 
 
 @router.get("/review-jobs", response_model=AdminJobReviewQueue)
-async def list_review_jobs(
+def list_review_jobs(
     page: int = Query(1, ge=1),
     per_page: int = Query(25, ge=1, le=100),
     preset: str | None = Query(
@@ -304,7 +304,7 @@ async def update_review_job(
 
 
 @router.post("/review-jobs/{job_id}/dismiss")
-async def dismiss_review_queue_job(
+def dismiss_review_queue_job(
     job_id: str,
     body: AdminJobDismissRequest,
     current_user: dict = Depends(require_admin),

@@ -66,7 +66,7 @@ def _require_super_standard(
 
 
 @router.get("", response_model=InterviewPrepOverview)
-async def interview_prep_overview(
+def interview_prep_overview(
     current_user: dict = Depends(get_current_user),
     supabase=Depends(get_supabase),
 ):
@@ -88,7 +88,7 @@ async def interview_prep_overview(
 
 @router.post("", response_model=InterviewPrepStubResponse)
 @limiter.limit("10/minute")
-async def interview_prep_placeholder(
+def interview_prep_placeholder(
     request: Request,
     body: InterviewPrepStubRequest,
     current_user: dict = Depends(get_current_user),

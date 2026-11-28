@@ -64,7 +64,7 @@ def _first_name(full_name: Any) -> str | None:
     response_model=CreateMatchShareResponse,
 )
 @limiter.limit("30/minute")
-async def create_match_share(
+def create_match_share(
     request: Request,
     match_id: str,
     user_id: str = Depends(get_current_user_id),
@@ -142,7 +142,7 @@ async def create_match_share(
     response_model=PublicMatchCard,
 )
 @limiter.limit("120/minute")
-async def get_match_card(
+def get_match_card(
     request: Request,
     token: str,
     supabase=Depends(get_supabase),

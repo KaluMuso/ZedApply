@@ -140,7 +140,7 @@ def _row_to_doc(row: dict) -> LegalDoc:
 
 # ── public read ──
 @public_router.get("/{slug}", response_model=LegalDoc)
-async def get_public_legal_doc(
+def get_public_legal_doc(
     slug: str = Path(..., description="One of: privacy, terms, cookies, refund"),
     supabase=Depends(get_supabase),
 ) -> LegalDoc:
@@ -165,7 +165,7 @@ async def get_public_legal_doc(
 
 # ── admin read ──
 @admin_router.get("/{slug}", response_model=LegalDoc)
-async def get_admin_legal_doc(
+def get_admin_legal_doc(
     slug: str = Path(..., description="One of: privacy, terms, cookies, refund"),
     supabase=Depends(get_supabase),
 ) -> LegalDoc:
@@ -188,7 +188,7 @@ async def get_admin_legal_doc(
 
 # ── admin write ──
 @admin_router.patch("/{slug}", response_model=LegalDoc)
-async def upsert_admin_legal_doc(
+def upsert_admin_legal_doc(
     body: LegalDocUpdate,
     slug: str = Path(..., description="One of: privacy, terms, cookies, refund"),
     current_user: dict = Depends(require_admin),

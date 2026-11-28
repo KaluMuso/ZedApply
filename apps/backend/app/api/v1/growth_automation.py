@@ -197,7 +197,7 @@ async def content_repost_channel(
 
 
 @router.get("/metrics")
-async def automation_metrics_snapshot(
+def automation_metrics_snapshot(
     admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
     x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
     ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
@@ -225,7 +225,7 @@ class PollScheduleRequest(BaseModel):
 
 
 @router.post("/polls/schedule")
-async def polls_schedule(
+def polls_schedule(
     body: PollScheduleRequest,
     admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
     x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),

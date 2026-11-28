@@ -62,7 +62,7 @@ def _fetch_post(post_id: str, supabase) -> dict[str, Any]:
 
 
 @router.get("/content-posts")
-async def list_content_posts(
+def list_content_posts(
     limit: int = Query(50, ge=1, le=200),
     kind: str | None = Query(None),
     platform: str | None = Query(None),
@@ -83,7 +83,7 @@ async def list_content_posts(
 
 
 @router.patch("/content-posts/{post_id}")
-async def update_review_status(
+def update_review_status(
     post_id: str,
     body: ReviewUpdate,
     supabase=Depends(get_supabase),
@@ -125,7 +125,7 @@ async def repost_channel(
 
 
 @router.get("/publish-log")
-async def publish_log(
+def publish_log(
     limit: int = Query(50, ge=1, le=200),
     supabase=Depends(get_supabase),
 ):
@@ -144,7 +144,7 @@ async def publish_log(
 
 
 @router.get("/integrations")
-async def integrations_status():
+def integrations_status():
     return {
         "integrations": [
             canva_status(),

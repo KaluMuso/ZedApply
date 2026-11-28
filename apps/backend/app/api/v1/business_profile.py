@@ -25,7 +25,7 @@ router = APIRouter(prefix="/business-profile", tags=["Business Profile"])
 
 
 @router.get("", response_model=BusinessProfileResponse)
-async def get_business_profile(
+def get_business_profile(
     current_user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase),
 ) -> BusinessProfileResponse:
@@ -59,7 +59,7 @@ async def get_business_profile(
 
 
 @router.put("", response_model=BusinessProfileResponse)
-async def upsert_business_profile(
+def upsert_business_profile(
     body: BusinessProfileUpdate,
     current_user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase),
@@ -167,7 +167,7 @@ async def upsert_business_profile(
 # response field, which trips the assertion. Using bare Response bypasses
 # response-model construction. See FastAPI routing.py:468.
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
-async def delete_business_profile(
+def delete_business_profile(
     current_user_id: str = Depends(get_current_user_id),
     supabase: Client = Depends(get_supabase),
 ) -> Response:

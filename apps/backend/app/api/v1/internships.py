@@ -36,7 +36,7 @@ _INTERNSHIPS_MAX_LIMIT = 100
 
 
 @router.get("/sitemap")
-async def list_internships_for_sitemap(supabase: Client = Depends(get_supabase)):
+def list_internships_for_sitemap(supabase: Client = Depends(get_supabase)):
     """ID-only export of active internship jobs for sitemap generation."""
     rows = (
         supabase.table("jobs")
@@ -61,7 +61,7 @@ async def list_internships_for_sitemap(supabase: Client = Depends(get_supabase))
 
 
 @router.get("")
-async def list_internships(
+def list_internships(
     location: str | None = Query(
         None,
         description=(

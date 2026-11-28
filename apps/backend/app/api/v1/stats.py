@@ -36,7 +36,7 @@ _AVG_SKILLS_CAP = 15
 
 
 @router.get("/public")
-async def get_public_stats(supabase=Depends(get_supabase)) -> dict:
+def get_public_stats(supabase=Depends(get_supabase)) -> dict:
     """Aggregate, auth-free counters for the home-page social-proof strip.
 
     Returns a flat dict with three keys. Each is a non-negative integer.

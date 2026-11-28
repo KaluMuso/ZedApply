@@ -98,7 +98,7 @@ def _issue_tokens(user_id: str, phone: str, settings: Settings) -> tuple[str, st
 
 @router.post("/login", response_model=AuthTokens)
 @limiter.limit("10/minute")
-async def login(
+def login(
     request: Request,
     body: LoginRequest,
     settings: Settings = Depends(get_settings),
@@ -138,7 +138,7 @@ async def login(
 
 @router.post("/refresh", response_model=AuthTokens)
 @limiter.limit("30/minute")
-async def refresh_access_token(
+def refresh_access_token(
     request: Request,
     body: RefreshRequest,
     settings: Settings = Depends(get_settings),
@@ -314,7 +314,7 @@ async def request_otp(
 
 @router.post("/otp/verify", response_model=AuthTokens)
 @limiter.limit("10/minute")
-async def verify_otp(
+def verify_otp(
     request: Request,
     body: OTPVerify,
     background_tasks: BackgroundTasks,

@@ -51,7 +51,7 @@ async def create_admin_notification(
 
 
 @router.get("/campaigns", response_model=AdminNotificationCampaignList)
-async def list_admin_notification_campaigns(
+def list_admin_notification_campaigns(
     limit: int = Query(20, ge=1, le=100),
     auth: dict = Depends(require_admin_api_key_or_superadmin),
     supabase=Depends(get_supabase),

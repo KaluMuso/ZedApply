@@ -1,7 +1,10 @@
 """Shared FastAPI dependencies."""
 from typing import Callable
 
+import threading
+
 from fastapi import Depends, Header, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from supabase import Client, create_client
@@ -15,17 +18,36 @@ security = HTTPBearer()
 security_optional = HTTPBearer(auto_error=False)
 
 
-def get_supabase() -> Client:
-    """Supabase client — created fresh to avoid Oracle NAT idle connection drops.
+_shared_client: Client | None = None
+_shared_lock = threading.Lock()
 
-    Forces HTTP/1.1 on the PostgREST session: postgrest hardcodes
-    http2=True, and HTTP/2's single multiplexed connection is what the
-    Oracle NAT silently drops (RemoteProtocolError: Server disconnected).
-    HTTP/1.1 uses a fresh connection per request and survives the drop.
-    """
+
+def _build_supabase_client() -> Client:
     settings = get_settings()
     client = create_client(settings.supabase_url, settings.supabase_key)
-    return disable_http2(client)
+    return disable_http2(client, keepalive_seconds=settings.supabase_keepalive_seconds)
+
+
+def get_supabase() -> Client:
+    """Process-wide Supabase client (HTTP/1.1, short keep-alive).
+
+    Previously a fresh client was built per request, which paid a full
+    TCP+TLS handshake to Supabase on every API call. We now reuse one
+    client whose PostgREST session keeps idle connections for only
+    ``SUPABASE_KEEPALIVE_SECONDS`` (default 15s) — well under the Oracle
+    NAT idle-drop window — and ``execute_with_retry`` still covers any
+    drop. Set ``SUPABASE_REUSE_CLIENT=false`` to restore the old
+    per-request behaviour as a kill switch.
+    """
+    settings = get_settings()
+    if not settings.supabase_reuse_client:
+        return _build_supabase_client()
+    global _shared_client
+    if _shared_client is None:
+        with _shared_lock:
+            if _shared_client is None:
+                _shared_client = _build_supabase_client()
+    return _shared_client
 
 
 async def get_current_user_id(
@@ -56,12 +78,14 @@ async def get_current_user(
     except JWTError as e:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}")
 
-    result = execute_with_retry(
+    # Blocking DB I/O runs in the threadpool so it never stalls the event loop.
+    result = await run_in_threadpool(
+        execute_with_retry,
         lambda: supabase.table("users")
         .select("id, phone, role, last_active_at")
         .eq("id", user_id)
         .limit(1)
-        .execute()
+        .execute(),
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
@@ -69,7 +93,9 @@ async def get_current_user(
     user = result.data[0]
     from app.services.user_activity import touch_user_activity
 
-    touch_user_activity(supabase, user_id, last_active_at=user.get("last_active_at"))
+    await run_in_threadpool(
+        touch_user_activity, supabase, user_id, last_active_at=user.get("last_active_at")
+    )
     return user
 
 
@@ -148,8 +174,9 @@ async def require_admin_api_key_or_superadmin(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}"
         )
 
-    result = execute_with_retry(
-        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+    result = await run_in_threadpool(
+        execute_with_retry,
+        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute(),
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
@@ -193,8 +220,9 @@ async def require_admin_or_ingest_key(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {str(e)}"
         )
 
-    result = execute_with_retry(
-        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute()
+    result = await run_in_threadpool(
+        execute_with_retry,
+        lambda: supabase.table("users").select("id, phone, role").eq("id", user_id).limit(1).execute(),
     )
     if not result.data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
