@@ -28,7 +28,7 @@ export function authenticityBadgeSpec(
     case "verified":
       return { label: "Verified", variant: "success", Icon: ShieldCheck };
     case "unverified":
-      return { label: "Pending verification", variant: "muted", Icon: ShieldAlert };
+      return { label: "Unverified", variant: "warning", Icon: ShieldAlert };
     case "suspicious":
     case "fraudulent":
       // RLS hides these from non-admins, so this branch is admin-only.

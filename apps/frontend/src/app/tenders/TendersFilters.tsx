@@ -134,7 +134,7 @@ export function TendersFilters({
           >
             <option value="">All listings</option>
             <option value="verified">Verified only</option>
-            <option value="unverified">Pending verification</option>
+            <option value="unverified">Unverified only</option>
           </select>
         </label>
       </div>

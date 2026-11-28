@@ -6,6 +6,7 @@ from supabase import Client
 
 from app.services.gemini_direct import generate_json
 from app.services.scrape_target_status import TargetScrapeError, record_target_result
+from app.services.scraped_tenders import build_scraped_tender_row
 from app.services.tender_link_scraper import fetch_source_html
 
 logger = logging.getLogger(__name__)
@@ -266,10 +267,6 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                 apply_url = f"{base}{apply_url}"
 
             if target_type == "tenders":
-                category = item.get("category", "")
-                province = item.get("province", "National")
-                closing_date_str = item.get("closing_date", "")
-                
                 # Check duplicate
                 dup_url = supabase.table("tenders").select("id").eq("source_url", apply_url).execute()
                 if dup_url.data:
@@ -279,25 +276,16 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                 if dup_title.data:
                     continue
 
-                # Close date parsing fallback
-                try:
-                    dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
-                    cd_iso = dt.isoformat()
-                except Exception as e:
-                    from datetime import timedelta
-                    logger.warning("tender closing_date parse failed (%r), defaulting to +14 days: %s", closing_date_str, e)
-                    cd_iso = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
-
-                supabase.table("tenders").insert({
-                    "title": title,
-                    "procuring_entity": company_name,
-                    "category": category,
-                    "province": province,
-                    "closing_date": cd_iso,
-                    "source_url": apply_url,
-                    "authenticity_status": "unverified",
-                    "is_active": False,
-                }).execute()
+                row = build_scraped_tender_row(
+                    company_name=company_name,
+                    title=title,
+                    apply_url=apply_url,
+                    item=item,
+                    now=now,
+                )
+                if row is None:
+                    continue
+                supabase.table("tenders").insert(row).execute()
                 new_inserted += 1
             else:
                 location = item.get("location", "").strip()

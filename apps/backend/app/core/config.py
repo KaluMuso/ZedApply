@@ -128,6 +128,12 @@ class Settings(BaseSettings):
     whatsapp_channel_jobs_id: str = ""
     whatsapp_jobs_ingest_enabled: bool = False
 
+    # Tenders found by scrape targets (target_type=tenders) go live right away,
+    # marked authenticity_status='unverified' (shown with an "Unverified"
+    # badge). Set SCRAPED_TENDERS_AUTO_PUBLISH=false to hide them again
+    # (is_active=false) until an admin publishes them.
+    scraped_tenders_auto_publish: bool = True
+
     # Track 4c: multi-channel WhatsApp job scraper (separate webhook from OTP).
     whatsapp_scrape_channels: str = ""
     whatsapp_scraper_webhook_token: str = ""

@@ -17,6 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.services.scrape_target_status import record_target_result
+from app.services.scraped_tenders import build_scraped_tender_row
 
 logger = logging.getLogger(__name__)
 
@@ -56,30 +57,16 @@ def _insert_tender(
     if dup_title.data:
         return False
 
-    closing_date_str = item.get("closing_date", "")
-    try:
-        dt = datetime.fromisoformat(closing_date_str.replace("Z", "+00:00"))
-        cd_iso = dt.isoformat()
-    except Exception as exc:
-        logger.warning(
-            "tender closing_date parse failed (%r), defaulting to +14 days: %s",
-            closing_date_str,
-            exc,
-        )
-        cd_iso = (now + timedelta(days=14)).isoformat()
-
-    supabase.table("tenders").insert(
-        {
-            "title": title,
-            "procuring_entity": company_name,
-            "category": item.get("category", ""),
-            "province": item.get("province", "National"),
-            "closing_date": cd_iso,
-            "source_url": apply_url,
-            "authenticity_status": "unverified",
-            "is_active": False,
-        }
-    ).execute()
+    row = build_scraped_tender_row(
+        company_name=company_name,
+        title=title,
+        apply_url=apply_url,
+        item=item,
+        now=now,
+    )
+    if row is None:
+        return False
+    supabase.table("tenders").insert(row).execute()
     return True
 
 
