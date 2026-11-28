@@ -167,6 +167,7 @@ def create_app() -> FastAPI:
         admin_referrals,
         admin_review_jobs,
         admin_review_jobs_bulk,
+        admin_review_jobs_approve,
         admin_scrape,
         admin_seo,
         admin_skills,
@@ -194,6 +195,7 @@ def create_app() -> FastAPI:
     application.include_router(referrals.router, prefix="/api/v1")
     application.include_router(admin_review_jobs.router, prefix="/api/v1")
     application.include_router(admin_review_jobs_bulk.router, prefix="/api/v1")
+    application.include_router(admin_review_jobs_approve.router, prefix="/api/v1")
     application.include_router(admin_scrape.router, prefix="/api/v1/admin/scrape-targets", tags=["Admin Scrape Targets"])
     application.include_router(admin_seo.router, prefix="/api/v1")
     application.include_router(admin_social.router, prefix="/api/v1")

@@ -7127,6 +7127,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/review-jobs/bulk-approve-passing:
+    post:
+      tags:
+      - Admin
+      summary: Bulk Approve Passing Review Jobs
+      description: Approve pending review-queue jobs that now fully pass the publish
+        rules (apply path, future closing date, description/skills quality, embedded).
+        Skips junk-marked and expired rows; does not post to channels. dry_run defaults
+        to true.
+      operationId: bulk_approve_passing_api_v1_admin_review_jobs_bulk_approve_passing_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewQueueBulkApproveRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewQueueBulkApproveResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /api/v1/admin/review-jobs/bulk-auto-dismiss-hidden:
     post:
       tags:
@@ -17998,6 +18029,45 @@ components:
       required:
       - job_ids
       title: ReviewJobsBulkRequest
+    ReviewQueueBulkApproveRequest:
+      properties:
+        dry_run:
+          type: boolean
+          default: true
+        limit:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 200
+      type: object
+      title: ReviewQueueBulkApproveRequest
+    ReviewQueueBulkApproveResponse:
+      properties:
+        dry_run:
+          type: boolean
+        scanned:
+          type: integer
+        eligible:
+          type: integer
+        approved:
+          type: integer
+        still_failing:
+          additionalProperties:
+            type: integer
+          type: object
+        sample_job_ids:
+          items:
+            type: string
+          type: array
+      type: object
+      required:
+      - dry_run
+      - scanned
+      - eligible
+      - approved
+      - still_failing
+      - sample_job_ids
+      title: ReviewQueueBulkApproveResponse
     ReviewQueueAutoDismissRequest:
       properties:
         dry_run:

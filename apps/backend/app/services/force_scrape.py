@@ -16,6 +16,8 @@ from urllib.parse import urlparse
 from fastapi.concurrency import run_in_threadpool
 from supabase import Client
 
+from app.services.scrape_target_status import record_target_result
+
 logger = logging.getLogger(__name__)
 
 
@@ -194,6 +196,7 @@ async def run_force_scrape(
                     exc,
                 )
 
+        await run_in_threadpool(record_target_result, supabase, target, now)
         await run_in_threadpool(
             _update_run,
             supabase,
@@ -207,6 +210,7 @@ async def run_force_scrape(
         )
     except Exception as exc:
         logger.error("force scrape failed target=%s: %s", target_id, exc, exc_info=True)
+        await run_in_threadpool(record_target_result, supabase, target, now, str(exc))
         await run_in_threadpool(
             _update_run,
             supabase,

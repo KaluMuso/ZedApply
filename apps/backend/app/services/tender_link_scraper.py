@@ -147,6 +147,23 @@ def select_pdf_links(html_text: str, source_url: str) -> list[str]:
     return filtered[:MAX_PDF_LINKS_PER_SOURCE]
 
 
+async def lenient_direct_fetch(url: str) -> str:
+    """Last-resort direct GET (TLS verification stays ON) that tolerates
+    non-2xx statuses: some sites serve the real listing with a 4xx/odd status
+    to bot-ish clients. Returns "" when nothing usable came back; never raises.
+    """
+    try:
+        async with httpx.AsyncClient(
+            timeout=30.0, follow_redirects=True, headers=BROWSER_HEADERS
+        ) as client:
+            resp = await client.get(url)
+        if resp.status_code < 500 and len(resp.text) > 500:
+            return resp.text
+    except Exception as exc:
+        logger.warning("Lenient direct fetch failed for %s: %s", url, exc)
+    return ""
+
+
 async def fetch_source_html(url: str) -> tuple[str, str | None]:
     """Fetch a source page's HTML and return (html, fetch_error).
 
@@ -178,11 +195,16 @@ async def fetch_source_html(url: str) -> tuple[str, str | None]:
             resp = await http_get(f"https://r.jina.ai/{url}", timeout=60.0)
             html_text = resp.text
         except Exception as exc:
+            # Jina answers 422 (and other 4xx) for hosts it cannot render
+            # (Sentry ZEDCV-BACKEND-4V). Never raise: try one lenient direct
+            # fetch, and otherwise report a per-source error string.
             logger.warning("Jina fallback failed for %s: %s", url, exc)
-            return "", (
-                f"Failed to fetch source HTML (direct: {direct_error or 'empty body'}; "
-                f"jina: {exc})"
-            )
+            html_text = await lenient_direct_fetch(url)
+            if not html_text:
+                return "", (
+                    f"Failed to fetch source HTML (direct: {direct_error or 'empty body'}; "
+                    f"jina: {exc})"
+                )
 
     if not html_text:
         return "", "Source page fetch returned an empty body"

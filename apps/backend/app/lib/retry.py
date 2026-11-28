@@ -242,13 +242,45 @@ def create_chat_completion_with_retries(
     from app.services.llm import get_llm_context, record_openrouter_completion
     from app.services.llm_provider_health import record_llm_provider_status
 
-    sentry_sdk.set_tag("provider", "openrouter")
-    model = str(kwargs.get("model") or "")
-    response = call_with_llm_retry(
-        lambda: client.chat.completions.create(**kwargs),
-        log_prefix=log_prefix,
-        supabase=supabase,
+    from app.core.config import get_settings
+    from app.lib.llm_fallback import (
+        build_model_chain,
+        is_model_scoped_error,
+        is_model_unavailable_error,
+        mark_model_dead,
+        rate_limit_sleep_seconds,
     )
+
+    sentry_sdk.set_tag("provider", "openrouter")
+    requested = str(kwargs.get("model") or "")
+    # Walk primary + configured fallbacks on 429 / retired-model (404) errors.
+    chain = (
+        build_model_chain(requested, get_settings().llm_model_fallbacks)
+        if requested
+        else [""]
+    )
+    model = requested
+    response = None
+    for idx, model in enumerate(chain):
+        call_kwargs = {**kwargs, "model": model} if model else kwargs
+        try:
+            response = call_with_llm_retry(
+                lambda ck=call_kwargs: client.chat.completions.create(**ck),
+                log_prefix=log_prefix,
+                supabase=supabase,
+            )
+            break
+        except Exception as exc:
+            if idx + 1 >= len(chain) or not is_model_scoped_error(exc):
+                raise
+            if is_model_unavailable_error(exc):
+                mark_model_dead(model)
+            else:
+                time.sleep(rate_limit_sleep_seconds(idx))
+            logger.warning(
+                "%s: model %s failed (%s); falling back to %s",
+                log_prefix, model, exc, chain[idx + 1],
+            )
     ctx = log_context or get_llm_context()
     if model and ctx is not None:
         record_openrouter_completion(

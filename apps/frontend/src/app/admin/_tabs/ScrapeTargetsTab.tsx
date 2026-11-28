@@ -244,6 +244,13 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                       ) : isOverdue(t) ? (
                         <Pill variant="warning">due</Pill>
                       ) : null}
+                      {t.last_status === "error" ? (
+                        <span title={t.last_error ?? undefined}>
+                          <Pill variant="danger">
+                            failed{t.consecutive_failures ? ` x${t.consecutive_failures}` : ""}
+                          </Pill>
+                        </span>
+                      ) : null}
                     </span>
                   </td>
                   <td className="p-3 capitalize text-muted-foreground">{t.target_type || "jobs"}</td>

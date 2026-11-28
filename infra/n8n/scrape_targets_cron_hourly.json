@@ -38,7 +38,7 @@
           ]
         },
         "options": {
-          "timeout": 120000,
+          "timeout": 600000,
           "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
         }
       },

@@ -43,7 +43,9 @@ async def test_deadline_extractor_does_not_retry_on_429():
     client.chat.completions.create = MagicMock(side_effect=rate_err)
 
     with patch.object(mod, "_client", return_value=client):
-        with patch.object(mod.get_settings(), "openrouter_api_key", "test-key"):
+        with patch.object(mod.get_settings(), "openrouter_api_key", "test-key"), patch.object(
+            mod.get_settings(), "llm_model_fallbacks", ""
+        ):
             result = await mod.extract_closing_date_llm(
                 "Closing 1 September 2026",
                 title="Analyst",
@@ -51,4 +53,5 @@ async def test_deadline_extractor_does_not_retry_on_429():
             )
 
     assert result is None
+    # No same-model retry on 429 (model fallback is covered in test_llm_model_fallback).
     assert client.chat.completions.create.call_count == 1

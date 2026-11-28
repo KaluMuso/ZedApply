@@ -148,7 +148,7 @@ Replaces manual Supabase SQL on `users` + `matches`. Apply migrations **097** (d
 
 **Ingest key rotation (summary):** generate new `INGEST_API_KEY` → update OCI `apps/backend/.env` + n8n workflow env → remove hardcoded keys from Job Scraper node → `force-recreate` backend. Details: [infra/n8n/README.md § Secret rotation](../infra/n8n/README.md).
 
-**OpenRouter cost (job scraper):** re-import `infra/n8n/job_scraper.json`; set `OPENROUTER_MODEL=google/gemini-2.0-flash` (default in repo). Workflow uses `max_tokens: 8192` per parse (was 32768). Monitor `llm_usage_log` after deploy.
+**OpenRouter cost (job scraper):** re-import `infra/n8n/job_scraper.json`; set `OPENROUTER_MODEL=google/gemini-2.5-flash` (default in repo). Workflow uses `max_tokens: 8192` per parse (was 32768). Monitor `llm_usage_log` after deploy.
 
 **Heartbeat:** must stay active every 6h on every Supabase free-tier project ([AGENTS.md invariant](../AGENTS.md)).
 

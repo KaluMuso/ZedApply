@@ -49,7 +49,7 @@ from app.services.tender_inline_extractor import (
     _ADMIN_MODERATION_FIELDS,
     extract_inline_tenders,
 )
-from app.services.tender_link_scraper import http_get as scraper_http_get, select_pdf_links
+from app.services.tender_link_scraper import fetch_source_html, select_pdf_links
 
 logger = logging.getLogger(__name__)
 
@@ -396,28 +396,13 @@ async def scrape_source(
     # bot UAs — the previous "ZedApplyTenderBot" UA was a major reason the
     # daily n8n run found nothing), TLS degrade on broken gov certs, and a
     # Jina reader fallback for fetch-hostile/JS-rendered pages.
-    html = ""
-    direct_error: str | None = None
-    try:
-        resp = await scraper_http_get(tender_url, timeout=30.0)
-        html = resp.text
-    except Exception as exc:
-        direct_error = str(exc)
-        logger.warning("Direct fetch failed for %s: %s", tender_url, exc)
-
-    if not html:
-        try:
-            resp = await scraper_http_get(f"https://r.jina.ai/{tender_url}", timeout=60.0)
-            html = resp.text
-        except Exception as exc:
-            logger.error("Failed to scrape HTML from %s: %s", tender_url, exc)
-            errors.append(
-                f"Failed to fetch source HTML (direct: {direct_error or 'empty body'}; "
-                f"jina: {exc})"
-            )
-            return ScrapeSourceResponse(
-                source_id=source_id, pdf_links_found=0, tenders_inserted=0, tenders_updated=0, errors=errors
-            )
+    html, fetch_error = await fetch_source_html(tender_url)
+    if fetch_error:
+        logger.warning("scrape_source fetch failed for %s: %s", tender_url, fetch_error)
+        errors.append(fetch_error)
+        return ScrapeSourceResponse(
+            source_id=source_id, pdf_links_found=0, tenders_inserted=0, tenders_updated=0, errors=errors
+        )
 
     # Same-site + recent + tender-keyword-ranked PDF links, capped at 10
     # (shared with the batch pipeline; also parses Jina markdown links).

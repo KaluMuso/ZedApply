@@ -2,7 +2,7 @@
   "_comment": "Live n8n workflow ID rsgZLi6UAcC3lXvu on https://automation.vergeo.company — re-import this file to publish repo changes.",
   "name": "ZedApply Job Scraper",
   "meta": {
-    "description": "Scrapes 4 Zambian job sites every 12h. LLM via OpenRouter (default google/gemini-2.0-flash, max_tokens 8192). Ingest auth via Normalize passthrough (fastapiUrl/ingestKey from $env in Code node). Normalize drops title < 3 and description < 20 (JobCreateIngest). Deep Enrich After Ingest is disabled by default — backend post-ingest tick is the primary enrich path.",
+    "description": "Scrapes 4 Zambian job sites every 12h. LLM via OpenRouter (default google/gemini-2.5-flash, max_tokens 8192). Ingest auth via Normalize passthrough (fastapiUrl/ingestKey from $env in Code node). Normalize drops title < 3 and description < 20 (JobCreateIngest). Deep Enrich After Ingest is disabled by default — backend post-ingest tick is the primary enrich path.",
     "n8nWorkflowId": "rsgZLi6UAcC3lXvu",
     "publishTarget": "https://automation.vergeo.company",
     "exportNote": "Import into n8n workflow rsgZLi6UAcC3lXvu; set OPENROUTER_API_KEY (+ optional OPENROUTER_MODEL) in n8n env; set INGEST_API_KEY and FASTAPI_URL."
@@ -100,7 +100,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.0-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.5-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
         "options": {
           "response": {
             "response": {
@@ -177,7 +177,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.0-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.5-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
         "options": {
           "response": {
             "response": {
@@ -254,7 +254,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.0-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.5-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
         "options": {
           "response": {
             "response": {
@@ -331,7 +331,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.0-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OPENROUTER_MODEL || $env.LLM_MODEL || 'google/gemini-2.5-flash', max_tokens: 8192, temperature: 0.1, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: $json.geminiBody.contents[0].parts[0].text }] }) }}",
         "options": {
           "response": {
             "response": {

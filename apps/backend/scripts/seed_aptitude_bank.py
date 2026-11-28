@@ -14,6 +14,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -36,14 +37,14 @@ TARGET_PER_PACK = 60
 BATCH_SIZE = 10
 JSON_RETRY_BATCH_SIZES = (50, 25, 10)
 TOKENS_PER_QUESTION = 400
-MODEL = "google/gemini-2.0-flash-001"
+MODEL = os.environ.get("LLM_MODEL", "google/gemini-2.5-flash")
 RETRY_PACKS = frozenset({"verbal", "abstract"})
 MIN_PACK_VALID_BEFORE_GIVE_UP = 50
 MAX_GENERATION_RETRIES = 3
 RETRY_TEMPERATURES = (0.7, 1.0, 1.2)
 RETRY_MODELS = (
-    "google/gemini-2.0-flash-001",
-    "google/gemini-2.0-flash-001",
+    MODEL,
+    MODEL,
     "anthropic/claude-3-haiku",
 )
 

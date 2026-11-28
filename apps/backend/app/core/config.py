@@ -39,12 +39,21 @@ class Settings(BaseSettings):
     structured_embedding_input: bool = True
 
     # AI: LLM via OpenRouter
-    # Stable OpenRouter slug for Gemini 2.0 Flash. The shorthand
     # OpenRouter model slug. `google/gemini-2.0-flash-001` was retired 2026-06-01.
     # Override via LLM_MODEL in .env after `docker compose up --force-recreate`.
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_model: str = "google/gemini-2.5-flash"
+    # Ordered, comma-separated OpenRouter fallbacks tried when llm_model is
+    # 429-rate-limited or 404/retired (env: LLM_MODEL_FALLBACKS).
+    llm_model_fallbacks: str = "google/gemini-2.5-flash-lite,openai/gpt-4o-mini"
+    # Bwana Interview model; empty = use llm_model (env: BWANA_INTERVIEW_MODEL).
+    bwana_interview_model: str = ""
+    # Direct Google AI Studio model for batch/cron JSON extraction (tender and
+    # job scraping, deep enrich). Default is the id Google's own 404 names.
+    # Env: GEMINI_BATCH_MODEL; fallbacks: GEMINI_BATCH_MODEL_FALLBACKS.
+    gemini_batch_model: str = "gemini-3.8-flash"
+    gemini_batch_model_fallbacks: str = "gemini-2.5-flash"
     # PR V: paid-tier premium model for tailored CV + match cover letter.
     # Routed via `is_premium_tier=True` in cv_generator.generate_tailored_cv_for_match
     # and match_cover_letter.generate_match_cover_letter. Free tier keeps using
