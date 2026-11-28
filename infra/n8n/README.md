@@ -67,7 +67,7 @@ Repo-only metadata (stripped before API calls). When `true`, CI activates the wo
 | User Retention Campaigns (Daily) | `RfUs2yt0ICOzU9vH` | Yes | Yes | `user_retention_daily.json` |
 | Referral Weekly Digest (Monday) | `l6goH0KwzDo6VyJM` | Yes | Yes | `referral_weekly_digest.json` |
 | Trigger Scrape Targets (Hourly) | `scrapeTargetsTriggerHourly001` | Varies | Yes | `scrape_targets_cron_hourly.json` |
-| Resend Health Probe (Hourly) | `resendHealthProbeHourly001` | No | Yes | `resend_health_probe_hourly.json` |
+| Resend Health Probe (Every 6h) | `resendHealthProbeHourly001` | No | Yes | `resend_health_probe_hourly.json` |
 | Central Error Handler | `zedcvCentralErrorHandler001` | No | Yes (assign to crons) | `error_handler.json` |
 
 **Growth automation audit:** [docs/GROWTH_AUDIT_2026_06_24.md](../../docs/GROWTH_AUDIT_2026_06_24.md)

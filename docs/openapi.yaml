@@ -5026,8 +5026,9 @@ paths:
       tags:
       - Admin Cron
       summary: Resend Health Probe
-      description: 'Hourly cron: probe Resend API (Domains.list) using backend RESEND_API_KEY.
-        Returns 503 and ops alerts when the key is revoked or misconfigured (e.g. HTTP 403).'
+      description: 'Every-6-hours cron: sends one test email to delivered@resend.dev using
+        backend RESEND_API_KEY (Sending access is enough). Returns 503 and a Sentry alert
+        when the send fails (e.g. revoked key).'
       operationId: resend_health_probe_api_v1_admin_resend_health_probe_post
       parameters:
       - name: ADMIN_API_KEY

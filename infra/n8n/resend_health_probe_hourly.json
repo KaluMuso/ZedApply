@@ -1,7 +1,7 @@
 {
-  "name": "ZedApply - Resend Health Probe (Hourly)",
+  "name": "ZedApply - Resend Health Probe (Every 6h)",
   "meta": {
-    "description": "Hourly Resend API probe via backend RESEND_API_KEY (no n8n-stored key). Calls POST /admin/resend/health-probe which runs resend.Domains.list(); 403 from revoked keys surfaces as 503 + Sentry/WhatsApp ops alert.",
+    "description": "Resend probe every 6 hours via backend RESEND_API_KEY (no n8n-stored key). Calls POST /admin/resend/health-probe which sends one test email to delivered@resend.dev (Sending-access key is enough); failure surfaces as 503 + Sentry, and the failed n8n run triggers the error workflow email.",
     "n8nWorkflowId": "resendHealthProbeHourly001",
     "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
     "optionalEnv": ["ADMIN_API_KEY"]
@@ -9,8 +9,8 @@
   "settings": { "executionOrder": "v1" },
   "nodes": [
     {
-      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 1 }] } },
-      "name": "Every Hour",
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] } },
+      "name": "Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [250, 300]
@@ -48,7 +48,7 @@
     }
   ],
   "connections": {
-    "Every Hour": {
+    "Every 6 Hours": {
       "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
     },
     "Load cron env": {

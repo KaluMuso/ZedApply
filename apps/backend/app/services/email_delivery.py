@@ -28,6 +28,9 @@ class EmailDeliveryError(Exception):
 def classify_resend_error(exc: Exception) -> str:
     """Map Resend API errors to stable problem codes for Sentry/admin."""
     msg = str(exc).lower()
+    # Resend also answers 403 for an unverified sender domain: that is not a bad key.
+    if "domain" in msg and ("not verified" in msg or "verify" in msg):
+        return EMAIL_DOMAIN_UNVERIFIED
     if "403" in msg or "forbidden" in msg or "invalid api key" in msg:
         return RESEND_API_KEY_INVALID
     if hasattr(exc, "code") and str(getattr(exc, "code", "")).strip() in ("403", "401"):

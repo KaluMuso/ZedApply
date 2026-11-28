@@ -1,7 +1,7 @@
 """Resend failure alerting and hourly health probe."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -45,11 +45,8 @@ class TestReportResendFailure:
 
 
 class TestResendHealthProbeEndpoint:
-    @patch("app.api.v1.admin_ingest.queue_resend_ops_whatsapp_alert", new_callable=AsyncMock)
-    @patch("app.api.v1.admin_ingest.check_resend_health")
-    def test_probe_503_when_resend_unhealthy(
-        self, mock_health, mock_wa, client, fake_supabase
-    ):
+    @patch("app.api.v1.admin_ingest.check_resend_send_probe")
+    def test_probe_503_when_resend_unhealthy(self, mock_health, client, fake_supabase):
         from app.services.email_delivery import ResendHealthReport
 
         mock_health.return_value = ResendHealthReport(
@@ -61,7 +58,6 @@ class TestResendHealthProbeEndpoint:
             from_domain="vergeo.company",
             domain_verified=None,
         )
-        mock_wa.return_value = "q-1"
 
         resp = client.post(
             "/api/v1/admin/resend/health-probe",
@@ -69,4 +65,3 @@ class TestResendHealthProbeEndpoint:
         )
         assert resp.status_code == 503
         assert RESEND_API_KEY_INVALID in str(resp.json())
-        mock_wa.assert_awaited_once()
