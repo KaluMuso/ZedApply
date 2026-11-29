@@ -63,8 +63,10 @@ async def get_user_tier_limit(user_id: str, supabase: Client) -> tuple[str, int,
     )
     sub = _first_row(sub_res.data)
     if sub:
-        active = sub.get("status") == "active"
         tier = sub.get("tier") or "free"
+        # A downgraded (cancelled) row on the free tier is just a free user: the
+        # expiry cron cancels the row, which must not lock them out of free matches.
+        active = sub.get("status") == "active" or normalize_tier(tier) == "free"
     else:
         active = True
         tier = "free"
@@ -80,20 +82,26 @@ async def get_user_tier_limit(user_id: str, supabase: Client) -> tuple[str, int,
     if not sub:
         tier = user.get("subscription_tier") or "free"
 
-    expires_raw = user.get("subscription_expires_at")
-    if expires_raw:
-        try:
-            expires = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
-            if expires.tzinfo is None:
-                expires = expires.replace(tzinfo=timezone.utc)
-            if expires <= datetime.now(timezone.utc):
-                return normalize_tier(tier), quota, False
-        except ValueError:
-            pass
+    expires = _parse_expiry(user.get("subscription_expires_at"))
+    if expires is not None and expires <= datetime.now(timezone.utc):
+        # Lapsed plan or ended campaign trial: read-time downgrade to free
+        # (quota already resolves to the free limit via get_effective_match_limit)
+        # without waiting for the daily cron, but not locked out entirely.
+        return "free", quota, True
 
     if sub:
         return tier, quota, active
     return tier, quota, True
+
+
+def _parse_expiry(raw: Any) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 async def _billing_period_start(
@@ -108,8 +116,23 @@ async def _billing_period_start(
     label. Subscription payment periods (``subscriptions.current_period_*``)
     are separate and not used for delivered-match counting.
     """
-    del user_id, supabase
-    return _delivery_month_start(now)
+    month_start = _delivery_month_start(now)
+    # Optional per-user quota reset (campaigns): window = max(month start, override).
+    try:
+        res = (
+            supabase.table("users")
+            .select("match_quota_window_start")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+        )
+        row = _first_row(res.data) or {}
+        override = _parse_expiry(row.get("match_quota_window_start"))
+        if override is not None and override > month_start:
+            return override
+    except Exception:  # never let the reset hint break quota accounting
+        pass
+    return month_start
 
 
 async def match_rpc_limit_for_user(

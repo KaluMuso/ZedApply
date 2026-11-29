@@ -46,7 +46,7 @@ async def run_renewal_reminder_emails(supabase: Client) -> dict[str, int]:
 
     result = (
         supabase.table("subscriptions")
-        .select("user_id, tier, current_period_end, cancelled_at")
+        .select("user_id, tier, current_period_end, cancelled_at, grant_campaign, lenco_subscription_ref")
         .neq("tier", "free")
         .eq("status", "active")
         .is_("cancelled_at", "null")
@@ -57,6 +57,10 @@ async def run_renewal_reminder_emails(supabase: Client) -> dict[str, int]:
 
     for sub in result.data or []:
         user_id = sub["user_id"]
+        if sub.get("grant_campaign") and not sub.get("lenco_subscription_ref"):
+            # Free campaign trial (never paid): nothing to renew, no reminder.
+            skipped += 1
+            continue
         tier = sub.get("tier") or "starter"
         period_end = _period_end_date(sub.get("current_period_end"))
         if not period_end:

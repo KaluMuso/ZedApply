@@ -103,6 +103,11 @@ def _send(
         return False
 
 
+def send_campaign_email(to: str, subject: str, html: str, *, idempotency_key: str) -> bool:
+    """One-off announcement email via the standard sender (Resend idempotency key required)."""
+    return _send(to, subject, html, idempotency_key=idempotency_key)
+
+
 def send_admin_email(to: str, subject: str, html: str) -> bool:
     """Ops alert email; sender from ADMIN_ALERT_FROM_EMAIL (else RESEND_FROM_EMAIL)."""
     settings = get_settings()
