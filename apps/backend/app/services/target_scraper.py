@@ -5,9 +5,9 @@ from typing import Any
 from supabase import Client
 
 from app.services.gemini_direct import generate_json
-from app.services.job_expiry import is_closing_date_past, parse_closing_date
 from app.services.scrape_target_status import TargetScrapeError, record_target_result
 from app.services.scraped_tenders import build_scraped_tender_row
+from app.services.target_job_ingest import ingest_target_job
 from app.services.tender_link_scraper import fetch_source_html
 
 logger = logging.getLogger(__name__)
@@ -211,6 +211,7 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
             due_targets.append(t)
 
     results = []
+    total_new_jobs = 0
     for target in due_targets:
         target_id = target["id"]
         company_name = target["company_name"]
@@ -292,43 +293,39 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                 supabase.table("tenders").insert(row).execute()
                 new_inserted += 1
             else:
-                location = item.get("location", "").strip()
-
-                closing_raw = str(item.get("closing_date") or "").strip()
-                if is_closing_date_past(closing_raw):
-                    # Already closed: don't queue it for review at all.
-                    continue
-
-                # Check duplicate
-                dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
-                if dup_url.data:
-                    continue
-                    
-                dup_title = supabase.table("jobs").select("id").eq("title", title).eq("company", company_name).execute()
-                if dup_title.data:
-                    continue
-
-                closing = parse_closing_date(closing_raw)
-                supabase.table("jobs").insert({
-                    "closing_date": closing.isoformat() if closing else None,
-                    "title": title,
-                    "company": company_name,
-                    "location": location,
-                    "description": (item.get("description") or "").strip() or None,
-                    "source_url": apply_url,
-                    "is_review_required": True,
-                    "is_active": False,
-                }).execute()
-                new_inserted += 1
+                outcome = await ingest_target_job(
+                    supabase,
+                    target_id=str(target_id),
+                    company_name=company_name,
+                    title=title,
+                    listing_url=apply_url,
+                    item=item,
+                )
+                if outcome == "inserted":
+                    new_inserted += 1
+                    total_new_jobs += 1
 
         # Update last_scraped_at
-        record_target_result(supabase, target, now)
-        
+        record_target_result(
+            supabase,
+            target,
+            now,
+            items_found=len(items or []),
+            new_inserted=new_inserted,
+        )
+
         results.append({
             "company_name": company_name,
             "target_type": target_type,
             "items_found": len(items or []),
             "new_inserted": new_inserted
         })
+
+    if total_new_jobs:
+        # Same quality path as board jobs: fetch each listing page and fill the
+        # real apply URL / email / closing date, publishing what passes review.
+        from app.services.deep_enrich import schedule_post_ingest_deep_enrich
+
+        await schedule_post_ingest_deep_enrich(supabase, ingested_count=total_new_jobs)
 
     return {"processed": len(due_targets), "results": results}

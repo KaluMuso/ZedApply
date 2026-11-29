@@ -1269,6 +1269,14 @@ export interface ScrapeTarget {
   last_error_at?: string | null;
   last_success_at?: string | null;
   consecutive_failures?: number;
+  /** Consecutive "ok" runs that found nothing (migration 199). */
+  consecutive_empty_runs?: number;
+  last_items_found?: number | null;
+  last_new_inserted?: number | null;
+  /** Yield window (days) and counts: rows this target created / of those, live (migration 199). */
+  yield_window_days?: number;
+  jobs_found_30d?: number;
+  jobs_published_30d?: number;
 }
 
 export interface ForceScrapeStart {

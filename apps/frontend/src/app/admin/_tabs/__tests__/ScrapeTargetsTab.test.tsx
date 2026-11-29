@@ -8,7 +8,7 @@ vi.mock("@/lib/api", () => ({
   admin: {
     scrapeTargets: {
       list: vi.fn().mockResolvedValue([
-        { id: "1", company_name: "Test Co", url: "https://example.com", is_active: true, cron_interval_hours: 24 }
+        { id: "1", company_name: "Test Co", url: "https://example.com", is_active: true, cron_interval_hours: 24, jobs_found_30d: 5, jobs_published_30d: 2, last_status: "ok", consecutive_empty_runs: 3 }
       ]),
       toggle: vi.fn().mockResolvedValue({}),
       delete: vi.fn().mockResolvedValue({}),
@@ -41,6 +41,14 @@ describe("ScrapeTargetsTab", () => {
     await waitFor(() => {
       expect(screen.getByText("https://example.com")).toBeInTheDocument();
     });
+  });
+
+  it("shows the 30-day yield and the empty-runs warning", async () => {
+    render(<ScrapeTargetsTab token="fake" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("yield-1")).toHaveTextContent("5 found / 2 live");
+    });
+    expect(screen.getByText(/empty x3/i)).toBeInTheDocument();
   });
 
   it("can toggle a target status", async () => {

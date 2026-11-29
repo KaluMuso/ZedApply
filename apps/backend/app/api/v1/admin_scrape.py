@@ -9,6 +9,7 @@ from typing import Any
 
 from app.core.deps import get_supabase, require_admin, require_admin_or_ingest_key
 from app.services.force_scrape import run_force_scrape
+from app.services.scrape_target_status import YIELD_WINDOW_DAYS, compute_target_yield
 from app.services.target_scraper import trigger_scrape_targets, fetch_and_extract_jobs  # noqa: F401  -- patch point for tests
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,14 @@ def list_targets(
     _=Depends(require_admin),
 ):
     res = supabase.table("scrape_targets").select("*").order("created_at", desc=True).execute()
-    return res.data
+    targets = [t for t in (res.data or []) if isinstance(t, dict)]
+    yields = compute_target_yield(supabase, targets)
+    for t in targets:
+        y = yields.get(str(t["id"]), {})
+        t["yield_window_days"] = YIELD_WINDOW_DAYS
+        t["jobs_found_30d"] = y.get("found", 0)
+        t["jobs_published_30d"] = y.get("published", 0)
+    return targets
 
 class AddTargetRequest(BaseModel):
     company_name: str

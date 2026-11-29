@@ -759,10 +759,17 @@ def bulk_deactivate_expired(
     supabase=Depends(get_supabase),
     current_user: dict = Depends(require_admin),
 ):
-    """Run the existing deactivate_expired_jobs RPC and return count affected."""
+    """Run the deactivate_expired_jobs RPC (hides jobs past closing_date in Lusaka
+    time with deactivation_reason='expired'; nothing is deleted) and return the
+    count affected. Same function the daily pg_cron job / n8n workflow calls."""
     result = supabase.rpc("deactivate_expired_jobs", {}).execute()
-    count = (result.data or {}).get("count") if isinstance(result.data, dict) else 0
-    return {"deactivated": count or 0, "ran_at": datetime.now(timezone.utc).isoformat()}
+    data = result.data
+    if isinstance(data, list) and data:
+        data = data[0]
+    if isinstance(data, dict):
+        data = data.get("count") or data.get("deactivate_expired_jobs")
+    count = data if isinstance(data, int) and not isinstance(data, bool) else 0
+    return {"deactivated": count, "ran_at": datetime.now(timezone.utc).isoformat()}
 
 
 @router.delete("/jobs/{job_id}/hard-delete")

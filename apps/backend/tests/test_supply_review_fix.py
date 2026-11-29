@@ -127,6 +127,12 @@ def test_target_scraper_skips_expired_items_and_stores_deadline():
     ]
     with patch.object(
         target_scraper, "fetch_and_extract_jobs", new=AsyncMock(return_value=items)
+    ), patch(
+        "app.services.target_job_ingest.generate_embedding",
+        new=AsyncMock(return_value=[0.0] * 768),
+    ), patch(
+        "app.services.deep_enrich.schedule_post_ingest_deep_enrich",
+        new=AsyncMock(),
     ):
         asyncio.run(target_scraper.trigger_scrape_targets(sb))
     assert [r["title"] for r in inserted] == ["Open Role"]

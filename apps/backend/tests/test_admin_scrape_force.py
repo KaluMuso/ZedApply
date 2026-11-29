@@ -120,8 +120,16 @@ class TestRunForceScrape:
             "app.services.target_scraper.fetch_and_extract_jobs",
             new_callable=AsyncMock,
             return_value=items,
-        ):
+        ), patch(
+            "app.services.target_job_ingest.generate_embedding",
+            new_callable=AsyncMock,
+            return_value=[0.0] * 768,
+        ), patch(
+            "app.services.deep_enrich.schedule_post_ingest_deep_enrich",
+            new_callable=AsyncMock,
+        ) as mock_enrich:
             await run_force_scrape(supabase, "run-1", dict(TARGET))
+        mock_enrich.assert_awaited_once()
 
         run = supabase.rows("scrape_target_runs")[0]
         assert run["status"] == "complete"
@@ -133,8 +141,16 @@ class TestRunForceScrape:
         # relative apply_url resolved against the target origin
         job = supabase.rows("jobs")[0]
         assert job["source_url"] == "https://boz.zm/jobs/analyst"
-        assert job["is_review_required"] is True
-        assert job["is_active"] is False
+        # same quality path as board jobs: listing link is the apply path,
+        # a default deadline is set and the job is tied to its target
+        assert job["apply_url"] == "https://boz.zm/jobs/analyst"
+        assert job["apply_source"] == "source_fallback"
+        assert job["closing_date"]
+        assert job["scrape_target_id"] == "target-1"
+        # run counters recorded for the yield / dead-target stats
+        tgt = supabase.rows("scrape_targets")[0]
+        assert tgt["last_items_found"] == 2 and tgt["last_new_inserted"] == 1
+        assert tgt["consecutive_empty_runs"] == 0
 
     @pytest.mark.asyncio
     async def test_scrape_exception_marks_run_failed(self):
@@ -186,6 +202,10 @@ class TestRunForceScrape:
             return_value=[
                 {"title": "Analyst", "apply_url": "https://boz.zm/jobs/analyst"}
             ],
+        ), patch(
+            "app.services.target_job_ingest.generate_embedding",
+            new_callable=AsyncMock,
+            return_value=[0.0] * 768,
         ):
             await run_force_scrape(supabase, "run-1", dict(TARGET))
 
