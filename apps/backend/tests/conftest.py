@@ -38,6 +38,9 @@ os.environ.setdefault("DPO_PAY_COMPANY_TOKEN", "test-dpo-merchant-token")
 os.environ.setdefault("SUPABASE_ANON_KEY", "fake-anon-key")
 os.environ.setdefault("SUPABASE_SERVICE_KEY", "fake-service-key")
 os.environ.setdefault("OPENROUTER_API_KEY", "sk-fake-openrouter")
+# Pacing is exercised explicitly in test_whatsapp_pacing.py; keep other tests unthrottled.
+os.environ.setdefault("WHATSAPP_SEND_MIN_GAP_SECONDS", "0")
+os.environ.setdefault("WHATSAPP_DAILY_SEND_CAP", "0")
 
 # Ensure the app package is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -46,6 +49,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 # -- Mock Supabase client -------------------------------------------------
 @pytest.fixture(autouse=True)
 def _clear_caches():
+    from app.services.notification_queue.pacing import reset_pacing_state
+    reset_pacing_state()
     from app.services.tier_config import clear_tier_config_cache
     clear_tier_config_cache()
     from app.core.config import get_settings

@@ -36,7 +36,11 @@ class OpsErrorAlertResponse(BaseModel):
 
 
 def _hour_bucket_key(workflow: str) -> str:
-    hour = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+    """One alert per workflow per ``ops_alert_bucket_hours`` (default 6h)."""
+    now = datetime.now(timezone.utc)
+    width = max(1, int(get_settings().ops_alert_bucket_hours or 1))
+    bucket_hour = now.hour - (now.hour % width)
+    hour = now.replace(hour=bucket_hour).strftime("%Y-%m-%dT%H")
     return f"n8n-errors-{workflow}-{hour}"
 
 

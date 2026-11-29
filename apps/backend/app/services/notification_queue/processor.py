@@ -23,6 +23,8 @@ from app.services.notification_queue.delivery_state import (
     _is_session_error,
     _move_to_dead_letter,
 )
+from app.core.config import get_settings
+from app.services.notification_queue.pacing import check_pacing, monotonic
 from app.services.notification_queue.session_gate import (
     check_session_ready,
     invalidate_session_cache,
@@ -156,6 +158,25 @@ async def dispatch_queue_item(supabase: Client, queue_id: str) -> dict[str, Any]
     ready, reason = await check_session_ready()
     if not ready:
         return await _defer_unavailable(supabase, queue_id, row, reason)
+
+    # Central pacing: min gap + per-day cap for 1:1 sends (OTP bypasses).
+    decision = await check_pacing(supabase, row)
+    if not decision.allowed:
+        retry_at = decision.retry_at or _utcnow()
+        supabase.table("notification_queue").update(
+            {
+                "next_attempt_at": _iso(retry_at),
+                "last_error": f"paced:{decision.reason}",
+                "updated_at": _iso(_utcnow()),
+            }
+        ).eq("id", queue_id).execute()
+        return {
+            "status": "paced" if decision.reason == "min_gap" else "capped",
+            "queue_id": queue_id,
+            "reason": decision.reason,
+            "wait_seconds": decision.wait_seconds,
+            "next_attempt_at": _iso(retry_at),
+        }
 
     claimed = await _claim_queue_item(supabase, queue_id)
     if not claimed:
@@ -336,13 +357,26 @@ async def process_pending_notifications(
     queue_ids = [item["id"] for item in (pending.data or [])]
     queue_ids.extend(sid for sid in stale_ids if sid not in queue_ids)
     counts = {"sent": 0, "retry_scheduled": 0, "dead_letter": 0, "errors": 0}
+    budget_end = monotonic() + max(
+        0, int(get_settings().whatsapp_drain_time_budget_seconds or 0)
+    )
     for queue_id in queue_ids:
         try:
             result = await dispatch_queue_item(supabase, queue_id)
+            if result.get("status") == "paced":
+                # Wait out the min gap inside this drain call when it fits the
+                # time budget; otherwise leave the row for the next drain tick.
+                wait = float(result.get("wait_seconds") or 0)
+                if monotonic() + wait <= budget_end:
+                    await asyncio.sleep(wait + 0.05)
+                    result = await dispatch_queue_item(supabase, queue_id)
             status = result.get("status", "errors")
             if status in counts:
                 counts[status] += 1
-            elif status in ("already_sent", "in_flight", "claim_failed", "not_found"):
+            elif status in (
+                "already_sent", "in_flight", "claim_failed", "not_found",
+                "paced", "capped",
+            ):
                 pass
             else:
                 counts["errors"] += 1
@@ -383,6 +417,12 @@ async def wait_for_queue_delivery(
         if status in (STATUS_PENDING, STATUS_FAILED):
             result = await dispatch_queue_item(supabase, queue_id)
             outcome = result.get("status")
+            if outcome == "paced":
+                # Inline callers wait out the (short) gap instead of spinning.
+                await asyncio.sleep(min(float(result.get("wait_seconds") or 1), 25.0))
+                continue
+            if outcome == "capped":
+                raise RuntimeError("daily WhatsApp send cap reached - message deferred")
             if outcome in ("retry_scheduled", "waha_unavailable", "dead_letter"):
                 # Retry is scheduled by the queue; never spin on a failing item.
                 raise RuntimeError(result.get("error") or "delivery failed")

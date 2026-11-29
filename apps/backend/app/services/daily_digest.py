@@ -12,8 +12,14 @@ from supabase import Client
 from app.core.config import get_settings
 from app.services.email import send_daily_digest_email
 from app.services.matching import run_matching_for_user
-from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
+from app.services.names import usable_first_name
+from app.services.notification_channels import (
+    alerts_not_muted,
+    wants_email_digest,
+    wants_whatsapp_digest,
+)
 from app.services.notification_delivery import record_notification_failure
+from app.services.notification_queue.pacing import SendBudget
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_whatsapp_message
 
@@ -28,9 +34,10 @@ DIGEST_TOP_N = 3
 WEEKLY_DIGEST_TOP_N = 5
 JOB_RECENCY_HOURS = 24
 UPCOMING_INTERVIEW_HOURS = 48
+STOP_FOOTER = "\nReply STOP to opt out of these messages."
 
 _USER_SELECT = (
-    "id, phone, email, full_name, whatsapp_number, whatsapp_verified, "
+    "id, phone, email, full_name, whatsapp_number, whatsapp_verified, whatsapp_alerts, "
     "alert_frequency, email_notifications_enabled, preferred_notification_channel, "
     "subscription_tier, quiet_hours_start, quiet_hours_end, display_timezone, "
     "referral_code"
@@ -38,11 +45,8 @@ _USER_SELECT = (
 
 
 def _display_name(row: dict[str, Any]) -> str:
-    name = (row.get("full_name") or "").strip()
-    if name:
-        first = name.split()[0]
-        return first if first else "there"
-    return "there"
+    """Greeting name; neutral "there" for missing/placeholder names."""
+    return usable_first_name(row.get("full_name")) or "there"
 
 
 def _delivery_phone(row: dict[str, Any]) -> str | None:
@@ -125,6 +129,7 @@ def format_daily_digest_message(
             f"\nForward this job to a friend to get more matches! Your link: {invite}"
         )
 
+    lines.append(STOP_FOOTER)
     return "\n".join(lines)
 
 
@@ -354,6 +359,7 @@ def format_weekly_digest_message(
     lines.append(f"\n{app_url}/matches")
     if referral_code:
         lines.append(f"Invite friends: {app_url}/auth?ref={referral_code}")
+    lines.append(STOP_FOOTER)
     return "\n".join(lines)
 
 
@@ -395,6 +401,14 @@ async def _run_email_digest_for_users(
     for user in users:
         user_id = user.get("id")
         if not user_id or not wants_email_digest(user):
+            continue
+        if not alerts_not_muted(user):
+            continue
+        # One email digest per user per day, however often the endpoint is hit.
+        if await _sent_digest_today(
+            str(user_id), supabase, EMAIL_DAILY_DIGEST_CHANNEL, now
+        ):
+            skipped += 1
             continue
 
         matches = await _select_digest_matches(
@@ -470,12 +484,16 @@ async def _run_whatsapp_digest_for_users(
     settings = get_settings()
     now = datetime.now(timezone.utc)
     sent = skipped = failed = quiet_hours_skipped = window_skipped = 0
+    budget = await SendBudget.create(supabase, settings)
 
     for user in users:
         user_id = user.get("id")
         phone = _delivery_phone(user) if user_id else None
         if not user_id or not phone or not wants_whatsapp_digest(user):
             continue
+        if budget.exhausted:
+            logger.warning("WhatsApp digest stopped: daily send cap reached")
+            break
 
         if user_in_quiet_hours(user, now):
             quiet_hours_skipped += 1
@@ -512,6 +530,7 @@ async def _run_whatsapp_digest_for_users(
             upcoming_interviews=upcoming,
             referral_code=user.get("referral_code"),
         )
+        budget.take()
         try:
             await send_whatsapp_message(phone, message)
         except Exception as exc:

@@ -22,7 +22,7 @@ OK_TTL_SECONDS = 30.0
 DOWN_TTL_SECONDS = 60.0
 # Seconds before an item blocked by a dead session is retried.
 UNAVAILABLE_RETRY_SECONDS = 300
-SESSION_ALERT_COOLDOWN_HOURS = 6
+SESSION_FLAP_GUARD_MINUTES = 60
 SESSION_ALERT_CACHE_KEY = "admin_alerts:waha_session_down"
 
 # {"ok": bool, "reason": str, "until": monotonic deadline}
@@ -122,31 +122,91 @@ def _parse_ts(value: str | None) -> datetime | None:
         return None
 
 
-async def alert_session_down_once(
-    supabase, settings: Settings, reason: str
-) -> bool:
-    """Send ONE admin email per cooldown window. Returns True if sent."""
+def claim_incident_alert(supabase, settings: Settings, reason: str) -> bool:
+    """True when THIS call should notify the admin about the outage.
+
+    One alert per incident: once ``incident_open`` is stored, further
+    "down" signals are silent until :func:`close_incident` (recovery) - or,
+    when ``admin_alert_repeat_hours`` > 0, until that many hours passed. A new
+    incident within SESSION_FLAP_GUARD_MINUTES of the previous alert is also
+    suppressed so a flapping session cannot page repeatedly.
+    """
     from app.services.admin_alerts import load_alert_state, save_alert_state
 
     state = load_alert_state(supabase, SESSION_ALERT_CACHE_KEY)
     last = _parse_ts(state.get("last_alert_at"))
     now = datetime.now(timezone.utc)
-    if last and now - last < timedelta(hours=SESSION_ALERT_COOLDOWN_HOURS):
+    if state.get("incident_open"):
+        repeat = int(getattr(settings, "admin_alert_repeat_hours", 0) or 0)
+        if not repeat or (last and now - last < timedelta(hours=repeat)):
+            return False
+    elif last and now - last < timedelta(minutes=SESSION_FLAP_GUARD_MINUTES):
         return False
+    save_alert_state(
+        supabase,
+        SESSION_ALERT_CACHE_KEY,
+        {"last_alert_at": now.isoformat(), "reason": reason, "incident_open": True},
+    )
+    return True
+
+
+def close_incident(supabase) -> bool:
+    """Mark the outage recovered. True when an incident was actually open
+    (caller sends the single recovery message)."""
+    from app.services.admin_alerts import load_alert_state, save_alert_state
+
+    state = load_alert_state(supabase, SESSION_ALERT_CACHE_KEY)
+    if not state.get("incident_open"):
+        return False
+    save_alert_state(
+        supabase,
+        SESSION_ALERT_CACHE_KEY,
+        {
+            **state,
+            "incident_open": False,
+            "recovered_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    return True
+
+
+def send_session_down_email(settings: Settings, reason: str) -> bool:
     if not settings.resend_api_key or not settings.contact_email:
         return False
     from app.services.email import send_admin_email
 
-    sent = send_admin_email(
-        settings.contact_email,
-        "ZedApply WAHA Alert",
-        f"<p>{reason}</p><p>WhatsApp messages are paused (kept in the queue, "
-        "nothing is lost) until the session is WORKING again. "
-        "Follow docs/WAHA_RECONNECT.md to re-link.</p>",
+    return bool(
+        send_admin_email(
+            settings.contact_email,
+            "ZedApply WAHA Alert",
+            f"<p>{reason}</p><p>WhatsApp messages are paused (kept in the queue, "
+            "nothing is lost) until the session is WORKING again. "
+            "Follow docs/WAHA_RECONNECT.md to re-link. You will get ONE message "
+            "when it recovers.</p>",
+        )
     )
-    save_alert_state(
-        supabase,
-        SESSION_ALERT_CACHE_KEY,
-        {"last_alert_at": now.isoformat(), "reason": reason, "email_sent": bool(sent)},
+
+
+def send_session_recovered_email(settings: Settings) -> bool:
+    if not settings.resend_api_key or not settings.contact_email:
+        return False
+    from app.services.email import send_admin_email
+
+    return bool(
+        send_admin_email(
+            settings.contact_email,
+            "ZedApply WAHA recovered",
+            "<p>The WhatsApp session is WORKING again. Queued messages are "
+            "being delivered (paced).</p>",
+        )
     )
+
+
+async def alert_session_down_once(
+    supabase, settings: Settings, reason: str
+) -> bool:
+    """Send ONE admin email per incident. Returns True if this call alerted."""
+    if not claim_incident_alert(supabase, settings, reason):
+        return False
+    send_session_down_email(settings, reason)
     return True

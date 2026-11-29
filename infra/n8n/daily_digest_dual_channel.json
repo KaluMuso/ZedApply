@@ -1,24 +1,40 @@
 {
   "name": "ZedApply - Daily Digest (Email + WhatsApp)",
   "meta": {
-    "description": "Canonical scheduled digest at 07:00 CAT. Calls admin trigger-daily-digest-email and trigger-daily-digest-whatsapp.",
+    "description": "Canonical scheduled digest. Email: once at 07:00 Africa/Lusaka. WhatsApp: every 15 min from 07:00 to 09:45 Africa/Lusaka - the backend assigns each user a stable random send slot in 07:00-09:00 (whatsapp_digest_window_*) and sends on the first tick after it; ticks until 09:45 catch late slots. Do NOT run the email endpoint more than once a day.",
     "n8nWorkflowId": "FPqbH9bEsvRtg9Ay",
-    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"],
-    "optionalEnv": ["ADMIN_API_KEY"]
+    "requiredEnv": [
+      "FASTAPI_URL",
+      "INGEST_API_KEY"
+    ],
+    "optionalEnv": [
+      "ADMIN_API_KEY"
+    ]
   },
-  "settings": { "executionOrder": "v1", "timezone": "Africa/Lusaka" },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka"
+  },
   "nodes": [
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "cronExpression", "expression": "0 7 * * *" }]
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
         },
         "timezone": "Africa/Lusaka"
       },
-      "name": "Every Day at 7AM",
+      "name": "Email digest 07:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [-560, 32]
+      "position": [
+        -560,
+        32
+      ]
     },
     {
       "parameters": {
@@ -27,7 +43,10 @@
       "name": "Load cron env",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-336, 32]
+      "position": [
+        -336,
+        32
+      ]
     },
     {
       "parameters": {
@@ -36,20 +55,36 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
-            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
-            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+            {
+              "name": "INGEST_API_KEY",
+              "value": "={{ $json.ingestKey }}"
+            },
+            {
+              "name": "X-INGEST-API-KEY",
+              "value": "={{ $json.ingestKey }}"
+            },
+            {
+              "name": "X-ADMIN-API-KEY",
+              "value": "={{ $json.adminKey }}"
+            }
           ]
         },
         "options": {
           "timeout": 120000,
-          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetween": 1000
+          }
         }
       },
       "name": "Send Email Digests",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [-112, -64]
+      "position": [
+        -112,
+        -64
+      ]
     },
     {
       "parameters": {
@@ -58,31 +93,112 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "INGEST_API_KEY", "value": "={{ $json.ingestKey }}" },
-            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" },
-            { "name": "X-ADMIN-API-KEY", "value": "={{ $json.adminKey }}" }
+            {
+              "name": "INGEST_API_KEY",
+              "value": "={{ $json.ingestKey }}"
+            },
+            {
+              "name": "X-INGEST-API-KEY",
+              "value": "={{ $json.ingestKey }}"
+            },
+            {
+              "name": "X-ADMIN-API-KEY",
+              "value": "={{ $json.adminKey }}"
+            }
           ]
         },
         "options": {
           "timeout": 120000,
-          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetween": 1000
+          }
         }
       },
       "name": "Send WhatsApp Digests",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [-112, 128]
+      "position": [
+        -112,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 7-9 * * *"
+            }
+          ]
+        },
+        "timezone": "Africa/Lusaka"
+      },
+      "name": "WhatsApp digest every 15 min 07:00-09:45",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -560,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    fastapiUrl: $env[\"FASTAPI_URL\"],\n    ingestKey: $env[\"INGEST_API_KEY\"],\n    adminKey: $env[\"ADMIN_API_KEY\"] || $env[\"INGEST_API_KEY\"]\n  }\n}];"
+      },
+      "name": "Load cron env (WhatsApp)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        224
+      ]
     }
   ],
   "connections": {
-    "Every Day at 7AM": {
-      "main": [[{ "node": "Load cron env", "type": "main", "index": 0 }]]
+    "Email digest 07:00": {
+      "main": [
+        [
+          {
+            "node": "Load cron env",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Load cron env": {
       "main": [
         [
-          { "node": "Send WhatsApp Digests", "type": "main", "index": 0 },
-          { "node": "Send Email Digests", "type": "main", "index": 0 }
+          {
+            "node": "Send Email Digests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp digest every 15 min 07:00-09:45": {
+      "main": [
+        [
+          {
+            "node": "Load cron env (WhatsApp)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load cron env (WhatsApp)": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Digests",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     }

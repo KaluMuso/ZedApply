@@ -285,6 +285,36 @@ class Settings(BaseSettings):
     whatsapp_digest_window_start_hour: int = 7
     whatsapp_digest_window_end_hour: int = 9
 
+    # Central pacing for 1:1 WhatsApp sends from the single WAHA number
+    # (enforced in the queue dispatcher). A burst of near-identical messages
+    # from one number is the main WhatsApp ban risk, so non-transactional
+    # sends are spaced out and capped per local day. OTPs / user-initiated
+    # replies bypass the gap and the cap (but still count toward the cap).
+    # 0 disables the respective limit.
+    whatsapp_send_min_gap_seconds: int = 20
+    whatsapp_daily_send_cap: int = 200
+    # Max seconds one queue-drain call may spend sleeping between paced sends.
+    whatsapp_drain_time_budget_seconds: int = 45
+
+    # Instant WhatsApp alert for ONE strong new match (paid tiers only).
+    instant_match_alert_enabled: bool = True
+    instant_match_alert_min_score: float = 75.0
+    instant_match_alert_max_per_day: int = 1
+
+    # Admin/health alerts: one alert per incident + one recovery message.
+    # Hours before a STILL-open incident sends one reminder (also the safety
+    # net if the recovery signal is ever missed); 0 = never repeat.
+    admin_alert_repeat_hours: int = 24
+    # Hour bucket for n8n error alerts (one per workflow per bucket).
+    ops_alert_bucket_hours: int = 6
+
+    # Email unsubscribe. Token signing key falls back to jwt_secret.
+    unsubscribe_secret: str = ""
+    # Set true ONLY after the published Resend digest template renders a
+    # {{{UNSUBSCRIBE_URL}}} link; otherwise digests use the inline HTML
+    # (which always carries the unsubscribe footer).
+    resend_template_supports_unsubscribe: bool = False
+
     # Social card themes v2: render the local Pillow cards on the dark
     # palette variant by default. Per-call `dark=` overrides still win.
     social_card_dark_mode: bool = False

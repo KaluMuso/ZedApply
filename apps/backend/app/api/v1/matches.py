@@ -274,7 +274,9 @@ async def _primary_cv_id(user_id: str, supabase) -> str | None:
     return cv_result.data[0]["id"] if cv_result.data else None
 
 
-async def _match_and_credit_user(user_id: str, cv_id: str, supabase) -> int:
+async def _match_and_credit_user(
+    user_id: str, cv_id: str, supabase, *, instant_alert: bool = True
+) -> int:
     matches = await run_matching_for_user(user_id, supabase)
     await store_matches(user_id, cv_id, matches, supabase)
     job_ids = [m["job_id"] for m in matches if m.get("job_id")]
@@ -287,6 +289,12 @@ async def _match_and_credit_user(user_id: str, cv_id: str, supabase) -> int:
         except Exception:
             logger.warning(
                 "high-match web push dispatch failed for user=%s", user_id, exc_info=True
+            )
+        if instant_alert:
+            from app.services.instant_match_alert import notify_instant_whatsapp_alert
+
+            await notify_instant_whatsapp_alert(
+                user_id, list(newly_credited_job_ids), supabase
             )
     return len(newly_credited_job_ids)
 
@@ -893,7 +901,9 @@ async def _run_matching_task(user_id: str, cv_id: str, supabase):
     # is what hid the match_jobs_for_user 42804 type-mismatch in prod for
     # weeks (slice 2D-1f).
     try:
-        new_credited = await _match_and_credit_user(user_id, cv_id, supabase)
+        new_credited = await _match_and_credit_user(
+            user_id, cv_id, supabase, instant_alert=False
+        )
         if new_credited:
             digest_rows = (
                 supabase.table("matches")
@@ -917,7 +927,7 @@ async def _run_matching_task(user_id: str, cv_id: str, supabase):
             user_res = (
                 supabase.table("users")
                 .select(
-                    "phone, whatsapp_number, whatsapp_verified, email_notifications_enabled, "
+                    "phone, whatsapp_number, whatsapp_verified, whatsapp_alerts, email_notifications_enabled, "
                     "preferred_notification_channel, quiet_hours_start, quiet_hours_end, "
                     "display_timezone, subscription_tier"
                 )
@@ -998,7 +1008,7 @@ async def cron_tick(
         .select(
             "id, subscription_tier, last_auto_match_at, auto_match_enabled, "
             "notification_channels, last_notification_at, phone, email, "
-            "whatsapp_number, whatsapp_verified, email_notifications_enabled, "
+            "whatsapp_number, whatsapp_verified, whatsapp_alerts, email_notifications_enabled, "
             "preferred_notification_channel, quiet_hours_start, quiet_hours_end, "
             "display_timezone, alert_frequency"
         )
@@ -1032,38 +1042,21 @@ async def cron_tick(
     )
 
 
-@router.post("/send-notifications", response_model=NotificationDigestResponse)
-async def send_notifications(
-    limit: int = Query(100, ge=1, le=500),
-    ingest_api_key: str | None = Header(None, alias="INGEST_API_KEY"),
-    x_ingest_api_key: str | None = Header(None, alias="X-INGEST-API-KEY"),
-    supabase=Depends(get_supabase),
-    settings: Settings = Depends(get_settings),
-):
-    _require_ingest_header(settings, ingest_api_key, x_ingest_api_key)
-    now = datetime.now(timezone.utc)
-    users_res = (
-        supabase.table("users")
-        .select(
-            "id, phone, email, subscription_tier, auto_match_enabled, "
-            "notification_channels, last_notification_at, whatsapp_number, "
-            "whatsapp_verified, email_notifications_enabled, preferred_notification_channel, "
-            "quiet_hours_start, quiet_hours_end, display_timezone, alert_frequency"
-        )
-        .eq("auto_match_enabled", True)
-        .neq("alert_frequency", "muted")
-        .limit(limit)
-        .execute()
-    )
-    users_processed = 0
-    notifications_sent = 0
-    for user in users_res.data or []:
-        if not _notification_due(user, now):
-            continue
-        users_processed += 1
-        if await _send_due_digest(user, supabase, now):
-            notifications_sent += 1
-    return NotificationDigestResponse(
-        users_processed=users_processed,
-        notifications_sent=notifications_sent,
+@router.post(
+    "/send-notifications",
+    status_code=410,
+    deprecated=True,
+    responses={410: {"description": "Gone - replaced by the admin daily-digest endpoints"}},
+)
+async def send_notifications():
+    """Retired legacy digest trigger (HTTP 410 Gone).
+
+    It duplicated the daily digest (second WhatsApp/email per user per day, no
+    slot spreading). Digests now run only via
+    ``POST /admin/trigger-daily-digest-email`` and ``/admin/trigger-daily-digest-whatsapp``.
+    """
+    raise HTTPException(
+        status_code=410,
+        detail="Gone: use /api/v1/admin/trigger-daily-digest-email and "
+        "/api/v1/admin/trigger-daily-digest-whatsapp",
     )
