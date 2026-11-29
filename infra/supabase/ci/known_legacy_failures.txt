@@ -1,0 +1,25 @@
+# Legacy migrations that cannot be replayed on an EMPTY database.
+#
+# Production was built by applying SQL by hand in the Supabase SQL Editor, out of
+# order and with drift (see MIGRATION_LEDGER_AUDIT.md), so a few old files assume
+# objects that only exist in prod. They are already applied there, and applied
+# migrations must never be edited, so CI tolerates exactly these failures and
+# prints a warning for each. Everything else must apply cleanly.
+#
+# RULES
+#   * This list is FROZEN. Never add a new migration here: fix the migration
+#     (before it is applied to prod) instead.
+#   * If a file here starts to pass, CI says so; delete its line then.
+#   * Format:  <filename> | <why it fails on an empty database>
+010_admin_stats_and_tier_constraints.sql | admin_stats() already exists with a different return type (defined by 002/003); prod never had it
+053_restore_canonical_tier_model.sql | tier value longer than varchar(10) from the 052 mwana/mwizi/wino tiers; prod data differed
+059_audit_idempotent.sql | verification-only assertions; fails because 053 did not apply (users.promotion_applied_until)
+075_application_status.sql | foreign key to a column that prod has but the replayed chain lacks
+090_function_search_path_immutable.sql | alters users_set_promotion_applied_until() which comes from 053
+108_rls_audit_gap_tables.sql | trigger body references users.promotion_applied_until from 053
+118_drop_dead_jobs_columns.sql | references jobs.dedupe_key, a column prod has but no migration creates
+132_admin_review_actions.sql | uses public.is_admin(), defined later by 139
+134_hotfix_add_company_id_to_views.sql | references jobs.dedupe_key, a column prod has but no migration creates
+156_institutions_skills_pipeline.sql | placement_outcomes pre-exists in prod with institution_id; replay lacks it
+157_apprenticeship_placement_indexes.sql | needs public.cohorts, created by a file not in the chain
+167_consolidate_placement_outcomes.sql | needs public.institutions, created by a file not in the chain

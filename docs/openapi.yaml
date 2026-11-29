@@ -5457,7 +5457,7 @@ paths:
       summary: Get Growth Insights
       description: Behavioral stats for n8n social content (applications, trending
         jobs, deadlines).
-      operationId: get_growth_insights_api_v1_admin_growth_insights_get
+      operationId: admin_ingest_get_growth_insights
       parameters:
       - name: ADMIN_API_KEY
         in: header
@@ -5562,7 +5562,7 @@ paths:
       - Admin Growth
       summary: Get Growth Insights
       description: Behavior-based market insights for n8n content automation.
-      operationId: get_growth_insights_api_v1_admin_growth_insights_get
+      operationId: admin_growth_get_insights
       parameters:
       - name: ADMIN_API_KEY
         in: header
@@ -11184,6 +11184,13 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SubscriptionTier'
           - type: 'null'
+        segment_value:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Segment Value
+          description: Value for a segment audience (province, active/dormant,
+            daily/weekly); null for all/tier audiences (migration 186).
         recipients_queued:
           type: integer
           title: Recipients Queued
@@ -15900,6 +15907,13 @@ components:
           title: Social Card Url
           description: Public social-cards bucket URL of the rendered branded card;
             served as the job page og:image when present.
+        requires_zaqa:
+          type: boolean
+          title: Requires Zaqa
+          description: True when the posting requires a ZAQA (Zambia Qualifications
+            Authority) certificate; drives the ZAQA required ribbon on cards and
+            detail pages (migration 184).
+          default: false
       type: object
       required:
       - id
@@ -16077,6 +16091,12 @@ components:
             type: string
           type: array
           title: Qualifications Required
+        requires_zaqa:
+          type: boolean
+          title: Requires Zaqa
+          description: True when the posting requires a ZAQA certificate. Set by
+            the extraction LLM and/or a keyword scan at ingest.
+          default: false
         source_platform:
           anyOf:
           - type: string

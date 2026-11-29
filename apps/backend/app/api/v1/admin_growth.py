@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/growth", tags=["Admin Growth"])
 
 
-@router.get("/insights")
+@router.get("/insights", operation_id="admin_growth_get_insights")
 async def get_growth_insights(
     admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
     x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),

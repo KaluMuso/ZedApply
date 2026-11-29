@@ -1,0 +1,3 @@
+comment = 'CI stub of pg_cron: schedules are recorded in cron.job but never run'
+default_version = '1.6'
+relocatable = false

@@ -205,7 +205,7 @@ async def trigger_renewal_reminders(
     return RenewalReminderSendResponse(**stats)
 
 
-@router.get("/growth-insights")
+@router.get("/growth-insights", operation_id="admin_ingest_get_growth_insights")
 async def get_growth_insights(
     admin_api_key: str | None = Header(None, alias="ADMIN_API_KEY"),
     x_admin_api_key: str | None = Header(None, alias="X-ADMIN-API-KEY"),
