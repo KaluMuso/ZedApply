@@ -116,6 +116,17 @@ function parseProblemBody(
 
 let _refreshPromise: Promise<AuthTokens> | null = null;
 
+/** Default ceiling for a single API call. Without it a hung backend leaves pages on skeletons forever. */
+const API_DEFAULT_TIMEOUT_MS = 90_000;
+
+/** fetch() with a timeout, unless the caller supplied its own AbortSignal. */
+function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  if (init.signal || typeof AbortController === "undefined") return fetch(url, init);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_DEFAULT_TIMEOUT_MS);
+  return fetch(url, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 export async function apiFetch<T>(
   path: string,
   options: FetchOptions = {}
@@ -131,13 +142,13 @@ export async function apiFetch<T>(
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetchWithTimeout(`${API_BASE}${path}`, {
       ...fetchOptions,
       headers,
       body: prepareRequestBody(body),
     });
   } catch (err) {
-    if (err instanceof TypeError) {
+    if (err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError" && !fetchOptions.signal)) {
       reportApi5xxToSentry(0, path, {
         detail: "network_error",
         message: err.message,
@@ -166,7 +177,7 @@ export async function apiFetch<T>(
             }
           }
           headers["Authorization"] = `Bearer ${newTokens.access_token}`;
-          res = await fetch(`${API_BASE}${path}`, {
+          res = await fetchWithTimeout(`${API_BASE}${path}`, {
             ...fetchOptions,
             headers,
             body: prepareRequestBody(body),
