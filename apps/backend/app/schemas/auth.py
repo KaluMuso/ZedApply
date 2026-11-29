@@ -60,6 +60,16 @@ class OTPRequestResponse(BaseModel):
     message: str
     tier: str | None = None
     default_channel: str | None = None
+    delivered_channels: list[str] | None = Field(
+        None, description="Channels the code was actually delivered on (email, whatsapp)."
+    )
+    destinations: dict[str, str] | None = Field(
+        None,
+        description="Masked destination per delivered channel, e.g. p*****a@gmail.com.",
+    )
+    fallback_used: bool = Field(
+        False, description="True when the requested channel failed and another was used."
+    )
 
 class LoginChallengeResponse(BaseModel):
     needs_otp: bool = True

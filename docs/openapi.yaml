@@ -17357,6 +17357,27 @@ components:
           - type: string
           - type: 'null'
           title: Default Channel
+        delivered_channels:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Delivered Channels
+          description: Channels the code was actually delivered on (email, whatsapp).
+        destinations:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+          title: Destinations
+          description: Masked destination per delivered channel, e.g. p*****a@gmail.com.
+        fallback_used:
+          type: boolean
+          title: Fallback Used
+          description: True when the requested channel failed and another was used.
+          default: false
       type: object
       required:
       - message

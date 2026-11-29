@@ -418,7 +418,7 @@ async def send_payment_confirmation_email(
     <p>Your account is now on the <strong>{label}</strong> plan.</p>
     <p><a href="{settings.app_url}/matches">Go to your dashboard</a></p>
     """
-    return _send(email, f"Zed CV — {label} plan activated", html)
+    return _send(email, f"ZedApply — {label} plan activated", html)
 
 
 async def send_otp_email(email: str, code: str) -> None:
@@ -438,14 +438,14 @@ async def send_otp_email(email: str, code: str) -> None:
         )
     settings = get_settings()
     html = f"""
-    <h2>Your Zed CV verification code</h2>
+    <h2>Your ZedApply verification code</h2>
     <p style="font-size:32px;letter-spacing:8px;font-family:monospace;"><strong>{code}</strong></p>
     <p>This code expires in 5 minutes. If you didn't request it, ignore this email.</p>
     """
     payload: dict[str, object] = {
         "from": settings.resend_from_email,
         "to": [email],
-        "subject": "Your Zed CV verification code",
+        "subject": "Your ZedApply verification code",
         "html": html,
     }
     try:

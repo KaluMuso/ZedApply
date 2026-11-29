@@ -196,6 +196,12 @@ class Settings(BaseSettings):
     # already-issued unverified codes the moment the new build deploys.
     otp_code_length: int = 6
     otp_expire_minutes: int = 5
+    # Default OTP channel per tier (email | whatsapp | both). Owner-tunable via
+    # OTP_DEFAULT_CHANNEL_FREE / OTP_DEFAULT_CHANNEL_PAID without a deploy of code.
+    otp_default_channel_free: str = "email"
+    otp_default_channel_paid: str = "whatsapp"
+    # Max seconds to wait for the WhatsApp OTP leg before falling back.
+    otp_whatsapp_timeout_seconds: float = 30.0
     # Refresh JWT TTL. Bumped/lowered here without touching auth.py.
     refresh_token_expire_days: int = 90
     # Length of a paid subscription cycle in days. Drives DPO + Lenco
@@ -213,7 +219,7 @@ class Settings(BaseSettings):
 
     # Email (Resend) — sender must use a domain verified in Resend (vergeo.company).
     resend_api_key: str = ""
-    resend_from_email: str = "Zed CV <info@vergeo.company>"
+    resend_from_email: str = "ZedApply <info@vergeo.company>"
     # Optional separate sender for ops/admin alert emails (WAHA down, etc.).
     # Empty -> falls back to resend_from_email. Must be a Resend-verified domain.
     admin_alert_from_email: str = ""

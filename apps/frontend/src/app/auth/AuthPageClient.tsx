@@ -20,7 +20,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { ChevronMotif } from "@/components/ui/ChevronMotif";
 import { LoginPage } from "@/components/auth/LoginPage";
-import { OtpPage } from "@/components/auth/OtpPage";
+import { OtpPage, describeDelivery } from "@/components/auth/OtpPage";
 
 const phoneSchema = z
   .string()
@@ -46,6 +46,7 @@ export default function AuthPageClient() {
   const [otpChannel, setOtpChannel] = useState<OtpChannel>("email");
   const [userTier, setUserTier] = useState<string | null>(null);
   const [trustedLogin, setTrustedLogin] = useState(false);
+  const [deliveryNotice, setDeliveryNotice] = useState("");
 
   const fullPhone = `+260${phoneDigits.replace(/\s/g, "")}`;
   const isFreeTier =
@@ -162,6 +163,7 @@ export default function AuthPageClient() {
       if (otpResp.default_channel === "email" || otpResp.default_channel === "whatsapp") {
         setOtpChannel(otpResp.default_channel);
       }
+      setDeliveryNotice(describeDelivery(otpResp));
       setStep("otp");
       setOtpCode("");
     } catch (err) {
@@ -176,7 +178,8 @@ export default function AuthPageClient() {
     setError("");
     setLoading(true);
     try {
-      await auth.requestOTP(fullPhone, otpChannel, fullName.trim(), email.trim() || undefined);
+      const resent = await auth.requestOTP(fullPhone, otpChannel, fullName.trim(), email.trim() || undefined);
+      setDeliveryNotice(describeDelivery(resent));
       setResendIn(30);
       setOtpCode("");
     } catch (err) {
@@ -356,6 +359,7 @@ export default function AuthPageClient() {
               email={email}
               otpCode={otpCode}
               otpChannel={otpChannel}
+              deliveryNotice={deliveryNotice}
               loading={loading}
               error={error}
               resendIn={resendIn}

@@ -8,10 +8,14 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from app.core.config import Settings
-from app.services.email import send_otp_email
-from app.services.email_delivery import EmailDeliveryError
-from app.services.whatsapp import ensure_session_started, send_whatsapp_otp
+from app.core.config import Settings, get_settings
+from app.services.otp_delivery import (  # noqa: F401  (re-exported)
+    OTPDeliveryError,
+    OTPDeliveryResult,
+    mask_email,
+    mask_phone,
+    send_otp,
+)
 
 log = logging.getLogger(__name__)
 
@@ -48,10 +52,18 @@ def requires_otp_for_action(action: str | None) -> bool:
 
 
 def default_otp_channel_for_tier(tier: str | None) -> str:
-    """Free tier defaults to email; paid tiers default to WhatsApp."""
+    """Owner-configurable default (OTP_DEFAULT_CHANNEL_FREE / _PAID).
+
+    Out-of-range values fall back to the historical defaults (free=email,
+    paid=whatsapp) so a typo in env can never break login.
+    """
+    settings = get_settings()
     if tier and tier in PAID_TIERS:
-        return "whatsapp"
-    return "email"
+        value, fallback = settings.otp_default_channel_paid, "whatsapp"
+    else:
+        value, fallback = settings.otp_default_channel_free, "email"
+    value = (value or "").strip().lower()
+    return value if value in OTP_CHANNELS else fallback
 
 
 def resolve_otp_channel(
@@ -72,38 +84,6 @@ def resolve_otp_channel(
 
 def generate_otp_code(settings: Settings) -> str:
     return "".join(str(secrets.randbelow(10)) for _ in range(settings.otp_code_length))
-
-
-async def send_otp(
-    *,
-    phone: str,
-    code: str,
-    channel: str,
-    email: str | None,
-) -> None:
-    """Dispatch OTP via Resend (email) or WAHA (whatsapp)."""
-    if channel == "email":
-        if not email:
-            raise ValueError("Email required for email OTP channel")
-        await send_otp_email(email, code)
-        return
-
-    if channel in ("whatsapp", "both"):
-        session_ok = await ensure_session_started("default", timeout_seconds=20)
-        if not session_ok:
-            raise RuntimeError("WAHA session not WORKING")
-        await send_whatsapp_otp(phone, code)
-        if channel == "both" and email:
-            try:
-                await send_otp_email(email, code)
-            except EmailDeliveryError:
-                log.warning(
-                    "Email leg of both-channel OTP failed for %s; WhatsApp sent",
-                    phone,
-                )
-        return
-
-    raise ValueError(f"Unknown OTP channel: {channel}")
 
 
 def is_device_trusted(
@@ -193,3 +173,25 @@ def otp_delivery_message(channel: str) -> str:
     if channel == "both":
         return "OTP sent to your email and WhatsApp"
     return "OTP sent to your WhatsApp"
+
+
+def otp_result_message(
+    result: OTPDeliveryResult, *, phone: str, email: str | None
+) -> str:
+    """Tell the user where the code actually went (masked destinations)."""
+    masked = result.masked_destinations(phone, email)
+    parts = []
+    if "email" in result.delivered:
+        parts.append(f"your email ({masked['email']})" if "email" in masked else "your email")
+    if "whatsapp" in result.delivered:
+        parts.append(
+            f"your WhatsApp ({masked['whatsapp']})" if "whatsapp" in masked else "your WhatsApp"
+        )
+    where = " and ".join(parts)
+    if result.fallback_used:
+        failed = "WhatsApp" if "whatsapp" in result.failed else "Email"
+        return f"{failed} is unavailable right now, so OTP sent to {where} instead"
+    if len(result.delivered) == 1 and result.requested == "both":
+        other = "WhatsApp" if result.delivered[0] == "email" else "Email"
+        return f"OTP sent to {where} ({other} delivery failed)"
+    return f"OTP sent to {where}"

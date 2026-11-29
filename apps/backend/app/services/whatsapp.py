@@ -39,7 +39,7 @@ async def send_whatsapp_message(
 async def send_whatsapp_otp(phone: str, code: str) -> dict:
     return await send_whatsapp_message(
         phone,
-        f"*Zed CV* - Your verification code\n\nYour OTP code is: *{code}*\n\n"
+        f"*ZedApply* - Your verification code\n\nYour OTP code is: *{code}*\n\n"
         f"This code expires in 5 minutes.\nDo not share this code with anyone.",
         message_type="otp",
         priority=100,
@@ -131,7 +131,7 @@ async def send_match_digest(phone: str, matches: list[dict]) -> dict:
             "No new job matches today. We'll keep looking! Update your CV for better results.",
             message_type="digest_empty",
         )
-    lines = ["*Zed CV* - Your Daily Job Matches\n"]
+    lines = ["*ZedApply* - Your Daily Job Matches\n"]
     for i, m in enumerate(matches[:5], 1):
         lines.append(f"{i}. *{m.get('title', 'Unknown')}* at {m.get('company', 'Unknown')}")
         lines.append(f"   Match: {round(m.get('score', 0))}%")
@@ -177,17 +177,19 @@ async def ensure_session_started(
     headers = {"X-Api-Key": settings.waha_api_key}
     deadline = asyncio.get_event_loop().time() + timeout_seconds
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    session_status: str | None = None
+    async with httpx.AsyncClient(timeout=min(10.0, float(timeout_seconds))) as client:
         # 1. Fast path: session already WORKING.
         try:
             r = await client.get(f"{settings.waha_api_url}/api/sessions", headers=headers)
             if r.status_code == 200:
                 sessions = r.json()
-                if isinstance(sessions, list) and any(
-                    s.get("name") == session_name and s.get("status") == "WORKING"
-                    for s in sessions
-                ):
-                    return True
+                if isinstance(sessions, list):
+                    for s in sessions:
+                        if s.get("name") == session_name:
+                            session_status = s.get("status")
+                    if session_status == "WORKING":
+                        return True
         except Exception as e:
             # WAHA unreachable. Backend startup shouldn't block on this —
             # OTP requests will surface the failure with a clean 503 (auth.py
@@ -195,10 +197,31 @@ async def ensure_session_started(
             logger.warning("ensure_session_started: WAHA unreachable: %s", e)
             return False
 
+        # 1b. FAILED/STOPPED: one automatic restart before the generic start.
+        started_ok = False
+        if session_status in ("FAILED", "STOPPED"):
+            logger.warning(
+                "ensure_session_started: session %r is %s; attempting automatic restart",
+                session_name, session_status,
+            )
+            try:
+                r = await client.post(
+                    f"{settings.waha_api_url}/api/sessions/{session_name}/restart",
+                    headers=headers,
+                )
+                started_ok = r.status_code < 400
+                logger.info(
+                    "ensure_session_started: restart %r -> %s %s",
+                    session_name, r.status_code, r.text[:200],
+                )
+            except Exception as e:
+                logger.warning("ensure_session_started: restart failed: %s", e)
+
         # 2. Try to start the session. Two endpoint shapes have shipped across
         #    WAHA versions — try both, accept the first that returns < 400.
-        started_ok = False
-        for path in (f"/api/sessions/{session_name}/start", "/api/sessions/start"):
+        for path in () if started_ok else (
+            f"/api/sessions/{session_name}/start", "/api/sessions/start"
+        ):
             try:
                 r = await client.post(
                     f"{settings.waha_api_url}{path}",
