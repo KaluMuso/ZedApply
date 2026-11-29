@@ -129,3 +129,14 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 Safe to roll back before the campaign scripts run with `--apply`:
 `DROP TABLE public.campaign_sends; DROP TABLE public.plan_grants; ALTER TABLE public.users DROP COLUMN match_quota_window_start; ALTER TABLE public.subscriptions DROP COLUMN grant_campaign;`
 and re-run the `downgrade_expired_subscriptions()` body from 053. After a campaign ran, `plan_grants` holds every prior value; keep it.
+
+### 198_non_job_free_programmes_any_type.sql (hide free courses labelled internship, 2026-11-29)
+
+- **Effect:** `public.is_non_job_title` only (same signature). Strong course titles
+  (free ... programme/course/training, "... 101", skills/short/online programme,
+  webinar, bootcamp, workshop, masterclass, scholarship, bursary, open day) are
+  non-jobs for every employment_type, including internship/apprenticeship/
+  industrial_attachment. Other patterns still skip those types. `match_jobs_for_user`
+  is unchanged.
+- **Rollback:** re-run the `CREATE OR REPLACE FUNCTION public.is_non_job_title`
+  block from `188_match_skills_text_fallback_non_job_exclusion.sql`. No data changes.

@@ -2,16 +2,18 @@
 
 Scrapers occasionally ingest "Consulting 101: Free 3-Month Skills Programme"
 style postings. They are not vacancies and must not be matched to users.
-The same pattern is mirrored in SQL (migration 188, ``public.is_non_job_title``)
+The same pattern is mirrored in SQL (migrations 188/198, ``public.is_non_job_title``)
 so the RPC and the API feed agree. Internships / apprenticeships that carry an
-explicit employment_type are kept: the user opted into those job types.
+explicit employment_type are kept unless the title is clearly a free course /
+programme (migration 198): "Consulting 101: Free 3-Month Skills Programme" is
+hidden even when labelled internship, while "Graduate Trainee - Finance" stays.
 """
 from __future__ import annotations
 
 import re
 from typing import Any, Optional
 
-# Keep in sync with public.is_non_job_title() in migration 188.
+# Keep in sync with public.is_non_job_title() in migration 198.
 NON_JOB_TITLE_PATTERN = (
     r"(^|[^a-z])("
     r"free\s+(\d+[\s-]*(month|week|day)s?\s+)?(online\s+)?"
@@ -25,7 +27,22 @@ NON_JOB_TITLE_PATTERN = (
 )
 _NON_JOB_RE = re.compile(NON_JOB_TITLE_PATTERN, re.IGNORECASE)
 
-# Job types a user may explicitly opt into; never treated as non-jobs.
+# Strong course signals: apply to EVERY employment_type (migration 198).
+STRONG_NON_JOB_TITLE_PATTERN = (
+    r"(^|[^a-z0-9])("
+    r"free\s+(\d+[\s-]*(month|week|day)s?\s+)?(online\s+)?"
+    r"(skills?\s+)?(programme|program|course|training|workshop|webinar|bootcamp)"
+    r"|(skills?|short|online|certificate|certification)\s+(programme|program|course)s?"
+    r"|\d+[\s-]*(month|week|day)s?\s+(skills?|training)\s+(programme|program|course)"
+    r"|101"
+    r"|webinar|masterclass|bootcamp|workshop"
+    r"|scholarship|bursary"
+    r"|enrol(l)?ment\s+open|course\s+registration|open\s+day"
+    r")([^a-z0-9]|$)"
+)
+_STRONG_RE = re.compile(STRONG_NON_JOB_TITLE_PATTERN, re.IGNORECASE)
+
+# Job types a user may explicitly opt into; only the strong pattern applies.
 _OPTED_IN_TYPES = {"internship", "apprenticeship", "industrial_attachment"}
 
 
@@ -35,6 +52,8 @@ def is_non_job_listing(
     """True when the title looks like a course/training/webinar/scholarship."""
     if not title:
         return False
+    if _STRONG_RE.search(title):
+        return True
     if (employment_type or "").strip().lower() in _OPTED_IN_TYPES:
         return False
     return bool(_NON_JOB_RE.search(title))

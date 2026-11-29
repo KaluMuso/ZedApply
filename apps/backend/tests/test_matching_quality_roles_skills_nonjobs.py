@@ -88,7 +88,7 @@ def test_real_jobs_not_flagged(title):
 
 
 def test_internship_type_opt_in_not_excluded():
-    assert not is_non_job_listing("Graduate Skills Programme", "internship")
+    assert not is_non_job_listing("Graduate Trainee - Finance", "internship")
     assert job_row_is_non_job({"title": "Free Skills Programme", "employment_type": "full_time"})
     assert not job_row_is_non_job(None)
 
