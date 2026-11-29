@@ -4,6 +4,23 @@ on:
   pull_request:
     paths:
       - 'infra/supabase/migrations/**'
+      - 'infra/supabase/ci/**'
+      - 'scripts/ci_apply_migrations.sh'
+      - '.github/workflows/migration-guard.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'infra/supabase/migrations/**'
+      - 'infra/supabase/ci/**'
+      - 'scripts/ci_apply_migrations.sh'
+      - '.github/workflows/migration-guard.yml'
+
+concurrency:
+  group: migration-guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   prefix-collision-check:
@@ -20,30 +37,46 @@ jobs:
           # previous touched-prefix-only check could miss.
           bash scripts/check_migration_collisions.sh
 
-  dry-run-against-staging:
+  # Replays every migration on a throwaway Postgres (pgvector) so a broken or
+  # mis-ordered migration fails the PR instead of failing in production.
+  # No Supabase project or secrets needed. See docs/MIGRATIONS_CI.md.
+  apply-migrations-on-disposable-postgres:
     runs-on: ubuntu-latest
-    if: github.event.pull_request.base.ref == 'master'
+    timeout-minutes: 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - name: Dry-run migrations against staging
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
-          STAGING_PROJECT_REF: jorakuofeublgrjceuor
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::warning::STAGING_SUPABASE_ACCESS_TOKEN not set — skipping dry-run"
-            exit 0
-          fi
-          supabase link --project-ref $STAGING_PROJECT_REF || {
-            echo "::warning::Supabase link failed (likely due to invalid credentials or lack of project privileges) — skipping dry-run"
-            exit 0
-          }
-          supabase db push --dry-run || {
-            echo "::error::Migrations failed dry-run on staging"
-            exit 1
-          }
 
+      - name: Start disposable Postgres 17 + pgvector
+        run: |
+          docker run -d --name pgci -e POSTGRES_PASSWORD=postgres \
+            -p 5432:5432 pgvector/pgvector:pg17
+          # Stand-in for pg_cron (not in this image): records cron.schedule()
+          # calls so migrations that schedule jobs still run end to end.
+          ext=/usr/share/postgresql/17/extension
+          docker cp infra/supabase/ci/pg_cron_stub/pg_cron.control "pgci:$ext/pg_cron.control"
+          docker cp infra/supabase/ci/pg_cron_stub/pg_cron--1.6.sql "pgci:$ext/pg_cron--1.6.sql"
+
+      - name: Wait for Postgres
+        run: |
+          for i in $(seq 1 30); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U postgres >/dev/null 2>&1 \
+               && psql -X -tAc 'select 1' >/dev/null 2>&1; then
+              echo "Postgres is ready"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs pgci | tail -n 30
+          echo "::error::Postgres did not become ready"; exit 1
+
+      - name: Apply all migrations in filename order + smoke test
+        run: bash scripts/ci_apply_migrations.sh
+
+      - name: Postgres logs (on failure)
+        if: failure()
+        run: docker logs pgci | tail -n 60
