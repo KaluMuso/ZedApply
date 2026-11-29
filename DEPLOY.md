@@ -297,6 +297,22 @@ UPDATE users SET role = 'superadmin' WHERE phone = '+260XXXXXXXXX';
 
 Use this after every merge to `master` that touches the backend (including **pywebpush** / Web Push, **WeasyPrint** PDF libs in the Dockerfile, **Lenco** webhook fixes, or any `apps/backend/.env` change).
 
+### Recommended: pull a prebuilt image (no build on the server)
+
+Since the repo went public, GitHub Actions builds a multi-arch (amd64 + arm64) backend
+image on every merge to `master` and publishes it to `ghcr.io/kalumuso/zedapply-backend`.
+Once the compose service is switched to that image (one-time setup), deploy and roll back with:
+
+```bash
+cd ~/zedcv && git pull origin master        # only to get the latest scripts/
+~/zedcv/scripts/deploy/deploy_backend.sh    # pull, smoke test, recreate, auto-rollback
+~/zedcv/scripts/deploy/rollback_backend.sh  # manual rollback
+```
+
+Full guide (including branch protection): **[docs/DEPLOY_PIPELINE.md](docs/DEPLOY_PIPELINE.md)**.
+The manual build-on-server method below still works as a fallback (only if the compose
+service still has a `build:` section).
+
 **Layout on the live box:**
 
 | Path | Role |
