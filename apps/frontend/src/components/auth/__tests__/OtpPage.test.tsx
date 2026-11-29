@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { OtpPage } from "../OtpPage";
+import { OtpPage, describeDelivery } from "../OtpPage";
 
 function OtpPageHarness(
   props: Omit<React.ComponentProps<typeof OtpPage>, "otpCode" | "onOtpChange">,
@@ -108,5 +108,27 @@ describe("OtpPage", () => {
   it("shows verification error from parent", () => {
     render(<OtpPage {...baseProps} error="Invalid or expired code" />);
     expect(screen.getByText(/invalid or expired code/i)).toBeInTheDocument();
+  });
+
+  it("shows the server-reported masked destination", () => {
+    render(
+      <OtpPageHarness {...baseProps} deliveryNotice="Code sent to your email p*****a@gmail.com." />,
+    );
+    expect(screen.getByText(/p\*{5}a@gmail\.com/)).toBeInTheDocument();
+    expect(screen.queryByText(/user@example\.com/)).not.toBeInTheDocument();
+  });
+
+  it("describeDelivery handles normal, fallback and legacy responses", () => {
+    expect(
+      describeDelivery({ message: "x", destinations: { email: "p*****a@gmail.com" } }),
+    ).toBe("Code sent to your email p*****a@gmail.com.");
+    expect(
+      describeDelivery({
+        message: "x",
+        destinations: { email: "p*****a@gmail.com" },
+        fallback_used: true,
+      }),
+    ).toContain("so the code was sent to your email p*****a@gmail.com");
+    expect(describeDelivery({ message: "OTP sent" })).toBe("");
   });
 });

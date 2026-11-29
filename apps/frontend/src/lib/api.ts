@@ -227,6 +227,11 @@ export interface OTPResponse {
   message: string;
   tier?: string | null;
   default_channel?: "email" | "whatsapp" | "both" | null;
+  /** Channels the code actually went to (may differ from the one requested). */
+  delivered_channels?: Array<"email" | "whatsapp"> | null;
+  /** Masked destinations, e.g. { email: "p*****a@gmail.com" }. */
+  destinations?: Partial<Record<"email" | "whatsapp", string>> | null;
+  fallback_used?: boolean;
 }
 
 export interface AuthTokens {

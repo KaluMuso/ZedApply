@@ -4,13 +4,28 @@ import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/button";
 import { OtpField } from "@/components/shared/OtpField";
 import { StepProgress } from "@/components/shared/StepProgress";
-import type { OtpChannel } from "@/lib/api";
+import type { OTPResponse, OtpChannel } from "@/lib/api";
+
+/** Human line for where the code actually went (destinations are masked by the API). */
+export function describeDelivery(resp: OTPResponse): string {
+  const dest = resp.destinations ?? {};
+  const parts: string[] = [];
+  if (dest.email) parts.push(`your email ${dest.email}`);
+  if (dest.whatsapp) parts.push(`your WhatsApp ${dest.whatsapp}`);
+  if (parts.length === 0) return "";
+  const where = parts.join(" and ");
+  return resp.fallback_used
+    ? `We couldn't reach your first choice, so the code was sent to ${where}.`
+    : `Code sent to ${where}.`;
+}
 
 export interface OtpPageProps {
   phoneDigits: string;
   email: string;
   otpCode: string;
   otpChannel: OtpChannel;
+  /** Server-reported delivery line; overrides the default "Sent to…" text. */
+  deliveryNotice?: string;
   loading: boolean;
   error: string;
   resendIn: number;
@@ -26,6 +41,7 @@ export function OtpPage({
   email,
   otpCode,
   otpChannel,
+  deliveryNotice,
   loading,
   error,
   resendIn,
@@ -58,7 +74,9 @@ export function OtpPage({
         Enter the code
       </h2>
       <p className="text-sm mb-6 sm:mb-8 leading-relaxed" style={{ color: "var(--muted)" }}>
-        {otpChannel === "email" ? (
+        {deliveryNotice ? (
+          deliveryNotice
+        ) : otpChannel === "email" ? (
           <>
             Sent to <span style={{ color: "var(--ink)" }}>{email.trim()}</span> by email.
           </>

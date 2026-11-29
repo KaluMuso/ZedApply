@@ -33,6 +33,9 @@ from app.services.otp import (
     is_device_trusted,
     lookup_user_auth_context,
     otp_delivery_message,
+    otp_result_message,
+    OTPDeliveryError,
+    OTPDeliveryResult,
     register_trusted_device,
     resolve_otp_channel,
     send_otp,
@@ -272,43 +275,72 @@ async def request_otp(
     }).execute()
 
     try:
-        await send_otp(phone=body.phone, code=code, channel=channel, email=email)
-    except EmailDeliveryError as exc:
-        log.error(
-            "Email OTP delivery failed for %s: code=%s %s",
-            body.phone,
-            exc.code,
-            exc.log_message,
+        result = await send_otp(
+            phone=body.phone, code=code, channel=channel, email=email
         )
-        raise ProblemHTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            code=exc.code,
-            user_message=(
-                "Email delivery is temporarily unavailable — please try WhatsApp instead."
-            ),
-        ) from exc
     except Exception as exc:
-        log.error("OTP delivery failed for %s via %s: %s", body.phone, channel, exc)
-        if channel in ("whatsapp", "both"):
-            raise ProblemHTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                code="whatsapp_delivery_unavailable",
-                user_message=(
-                    "WhatsApp delivery is temporarily unavailable. "
-                    "Please try again in a minute or use email OTP."
-                ),
-            ) from exc
-        raise ProblemHTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            code="otp_delivery_unavailable",
-            user_message="OTP delivery is temporarily unavailable. Please try again.",
-        ) from exc
+        # Nothing was delivered: free the cooldown so the user can retry now.
+        _discard_otp_row(supabase, body.phone, code_hash)
+        raise _delivery_problem(body.phone, channel, exc) from exc
 
     default_ch = default_otp_channel_for_tier(tier)
+    if isinstance(result, OTPDeliveryResult):
+        return OTPRequestResponse(
+            message=otp_result_message(result, phone=body.phone, email=email),
+            tier=tier,
+            default_channel=default_ch,
+            delivered_channels=result.delivered,
+            destinations=result.masked_destinations(body.phone, email),
+            fallback_used=result.fallback_used,
+        )
     return OTPRequestResponse(
         message=otp_delivery_message(channel),
         tier=tier,
         default_channel=default_ch,
+    )
+
+
+def _discard_otp_row(supabase, phone: str, code_hash: str) -> None:
+    """Best-effort delete of an undeliverable OTP so the 60s cooldown is not burned."""
+    try:
+        supabase.table("otp_codes").delete().eq("phone", phone).eq(
+            "code", code_hash
+        ).execute()
+    except Exception:
+        log.exception("Failed to discard undelivered OTP row for %s", phone)
+
+
+def _delivery_problem(phone: str, channel: str, exc: Exception) -> ProblemHTTPException:
+    failures = exc.failures if isinstance(exc, OTPDeliveryError) else {channel: exc}
+    email_exc = next(
+        (e for e in failures.values() if isinstance(e, EmailDeliveryError)), None
+    )
+    log.error("OTP delivery failed for %s via %s: %s", phone, channel, exc)
+    if email_exc is not None:
+        log.error("Email OTP failure code=%s %s", email_exc.code, email_exc.log_message)
+        return ProblemHTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            code=email_exc.code,
+            user_message=(
+                "Email delivery is temporarily unavailable — please try WhatsApp instead."
+                if "whatsapp" not in failures
+                else "We couldn't deliver your code by email or WhatsApp. "
+                "Please try again in a minute."
+            ),
+        )
+    if "whatsapp" in failures or channel in ("whatsapp", "both"):
+        return ProblemHTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="whatsapp_delivery_unavailable",
+            user_message=(
+                "WhatsApp delivery is temporarily unavailable. "
+                "Please try again in a minute or use email OTP."
+            ),
+        )
+    return ProblemHTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        code="otp_delivery_unavailable",
+        user_message="OTP delivery is temporarily unavailable. Please try again.",
     )
 
 
