@@ -124,3 +124,14 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
   (apply on the LinkedIn / GoZambiaJobs listing page itself).
 - **Rollback:** first `UPDATE jobs SET apply_source = 'source_fallback' WHERE
   apply_source = 'listing_page'`, then re-run `190_jobs_apply_source_widen.sql`.
+
+### 198_non_job_free_programmes_any_type.sql (hide free courses labelled internship, 2026-11-29)
+
+- **Effect:** `public.is_non_job_title` only (same signature). Strong course titles
+  (free ... programme/course/training, "... 101", skills/short/online programme,
+  webinar, bootcamp, workshop, masterclass, scholarship, bursary, open day) are
+  non-jobs for every employment_type, including internship/apprenticeship/
+  industrial_attachment. Other patterns still skip those types. `match_jobs_for_user`
+  is unchanged.
+- **Rollback:** re-run the `CREATE OR REPLACE FUNCTION public.is_non_job_title`
+  block from `188_match_skills_text_fallback_non_job_exclusion.sql`. No data changes.

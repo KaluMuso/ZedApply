@@ -13,6 +13,7 @@ import {
   type UserProfile,
 } from "@/lib/api";
 import { computeProfileCompleteness } from "@/lib/profileCompleteness";
+import { getPlanDisplay } from "./planDisplay";
 import { ProfileCompletenessChecklist } from "./ProfileCompletenessChecklist";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/ui/Icon";
@@ -52,13 +53,6 @@ const SLUG_FROM_TAB: Record<Tab, string> = {
   preferences: "preferences",
   analysis: "cv-analysis",
   generator: "cv-generator",
-};
-
-const TIER_LABELS: Record<string, string> = {
-  free: "Free",
-  starter: "Starter (K125/mo)",
-  professional: "Professional (K250/mo)",
-  super_standard: "Super Standard (K500/mo)",
 };
 
 function formatWelcomeEnd(iso: string | null | undefined): string {
@@ -249,6 +243,7 @@ export default function ProfilePageClient() {
   // payloads missing `skills` entirely, which crashed the page with
   // "Cannot read properties of undefined (reading 'length')". Treat absent
   // skills as empty so the page renders gracefully.
+  const planDisplay = getPlanDisplay(profileData.subscription_tier, subscriptionData);
   const skillsList = profileData.skills ?? [];
   const completenessResult = computeProfileCompleteness({
     profile: profileData,
@@ -293,12 +288,39 @@ export default function ProfilePageClient() {
                 {profileData.phone}
               </p>
               <div className="flex items-center gap-2 mt-2">
-                <span className="tag tag-green">
-                  <Icon name="check" size={10} /> Verified
-                </span>
-                <span className="tag tag-copper">
-                  {TIER_LABELS[profileData.subscription_tier] || profileData.subscription_tier}
-                </span>
+                {/* Phone-OTP sign-in means the number is verified. Colours follow the
+                    header text (theme-aware): tag-green was green-on-green in dark
+                    mode, which rendered as an empty pill. */}
+                {profileData.phone ? (
+                  <span
+                    className="tag"
+                    style={{
+                      color: "var(--green-50)",
+                      background: "color-mix(in srgb, var(--green-50) 16%, transparent)",
+                      borderColor: "color-mix(in srgb, var(--green-50) 35%, transparent)",
+                    }}
+                  >
+                    <Icon name="check" size={10} /> Verified
+                  </span>
+                ) : null}
+                {planDisplay.label ? (
+                  <span
+                    className={planDisplay.expired ? "tag" : "tag tag-copper"}
+                    style={planDisplay.expired ? { color: "var(--muted)", opacity: 0.85 } : undefined}
+                    data-testid="tier-badge"
+                  >
+                    {planDisplay.label}
+                  </span>
+                ) : null}
+                {planDisplay.showRenew ? (
+                  <Link
+                    href="/settings/billing"
+                    className="text-xs underline"
+                    style={{ color: "var(--green-50)" }}
+                  >
+                    Renew
+                  </Link>
+                ) : null}
               </div>
             </div>
           </div>
@@ -393,9 +415,21 @@ export default function ProfilePageClient() {
         <div className="space-y-6">
           <div className="card p-6">
             <div className="eyebrow mb-3">Plan &amp; settings</div>
-            <div className="font-display text-xl mb-2 text-foreground">
-              {TIER_LABELS[profileData.subscription_tier] || profileData.subscription_tier}
+            <div
+              className="font-display text-xl mb-2 text-foreground"
+              style={planDisplay.expired ? { color: "var(--muted)" } : undefined}
+              data-testid="plan-card-label"
+            >
+              {planDisplay.label}
             </div>
+            {planDisplay.expired && (
+              <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+                Your plan has expired.{" "}
+                <Link href="/settings/billing" className="underline">
+                  Renew
+                </Link>
+              </p>
+            )}
             {subscriptionData && profileData.subscription_tier === "free" && (
               <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
                 {subscriptionData.matches_used}/{subscriptionData.matches_limit} matches used
