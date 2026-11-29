@@ -168,3 +168,15 @@ def test_draft_doc_matches_code_copy():
     doc = (Path(__file__).parents[3] / "docs/campaigns/black_friday_2026.md").read_text()
     assert whatsapp_text("{name}", KIND_TRIAL) in doc
     assert email_content("x", KIND_TRIAL)[0] in doc
+
+
+def test_announce_spacing_clears_master_pacing_gap_and_is_not_bypassed():
+    """Master's 1:1 pacing defers sends closer than whatsapp_send_min_gap_seconds (default 20 s).
+    Our own 25 s spacing must clear that default so the dispatcher never re-paces announcements,
+    and the announcement type must not be a pacing bypass (so the daily cap still applies)."""
+    from app.core.config import Settings
+    from app.services.notification_queue.pacing import is_pacing_bypass
+
+    default_gap = Settings(supabase_url="x", supabase_key="x", gemini_api_key="x", jwt_secret="x").whatsapp_send_min_gap_seconds
+    assert ann.MIN_GAP_SECONDS >= default_gap
+    assert not is_pacing_bypass("campaign_black_friday")

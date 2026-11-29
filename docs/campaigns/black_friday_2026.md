@@ -7,7 +7,7 @@ Status: DRAFT. Nothing has been sent and no account has been changed. Owner appr
    Professional (from `tier_config` / `tier_gating.py`): 125 matches a month (Free: 3), AI cover letters, tailored CV per match.
 2. PAID users: keep their plan, +30 days added to the current paid period.
 3. Match quotas reset (fresh monthly allowance). Nothing is deleted: CVs, saved jobs, applications and matches stay.
-4. One personal WhatsApp per user, about 25 to 30 seconds apart, plus one email only to users whose email notifications are on when it is sent.
+4. One personal WhatsApp per user, about 25 to 30 seconds apart, plus one email only to users whose email notifications are on when it is sent. Master's 1:1 pacing also applies (20 s minimum gap, 200 sends a day). Sends beyond the day's cap roll over to the next morning digest window.
 
 ## WhatsApp: FREE users (max 500 characters)
 ```
@@ -48,7 +48,8 @@ Subject: We added 30 days to your ZedApply {plan} plan
 Thank you for being a paying ZedApply member. For Black Friday weekend we have added 30 days to your {plan} plan at no cost. It now runs until {new end date}. We have also reset your monthly match count so you start with a fresh allowance. There is nothing you need to do. Same footer as above.
 
 ## Opt-out
-- WhatsApp: users reply STOP. This is NOT automated in the app: the owner must handle STOP replies by setting the user's alerts off (Settings > Notifications, or `users.alert_frequency='muted'` / `whatsapp_alerts=false`).
+- WhatsApp: a reply of STOP (or UNSUBSCRIBE / STOP ALL) is handled automatically on master (`handle_whatsapp_keyword` in `app/services/unsubscribe.py`, called from the WAHA webhook). It sets `users.whatsapp_alerts=false`, appends a `consent_log` row, and sends a one-line confirmation. START or RESUME turns alerts back on. The owner does not need to act on STOP replies.
+- Known gap (owner decision): the notification queue dispatcher does not re-check `whatsapp_alerts` when it sends a row. A user who replies STOP after their Black Friday WhatsApp is queued but before it is dispatched will still receive that one message. Before `--apply`, and again after the queue has drained, check replies received during the send window. Closing the gap means adding a send-time opt-out check for `campaign_*` message types in `notification_queue/processor.py`; that change is not part of this PR.
 - Email: unsubscribe line points to Settings > Notifications (`email_notifications_enabled`).
 - Already muted users (`alert_frequency='muted'`), users with WhatsApp alerts off, unverified or malformed numbers are never messaged.
 
