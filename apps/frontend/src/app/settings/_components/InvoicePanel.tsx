@@ -36,9 +36,30 @@ function formatPaymentDate(iso: string | null | undefined): string {
   }
 }
 
+const PENDING_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Only real billing events belong in the invoice list: completed (and refunded)
+ * payments, plus checkouts still within 24h that may yet complete. Abandoned
+ * (pending older than 24h) and failed checkouts are hidden.
+ */
+export function visibleInvoiceRows(
+  payments: PaymentHistoryRow[],
+  now: number = Date.now(),
+): PaymentHistoryRow[] {
+  return payments.filter((p) => {
+    if (p.status === "completed" || p.status === "refunded") return true;
+    if (p.status === "pending") {
+      const created = p.created_at ? Date.parse(p.created_at) : NaN;
+      return Number.isFinite(created) && now - created <= PENDING_WINDOW_MS;
+    }
+    return false;
+  });
+}
+
 function statusLabel(status: string): string {
   if (status === "completed") return "Paid";
-  if (status === "pending") return "Pending";
+  if (status === "pending") return "Processing";
   if (status === "failed") return "Failed";
   if (status === "refunded") return "Refunded";
   return status;
@@ -50,7 +71,8 @@ type InvoicePanelProps = {
   onRefresh?: () => void;
 };
 
-export function InvoicePanel({ token, payments, onRefresh }: InvoicePanelProps) {
+export function InvoicePanel({ token, payments: allPayments, onRefresh }: InvoicePanelProps) {
+  const payments = visibleInvoiceRows(allPayments);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [loading, setLoading] = useState(false);

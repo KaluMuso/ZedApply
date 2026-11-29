@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useMounted } from "@/hooks/useMounted";
 
 export type DeadlineTone = "green" | "red" | "grey" | "none";
 
@@ -32,6 +33,10 @@ export function DeadlineBadge({
   closingDate: string | null | undefined;
   className?: string;
 }) {
+  const mounted = useMounted();
+  // "Closes in N days" depends on the current time; render after mount only so
+  // cached/ISR HTML can't disagree with the hydrated client render.
+  if (!mounted) return null;
   const label = deadlineLabel(closingDate);
   const tone = deadlineTone(closingDate);
   if (!label || tone === "none") return null;

@@ -145,7 +145,8 @@ export function BillingSection() {
             </p>
             {sub?.expires_at && tier !== "free" ? (
               <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
-                Billing period ends {formatPaymentDate(sub.expires_at)}
+                {sub.active ? "Billing period ends" : "Plan expired on"}{" "}
+                {formatPaymentDate(sub.expires_at)}
               </p>
             ) : null}
           </div>

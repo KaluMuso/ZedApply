@@ -18,8 +18,11 @@ export function JobDetailClient({ job }: { job: Job }) {
   const router = useRouter();
   const { token } = useAuth();
   const [jobSaved, setJobSaved] = useState(false);
-  const [match, setMatch] = useState<MatchData | null>(() => readMatchHandoff(job.id));
-  const [matchLoading, setMatchLoading] = useState(() => Boolean(token) && !readMatchHandoff(job.id));
+  // Start empty on both server and client: reading sessionStorage in the
+  // initializer made the first client render differ from the server HTML
+  // (hydration error #418). The effect below hydrates the hand-off after mount.
+  const [match, setMatch] = useState<MatchData | null>(null);
+  const [matchLoading, setMatchLoading] = useState(false);
   const [similarMatches, setSimilarMatches] = useState<MatchData[]>([]);
   const [viewerName, setViewerName] = useState<string | null>(null);
   const [subscriptionTier, setSubscriptionTier] = useState<string | null>(null);

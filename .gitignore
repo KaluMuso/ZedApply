@@ -29,3 +29,6 @@ infra/supabase/.temp/
 .claude/settings.local.json
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Supabase CLI local state (project-ref, versions) — never track
+infra/supabase/.temp/

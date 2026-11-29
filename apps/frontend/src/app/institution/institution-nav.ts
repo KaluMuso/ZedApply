@@ -1,7 +1,7 @@
 export const INSTITUTION_NAV = [
   {
     slug: "dashboard",
-    href: "/institution/dashboard",
+    href: "/institutions/dashboard",
     label: "Overview",
     description: "Cohort progress and placement outcomes",
   },

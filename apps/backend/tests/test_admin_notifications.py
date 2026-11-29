@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.services.web_push import PushDeliveryResult
 from tests.conftest import FakeSupabaseQuery
 
 INGEST_HEADERS = {"INGEST_API_KEY": "test-ingest-key"}
@@ -306,9 +307,9 @@ class TestDeliverCampaignInbox:
     @pytest.mark.asyncio
     @patch("app.services.admin_notifications.vapid_configured", return_value=True)
     @patch(
-        "app.services.admin_notifications.send_payload_to_user",
+        "app.services.admin_notifications.deliver_payload_to_user",
         new_callable=AsyncMock,
-        return_value=1,
+        return_value=PushDeliveryResult(sent=1),
     )
     async def test_successful_push_writes_admin_broadcast_inbox_row(
         self, _send, _vapid, fake_supabase
@@ -417,7 +418,7 @@ class TestDeliverCampaignPagination:
     @patch("app.services.admin_notifications._USER_PAGE_SIZE", 2)
     @patch("app.services.admin_notifications.vapid_configured", return_value=True)
     @patch(
-        "app.services.admin_notifications.send_payload_to_user",
+        "app.services.admin_notifications.deliver_payload_to_user",
         new_callable=AsyncMock,
     )
     async def test_drains_all_pages_and_splits_skipped_from_failed(
@@ -453,10 +454,10 @@ class TestDeliverCampaignPagination:
         # user-0/1/2 have a device, user-3 has none (skipped), user-4 errors
         async def send_side_effect(user_id, *a, **kw):
             if user_id == "user-3":
-                return 0
+                return PushDeliveryResult()
             if user_id == "user-4":
                 raise RuntimeError("push exploded")
-            return 1
+            return PushDeliveryResult(sent=1)
 
         mock_send.side_effect = send_side_effect
 

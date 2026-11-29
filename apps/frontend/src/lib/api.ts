@@ -127,7 +127,69 @@ function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
   return fetch(url, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
 }
 
+// ── GET de-duplication ──
+// Several components (Navbar, MobileTabBar, per-card tier gates, page bodies)
+// each fetch /profile and /subscription on mount. Identical concurrent GETs
+// share one network request, and the two "who am I" endpoints are also kept
+// for a few seconds so back-to-back mounts don't refetch. Any write clears it.
+const inflightGets = new Map<string, Promise<unknown>>();
+const recentGets = new Map<string, { at: number; value: unknown }>();
+const SHORT_CACHE_TTL_MS = 5_000;
+const SHORT_CACHE_PATHS = new Set(["/profile", "/subscription"]);
+
+/** Drop all de-dupe state (called after writes, on logout, and in tests). */
+export function clearApiCache(): void {
+  inflightGets.clear();
+  recentGets.clear();
+}
+
+function cloneValue<T>(v: T): T {
+  if (v !== null && typeof v === "object" && typeof structuredClone === "function") {
+    try {
+      return structuredClone(v);
+    } catch {
+      return v;
+    }
+  }
+  return v;
+}
+
 export async function apiFetch<T>(
+  path: string,
+  options: FetchOptions = {}
+): Promise<T> {
+  const method = (options.method || "GET").toUpperCase();
+  if (method !== "GET") {
+    clearApiCache();
+    return apiFetchUncached<T>(path, options);
+  }
+  // Callers with their own AbortSignal opt out (cancellation must stay per-caller).
+  if (options.signal) return apiFetchUncached<T>(path, options);
+
+  const key = `${options.token ?? ""}|${path}`;
+  const now = Date.now();
+  const recent = recentGets.get(key);
+  if (recent && now - recent.at < SHORT_CACHE_TTL_MS) {
+    return cloneValue(recent.value as T);
+  }
+  let pending = inflightGets.get(key) as Promise<T> | undefined;
+  if (!pending) {
+    pending = apiFetchUncached<T>(path, options)
+      .then((value) => {
+        if (SHORT_CACHE_PATHS.has(path.split("?")[0])) {
+          recentGets.set(key, { at: Date.now(), value });
+        }
+        return value;
+      })
+      .finally(() => {
+        inflightGets.delete(key);
+      });
+    inflightGets.set(key, pending);
+  }
+  return pending.then(cloneValue);
+}
+
+async function apiFetchUncached<T>(
   path: string,
   options: FetchOptions = {}
 ): Promise<T> {

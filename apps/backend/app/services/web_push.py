@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
@@ -110,6 +111,115 @@ async def list_user_subscriptions(user_id: str, supabase: Client) -> list[dict[s
     return [row for row in (result.data or []) if isinstance(row, dict)]
 
 
+# Push-service statuses meaning the subscription is permanently gone.
+STALE_SUBSCRIPTION_STATUSES = frozenset({404, 410})
+
+
+@dataclass
+class PushDeliveryResult:
+    """Per-user delivery outcome across all of the user's devices."""
+
+    sent: int = 0
+    stale_removed: int = 0
+    failed: int = 0
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def attempted(self) -> int:
+        return self.sent + self.stale_removed + self.failed
+
+
+def _push_failure_status(exc: WebPushException) -> int | None:
+    # NOTE: requests.Response.__bool__ is `self.ok`, so a 404/410 response is
+    # falsy. `if exc.response` therefore dropped the status for exactly the
+    # errors we need to act on and stale subscriptions were never deleted.
+    response = getattr(exc, "response", None)
+    if response is None:
+        return None
+    return getattr(response, "status_code", None)
+
+
+def _push_failure_body(exc: WebPushException) -> str:
+    response = getattr(exc, "response", None)
+    if response is None:
+        return ""
+    try:
+        return str(getattr(response, "text", "") or "")[:200]
+    except Exception:
+        return ""
+
+
+async def deliver_payload_to_user(
+    user_id: str,
+    payload: dict[str, Any],
+    supabase: Client,
+    *,
+    settings: Settings | None = None,
+) -> PushDeliveryResult:
+    """Send payload to every subscription for a user, with a detailed outcome.
+
+    404/410 from the push service means the browser unsubscribed or the
+    subscription expired: the row is deleted so we stop retrying it.
+    """
+    cfg = settings or get_settings()
+    result = PushDeliveryResult()
+    if not vapid_configured(cfg):
+        logger.debug("web push skipped — VAPID not configured")
+        return result
+
+    subs = await list_user_subscriptions(user_id, supabase)
+    for sub in subs:
+        endpoint = str(sub.get("endpoint") or "")
+        try:
+            send_web_push(sub, payload, settings=cfg)
+            result.sent += 1
+        except WebPushException as exc:
+            status = _push_failure_status(exc)
+            body = _push_failure_body(exc)
+            if status in STALE_SUBSCRIPTION_STATUSES:
+                try:
+                    await delete_subscription_by_endpoint(endpoint, supabase)
+                except Exception:
+                    logger.warning(
+                        "failed to delete stale push subscription endpoint=%s",
+                        endpoint[:48],
+                        exc_info=True,
+                    )
+                result.stale_removed += 1
+                logger.info(
+                    "web push subscription expired, removed user=%s endpoint=%s status=%s",
+                    user_id,
+                    endpoint[:48],
+                    status,
+                )
+                continue
+            result.failed += 1
+            reason = f"push_service_{status}" if status is not None else "push_error"
+            result.errors.append(reason)
+            # 401/403 = VAPID key/claims rejected: a config problem, not a dead device.
+            level = logging.ERROR if status in (401, 403) else logging.WARNING
+            logger.log(
+                level,
+                "web push failed user=%s endpoint=%s status=%s body=%s err=%s",
+                user_id,
+                endpoint[:48],
+                status,
+                body,
+                str(exc)[:200],
+            )
+        except Exception as exc:
+            result.failed += 1
+            result.errors.append(type(exc).__name__)
+            logger.warning(
+                "web push failed user=%s endpoint=%s err=%s",
+                user_id,
+                endpoint[:48],
+                type(exc).__name__,
+                exc_info=True,
+            )
+    return result
+
+
 async def send_payload_to_user(
     user_id: str,
     payload: dict[str, Any],
@@ -118,40 +228,8 @@ async def send_payload_to_user(
     settings: Settings | None = None,
 ) -> int:
     """Send payload to all subscriptions for a user. Returns delivery count."""
-    cfg = settings or get_settings()
-    if not vapid_configured(cfg):
-        logger.debug("web push skipped — VAPID not configured")
-        return 0
-
-    subs = await list_user_subscriptions(user_id, supabase)
-    if not subs:
-        return 0
-
-    sent = 0
-    for sub in subs:
-        endpoint = str(sub.get("endpoint") or "")
-        try:
-            send_web_push(sub, payload, settings=cfg)
-            sent += 1
-        except WebPushException as exc:
-            status = getattr(exc.response, "status_code", None) if exc.response else None
-            if status in (404, 410):
-                await delete_subscription_by_endpoint(endpoint, supabase)
-            logger.warning(
-                "web push failed user=%s endpoint=%s status=%s",
-                user_id,
-                endpoint[:48],
-                status,
-                exc_info=True,
-            )
-        except Exception:
-            logger.warning(
-                "web push failed user=%s endpoint=%s",
-                user_id,
-                endpoint[:48],
-                exc_info=True,
-            )
-    return sent
+    result = await deliver_payload_to_user(user_id, payload, supabase, settings=settings)
+    return result.sent
 
 
 async def send_high_match_push(

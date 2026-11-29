@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import {
   institutionsApi,
@@ -94,8 +95,17 @@ export default function InstitutionDashboardPage() {
       <div className="max-w-3xl mx-auto p-6">
         <p className="text-destructive">{error}</p>
         <p className="text-sm text-muted-foreground mt-2">
-          Contact ZedApply to be assigned as an institution admin.
+          Your account may not be linked to a training institution yet. Contact
+          ZedApply to be assigned as an institution admin.
         </p>
+        <div className="flex gap-4 text-sm mt-3">
+          <Link href="/contact" className="text-primary underline-offset-2 hover:underline">
+            Contact ZedApply
+          </Link>
+          <Link href="/matches" className="text-primary underline-offset-2 hover:underline">
+            Back to my matches
+          </Link>
+        </div>
       </div>
     );
   }
