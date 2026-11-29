@@ -616,3 +616,26 @@ so it lives in `infra/n8n/manual/`, which the top-level `*.json` glob does not
 descend into. These exports are documentation/templates only; manage them in
 the n8n UI: **Import from File**, attach the credential, then activate. Do not
 move them back to the top level unless you first remove the credential node.
+
+## Supply round 2 (2026-11)
+
+### LinkedIn: 5 pages per run (`job_scraper.json`)
+
+The LinkedIn branch used to fetch only the first guest search page (25 cards, empty keyword), which is why LinkedIn produced ~36 jobs/month. It now runs:
+
+`LinkedIn Page Plan` (5 items: `start=0,25,50,75,100`, `location=Zambia`, `f_TPR=r604800`) -> `Fetch LinkedIn Zambia` (one request every 4 s) -> `Prep LinkedIn Body` (drops cards already seen on an earlier page, de-duplicated by LinkedIn job id) -> `AI Parse LinkedIn` (one LLM call per page, 1.5 s apart, so each response stays under the 8192-token output cap) -> `Merge LinkedIn Pages` (one `{jobs: [...]}` item) -> `Combine All Sources` (unchanged downstream extraction). `Normalize and Deduplicate` now reads link pools with `.all()` so multi-page sources keep every page's links. Code for the new/changed nodes lives in `snippets/` (`linkedin_page_plan.js`, `prep_linkedin_body.js`, `merge_linkedin_pages.js`).
+
+- **geoId:** the request uses the text filter `location=Zambia`. To pin the country exactly, open `https://www.linkedin.com/jobs/search/?location=Zambia` in a browser, copy the `geoId=` number from the address bar and paste it into `GEO_ID` in `linkedin_page_plan.js` (and the **LinkedIn Page Plan** node). It was not hard-coded because it could not be verified from the build environment.
+- **ToS / blocking risk:** LinkedIn's User Agreement prohibits automated scraping, and the guest endpoint is unauthenticated and rate-limited. A blocked or rate-limited page simply yields no cards (the run still completes). Keep the delays; do not raise the page count or frequency, and do not add logged-in cookies. If LinkedIn complains or starts returning 429/999 consistently, delete the LinkedIn branch rather than escalating.
+- **Import:** merging this PR to `master` triggers `.github/workflows/n8n-sync.yml`, which updates workflow `rsgZLi6UAcC3lXvu`. Manual alternative: n8n -> workflow `ZedApply Job Scraper` -> Import from File -> `infra/n8n/job_scraper.json` (or `python3 infra/n8n/import_workflows.py`), then Save -> Publish. Test with the **Manual Test** trigger and check that `Fetch LinkedIn Zambia` shows 5 executions.
+
+### Expired jobs: daily auto-hide (no n8n workflow needed)
+
+`pg_cron` job `zedcv-deactivate-expired-jobs` already runs in production (migrations 067/141, verified `active=true` in `SCHEMA_DRIFT_AUDIT_2026_07_03.md`). Migration `199_supply_round2.sql` replaces its function so it uses the Lusaka calendar date, sets `deactivation_reason='expired'`, `closure_reason` and `closed_at`, removes the job from the review queue, and moves the schedule to 23:30 UTC (= 01:30 Africa/Lusaka). Nothing is deleted. Apply the migration in the Supabase SQL editor, then verify:
+
+```sql
+SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'zedcv-deactivate-expired-jobs';  -- 30 23 * * *
+SELECT public.deactivate_expired_jobs();   -- run once now; returns rows hidden
+```
+
+Manual/fallback trigger (also fixed to return the real count): `POST /api/v1/admin/jobs/bulk-deactivate-expired` (admin auth).

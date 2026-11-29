@@ -18,6 +18,7 @@ from supabase import Client
 
 from app.services.scrape_target_status import record_target_result
 from app.services.scraped_tenders import build_scraped_tender_row
+from app.services.target_job_ingest import ingest_target_job
 
 logger = logging.getLogger(__name__)
 
@@ -70,41 +71,6 @@ def _insert_tender(
     return True
 
 
-def _insert_job(
-    supabase: Client,
-    *,
-    company_name: str,
-    title: str,
-    apply_url: str,
-    item: dict[str, Any],
-) -> bool:
-    dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
-    if dup_url.data:
-        return False
-    dup_title = (
-        supabase.table("jobs")
-        .select("id")
-        .eq("title", title)
-        .eq("company", company_name)
-        .execute()
-    )
-    if dup_title.data:
-        return False
-
-    supabase.table("jobs").insert(
-        {
-            "title": title,
-            "company": company_name,
-            "location": item.get("location", "").strip(),
-            "description": (item.get("description") or "").strip() or None,
-            "source_url": apply_url,
-            "is_review_required": True,
-            "is_active": False,
-        }
-    ).execute()
-    return True
-
-
 async def run_force_scrape(
     supabase: Client,
     run_id: str,
@@ -154,26 +120,32 @@ async def run_force_scrape(
                 parsed_base = urlparse(url)
                 apply_url = f"{parsed_base.scheme}://{parsed_base.netloc}{apply_url}"
 
-            def _insert_one(item=item, title=title, apply_url=apply_url) -> bool:
-                if target_type == "tenders":
-                    return _insert_tender(
-                        supabase,
-                        company_name=company_name,
-                        title=title,
-                        apply_url=apply_url,
-                        item=item,
-                        now=now,
-                    )
-                return _insert_job(
+            def _insert_tender_one(item=item, title=title, apply_url=apply_url) -> bool:
+                return _insert_tender(
                     supabase,
                     company_name=company_name,
                     title=title,
                     apply_url=apply_url,
                     item=item,
+                    now=now,
                 )
 
             try:
-                if await run_in_threadpool(_insert_one):
+                if target_type == "tenders":
+                    inserted = await run_in_threadpool(_insert_tender_one)
+                else:
+                    inserted = (
+                        await ingest_target_job(
+                            supabase,
+                            target_id=target_id,
+                            company_name=company_name,
+                            title=title,
+                            listing_url=apply_url,
+                            item=item,
+                        )
+                        == "inserted"
+                    )
+                if inserted:
                     new_inserted += 1
             except Exception as exc:
                 logger.warning(
@@ -183,7 +155,21 @@ async def run_force_scrape(
                     exc,
                 )
 
-        await run_in_threadpool(record_target_result, supabase, target, now)
+        await run_in_threadpool(
+            record_target_result,
+            supabase,
+            target,
+            now,
+            None,
+            len(items),
+            new_inserted,
+        )
+        if target_type != "tenders" and new_inserted:
+            from app.services.deep_enrich import schedule_post_ingest_deep_enrich
+
+            await schedule_post_ingest_deep_enrich(
+                supabase, ingested_count=new_inserted
+            )
         await run_in_threadpool(
             _update_run,
             supabase,

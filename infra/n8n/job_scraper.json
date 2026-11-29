@@ -2,7 +2,7 @@
   "_comment": "Live n8n workflow ID rsgZLi6UAcC3lXvu on https://automation.vergeo.company — re-import this file to publish repo changes.",
   "name": "ZedApply Job Scraper",
   "meta": {
-    "description": "Scrapes 4 Zambian job sites every 12h. LLM via OpenRouter (default google/gemini-2.5-flash, max_tokens 8192). Ingest auth via Normalize passthrough (fastapiUrl/ingestKey from $env in Code node). Normalize drops title < 3 and description < 20 (JobCreateIngest). Deep Enrich After Ingest is disabled by default — backend post-ingest tick is the primary enrich path.",
+    "description": "Scrapes 4 Zambian job sites every 12h (LinkedIn: guest search pages start=0,25,50,75,100, one request per 4s, de-duplicated by job id; up to 125 jobs/run). LLM via OpenRouter (default google/gemini-2.5-flash, max_tokens 8192). Ingest auth via Normalize passthrough (fastapiUrl/ingestKey from $env in Code node). Normalize drops title < 3 and description < 20 (JobCreateIngest). Deep Enrich After Ingest is disabled by default — backend post-ingest tick is the primary enrich path.",
     "n8nWorkflowId": "rsgZLi6UAcC3lXvu",
     "publishTarget": "https://automation.vergeo.company",
     "exportNote": "Import into n8n workflow rsgZLi6UAcC3lXvu; set OPENROUTER_API_KEY (+ optional OPENROUTER_MODEL) in n8n env; set INGEST_API_KEY and FASTAPI_URL."
@@ -196,12 +196,18 @@
     },
     {
       "parameters": {
-        "url": "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=&location=Zambia&start=0&f_TPR=r604800",
+        "url": "={{ $json.url }}",
         "options": {
           "response": {
             "response": {
               "neverError": true,
               "responseFormat": "text"
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 4000
             }
           }
         }
@@ -216,7 +222,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const SITE_BASE = 'https://www.linkedin.com';\nconst NL = String.fromCharCode(10);\nconst raw = ($json.data || '');\nconst absUrl = (href) => {\n  if (!href || href.startsWith('javascript:') || href.startsWith('#') || href.startsWith('mailto:')) return null;\n  try {\n    if (href.startsWith('http://') || href.startsWith('https://')) return href.split('#')[0];\n    if (href.startsWith('/')) return SITE_BASE.replace(/\\/$/, '') + href.split('#')[0];\n  } catch (e) {}\n  return null;\n};\nconst listingLinks = [];\nconst hrefRe = /href\\s*=\\s*[\"']([^\"']+)[\"']/gi;\nlet hm;\nwhile ((hm = hrefRe.exec(raw)) !== null && listingLinks.length < 200) {\n  const u = absUrl(hm[1]);\n  if (!u) continue;\n  const low = u.toLowerCase();\n  if (low.includes('/job') || low.includes('/vacanc') || low.includes('/career') || low.includes('/position') || low.includes('/opportunit')) {\n    if (!listingLinks.includes(u)) listingLinks.push(u);\n  }\n}\nconst linksBlock = listingLinks.length\n  ? NL + NL + 'EXTRACTED_LISTING_LINKS (use the best match as source_url per job):' + NL + listingLinks.join(NL)\n  : '';\nconst text = raw\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n  .replace(/<!--[\\s\\S]*?-->/g, '')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .substring(0, 80000);\nconst prompt = 'Extract ALL real Zambian job listings from the cleaned-text below (not ads, sidebars, navigation, or category labels). Be CONCISE: cap each description at 600 chars; no repeated whitespace or boilerplate. Return ONLY valid JSON: {\"jobs\":[{\"title\":\"\",\"company\":\"\",\"location\":\"\",\"description\":\"\",\"requirements\":[],\"skills_required\":[],\"apply_url\":null,\"source_url\":null,\"closing_date\":null,\"posted_at\":null}]}. posted_at must be ISO YYYY-MM-DD or null (never relative like 9h ago). For each job, set source_url from EXTRACTED_LISTING_LINKS when it matches that job (full per-job URL only; never the site homepage). Normalize locations to Zambian cities (leave null if unclear). Skip expired or non-Zambia roles. Return {\"jobs\":[]} ONLY if there are literally zero job postings.';\nconst fullPrompt = prompt + linksBlock + NL + NL + 'TEXT:' + NL + text;\nreturn [{\n  json: {\n    geminiBody: {\n      contents: [{ parts: [{ text: fullPrompt }] }],\n      generationConfig: {\n        temperature: 0.1,\n        maxOutputTokens: 8192,\n        responseMimeType: 'application/json',\n        thinkingConfig: { thinkingBudget: 0 }\n      }\n    },\n    extractedLinks: listingLinks,\n    siteHost: SITE_BASE.replace(/^https?:\\/\\//, '').replace(/\\/$/, ''),\n  }\n}];\n"
+        "jsCode": "// \"Prep LinkedIn Body\" Code node (run once for all items).\n// Input: one item per fetched LinkedIn guest page ({ data: <html> }).\n// Output: one item per page with an LLM request body. Job cards are de-duplicated\n// across pages by LinkedIn job id (pages overlap when new jobs are posted mid-run).\nconst SITE_BASE = 'https://www.linkedin.com';\nconst NL = String.fromCharCode(10);\nconst absUrl = (href) => {\n  if (!href || href.startsWith('javascript:') || href.startsWith('#') || href.startsWith('mailto:')) return null;\n  try {\n    if (href.startsWith('http://') || href.startsWith('https://')) return href.split('#')[0];\n    if (href.startsWith('/')) return SITE_BASE.replace(/\\/$/, '') + href.split('#')[0];\n  } catch (e) {}\n  return null;\n};\nconst jobIdOf = (block) => {\n  let m = block.match(/jobPosting:(\\d+)/);\n  if (m) return m[1];\n  m = block.match(/\\/jobs\\/view\\/[^\"'?\\s]*?(\\d{6,})(?=[?\"'\\s]|$)/);\n  return m ? m[1] : null;\n};\nconst seenIds = new Set();\nlet dupes = 0;\nconst prompt = 'Extract ALL real Zambian job listings from the cleaned-text below (not ads, sidebars, navigation, or category labels). Be CONCISE: cap each description at 600 chars; no repeated whitespace or boilerplate. Return ONLY valid JSON: {\"jobs\":[{\"title\":\"\",\"company\":\"\",\"location\":\"\",\"description\":\"\",\"requirements\":[],\"skills_required\":[],\"apply_url\":null,\"source_url\":null,\"closing_date\":null,\"posted_at\":null}]}. posted_at must be ISO YYYY-MM-DD or null (never relative like 9h ago). For each job, set source_url from EXTRACTED_LISTING_LINKS when it matches that job (full per-job URL only; never the site homepage). Normalize locations to Zambian cities (leave null if unclear). Skip expired or non-Zambia roles. Return {\"jobs\":[]} ONLY if there are literally zero job postings.';\n\nconst out = [];\nfor (const item of $input.all()) {\n  const rawPage = String((item.json && item.json.data) || '');\n  const cards = rawPage.match(/<li[\\s\\S]*?<\\/li>/gi) || [];\n  let raw = rawPage;\n  if (cards.length) {\n    const fresh = [];\n    for (const card of cards) {\n      const id = jobIdOf(card);\n      if (id && seenIds.has(id)) { dupes++; continue; }\n      if (id) seenIds.add(id);\n      fresh.push(card);\n    }\n    if (!fresh.length) continue; // every card on this page was already seen\n    raw = fresh.join(NL);\n  } else if (rawPage.length < 200) {\n    continue; // blocked / rate limited / empty page\n  }\n  const listingLinks = [];\n  const hrefRe = /href\\s*=\\s*[\"']([^\"']+)[\"']/gi;\n  let hm;\n  while ((hm = hrefRe.exec(raw)) !== null && listingLinks.length < 200) {\n    const u = absUrl(hm[1]);\n    if (!u) continue;\n    const low = u.toLowerCase();\n    if (low.includes('/job') || low.includes('/vacanc') || low.includes('/career') || low.includes('/position') || low.includes('/opportunit')) {\n      if (!listingLinks.includes(u)) listingLinks.push(u);\n    }\n  }\n  const linksBlock = listingLinks.length\n    ? NL + NL + 'EXTRACTED_LISTING_LINKS (use the best match as source_url per job):' + NL + listingLinks.join(NL)\n    : '';\n  const text = raw\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n    .replace(/<!--[\\s\\S]*?-->/g, '')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim()\n    .substring(0, 80000);\n  const fullPrompt = prompt + linksBlock + NL + NL + 'TEXT:' + NL + text;\n  out.push({\n    json: {\n      geminiBody: {\n        contents: [{ parts: [{ text: fullPrompt }] }],\n        generationConfig: {\n          temperature: 0.1,\n          maxOutputTokens: 8192,\n          responseMimeType: 'application/json',\n          thinkingConfig: { thinkingBudget: 0 }\n        }\n      },\n      extractedLinks: listingLinks,\n      siteHost: SITE_BASE.replace(/^https?:\\/\\//, '').replace(/\\/$/, ''),\n      cardsOnPage: cards.length,\n      duplicatesDroppedSoFar: dupes,\n    }\n  });\n}\nif (!out.length) {\n  // Nothing usable (blocked / rate limited): keep one empty item so the merge\n  // below still receives an input and the run completes with {\"jobs\":[]}.\n  out.push({\n    json: {\n      geminiBody: { contents: [{ parts: [{ text: prompt + NL + NL + 'TEXT:' + NL }] }] },\n      extractedLinks: [],\n      siteHost: SITE_BASE.replace(/^https?:\\/\\//, '').replace(/\\/$/, ''),\n      cardsOnPage: 0,\n      duplicatesDroppedSoFar: dupes,\n    }\n  });\n}\nreturn out;\n"
       },
       "name": "Prep LinkedIn Body",
       "type": "n8n-nodes-base.code",
@@ -259,6 +265,12 @@
           "response": {
             "response": {
               "neverError": true
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
             }
           }
         }
@@ -362,7 +374,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Paste entire file into n8n \"Normalize and Deduplicate\" Code node.\n// Keeps per-job aggregator URLs (e.g. gozambiajobs.com/jobs/123-slug); drops homepages only.\n// Ingest guards (match apps/backend JobCreateIngest): title >= 3, description >= 20.\n\nconst MIN_TITLE_LEN = 3;\nconst MIN_DESCRIPTION_LEN = 20;\n\nconst AGGREGATOR_HOSTS = new Set([\n  'jobwebzambia.com',\n  'gozambiajobs.com',\n  'jobsearchzambia.com',\n  'jobsearchzm.com',\n]);\n\nconst AGG_INDEX_SEGMENTS = new Set([\n  'jobs',\n  'job',\n  'vacancies',\n  'careers',\n  'index.php',\n  'index.html',\n]);\n\nfunction decodeUrl(raw) {\n  return String(raw || '')\n    .trim()\n    .replace(/&amp;/gi, '&')\n    .replace(/&#38;/gi, '&');\n}\n\n// n8n Code sandbox often lacks global URL (see n8n-io/n8n#19434). Regex only.\nfunction parseHttpUrl(raw) {\n  const cleaned = decodeUrl(raw);\n  if (!/^https?:\\/\\//i.test(cleaned)) return null;\n  const m = cleaned.match(/^(https?):\\/\\/([^/?#]+)(\\/[^?#]*)?(?:[?#].*)?$/i);\n  if (!m) return null;\n  let host = (m[2] || '').toLowerCase();\n  if (host.startsWith('www.')) host = host.slice(4);\n  const pathname = m[3] || '/';\n  return { host, pathname, href: cleaned.substring(0, 2000) };\n}\n\nfunction sanitizeListingSourceUrl(raw) {\n  if (raw == null || raw === '') return null;\n  const parsed = parseHttpUrl(raw);\n  if (!parsed) return null;\n  const { host, pathname, href } = parsed;\n  const isAgg =\n    AGGREGATOR_HOSTS.has(host) ||\n    [...AGGREGATOR_HOSTS].some((d) => host === d || host.endsWith('.' + d));\n  if (!isAgg) return href;\n  const segs = pathname.replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);\n  if (segs.length === 0) return null;\n  if (segs.length === 1 && AGG_INDEX_SEGMENTS.has(segs[0].toLowerCase())) return null;\n  return href;\n}\n\nfunction normPostedAt(raw) {\n  if (!raw) return null;\n  const s = String(raw).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}/.test(s)) return s.substring(0, 10);\n  const parsed = Date.parse(s);\n  if (!Number.isNaN(parsed)) return new Date(parsed).toISOString().substring(0, 10);\n  // \"9h ago\", \"Posted 19 hours ago\", \"Posted 4 minutes ago\"\n  const rel = s.match(\n    /(?:posted\\s+)?(\\d+)\\s*(minute|min|hour|hr|h|day|d|week|w|month|m)s?\\s+ago/i\n  );\n  if (rel) {\n    const n = parseInt(rel[1], 10);\n    const unit = rel[2].toLowerCase();\n    const d = new Date();\n    if (unit.startsWith('min')) d.setMinutes(d.getMinutes() - n);\n    else if (unit.startsWith('h') || unit === 'hr') d.setHours(d.getHours() - n);\n    else if (unit.startsWith('d')) d.setDate(d.getDate() - n);\n    else if (unit.startsWith('w')) d.setDate(d.getDate() - n * 7);\n    else if (unit.startsWith('m')) d.setMonth(d.getMonth() - n);\n    return d.toISOString().substring(0, 10);\n  }\n  return null;\n}\n\nfunction slugify(t) {\n  return String(t || '')\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-|-$/g, '');\n}\n\nfunction matchLinkForJob(job, links) {\n  if (!links || !links.length) return null;\n  const titleSlug = slugify(job.title);\n  const words = titleSlug.split('-').filter((w) => w.length > 3);\n  let best = null;\n  let bestScore = 0;\n  for (const url of links) {\n    const path = url.toLowerCase();\n    let score = 0;\n    if (titleSlug.length > 8 && path.includes(titleSlug.slice(0, 48))) score += 12;\n    for (const w of words) {\n      if (path.includes(w)) score += 2;\n    }\n    if (score > bestScore) {\n      bestScore = score;\n      best = url;\n    }\n  }\n  return bestScore >= 3 ? best : null;\n}\n\nfunction parseJobsPayload(item) {\n  const j = item.json || {};\n  if (j.error) return null;\n  if (j.jobs && Array.isArray(j.jobs)) return j;\n\n  let text = null;\n  if (j.choices?.[0]?.message?.content) {\n    text = j.choices[0].message.content;\n  } else if (j.data?.choices?.[0]?.message?.content) {\n    text = j.data.choices[0].message.content;\n  } else if (j.candidates?.[0]?.content?.parts?.[0]?.text) {\n    text = j.candidates[0].content.parts[0].text;\n  } else if (j.text) {\n    text = typeof j.text === 'string' ? j.text : JSON.stringify(j.text);\n  }\n\n  if (text) {\n    const trimmed = text.trim();\n    try {\n      const direct = JSON.parse(trimmed);\n      if (direct && Array.isArray(direct.jobs)) return direct;\n    } catch {\n      /* fall through */\n    }\n    const m = trimmed.match(/\\{[\\s\\S]*\"jobs\"[\\s\\S]*\\}/);\n    if (m) return JSON.parse(m[0]);\n  }\n\n  const blob = JSON.stringify(j);\n  const m = blob.match(/\\{[\\s\\S]*\"jobs\"[\\s\\S]*\\}/);\n  if (m) return JSON.parse(m[0]);\n  return null;\n}\n\nfunction resolveSourceUrl(job, linkPool) {\n  const candidates = [job.source_url, job.apply_url].filter(Boolean);\n  for (const raw of candidates) {\n    const kept = sanitizeListingSourceUrl(raw);\n    if (kept) return kept;\n  }\n  const guessed = matchLinkForJob(job, linkPool);\n  return guessed ? sanitizeListingSourceUrl(guessed) : null;\n}\n\nconst prepNames = [\n  'Prep GoZambia Body',\n  'Prep JobWebZambia Body',\n  'Prep LinkedIn Body',\n  'Prep JobSearchZM Body',\n];\n\nfunction linksForBranch(index) {\n  try {\n    const prep = $(prepNames[index]).first();\n    const links = prep?.json?.extractedLinks;\n    return Array.isArray(links) ? links : [];\n  } catch {\n    return [];\n  }\n}\n\nconst allJobs = [];\nconst seen = new Set();\nconst inputs = $input.all();\n\nfor (let branch = 0; branch < inputs.length; branch++) {\n  const item = inputs[branch];\n  const linkPool = linksForBranch(branch);\n  let data;\n  try {\n    data = parseJobsPayload(item);\n  } catch {\n    continue;\n  }\n  if (!data?.jobs) continue;\n\n  for (const j of data.jobs) {\n    const titleTrim = String(j.title || '').trim();\n    if (titleTrim.length < MIN_TITLE_LEN) continue;\n\n    const sourceUrl = resolveSourceUrl(j, linkPool);\n    const hasContact = !!(j.apply_url || j.apply_email || sourceUrl);\n    const descRaw = (j.description || '')\n      .replace(/<[^>]+>/g, ' ')\n      .replace(/\\s+/g, ' ')\n      .trim();\n\n    if (descRaw.length < MIN_DESCRIPTION_LEN && !hasContact) continue;\n\n    const description =\n      descRaw.length >= MIN_DESCRIPTION_LEN\n        ? descRaw.substring(0, 5000)\n        : [\n            (j.title || '').trim(),\n            j.company ? 'at ' + j.company : '',\n            j.location ? 'in ' + j.location : '',\n            sourceUrl ? 'Details: ' + sourceUrl : '',\n          ]\n            .filter(Boolean)\n            .join(' ')\n            .substring(0, 5000);\n\n    if (description.length < MIN_DESCRIPTION_LEN) continue;\n\n    const k = (j.title + '|' + (j.company || '')).toLowerCase().trim();\n    if (seen.has(k)) continue;\n    seen.add(k);\n\n    allJobs.push({\n      title: (j.title || '').trim().substring(0, 200),\n      company: (j.company || '').trim().substring(0, 200) || null,\n      location: (j.location || '').trim() || null,\n      description,\n      requirements: Array.isArray(j.requirements) ? j.requirements : [],\n      skills_required: Array.isArray(j.skills_required) ? j.skills_required : [],\n      salary_min: j.salary_min || null,\n      salary_max: j.salary_max || null,\n      apply_url: j.apply_url || null,\n      apply_email: j.apply_email || null,\n      source: 'scraper',\n      source_url: sourceUrl,\n      closing_date: j.closing_date || null,\n      posted_at: normPostedAt(j.posted_at),\n    });\n  }\n}\n\nreturn [{\n  json: {\n    jobs: allJobs,\n    count: allJobs.length,\n    // Code nodes can read $env even when HTTP Request expressions cannot\n    // (N8N_BLOCK_ENV_ACCESS_IN_EXPRESSIONS). Downstream HTTP nodes use $json.*.\n    fastapiUrl: (typeof $env !== 'undefined' && $env.FASTAPI_URL)\n      ? String($env.FASTAPI_URL).replace(/\\/$/, '')\n      : 'http://zedcv-backend:8000',\n    ingestKey: (typeof $env !== 'undefined' && $env.INGEST_API_KEY)\n      ? String($env.INGEST_API_KEY).trim()\n      : '',\n  },\n}];\n"
+        "jsCode": "// Paste entire file into n8n \"Normalize and Deduplicate\" Code node.\n// Keeps per-job aggregator URLs (e.g. gozambiajobs.com/jobs/123-slug); drops homepages only.\n// Ingest guards (match apps/backend JobCreateIngest): title >= 3, description >= 20.\n\nconst MIN_TITLE_LEN = 3;\nconst MIN_DESCRIPTION_LEN = 20;\n\nconst AGGREGATOR_HOSTS = new Set([\n  'jobwebzambia.com',\n  'gozambiajobs.com',\n  'jobsearchzambia.com',\n  'jobsearchzm.com',\n]);\n\nconst AGG_INDEX_SEGMENTS = new Set([\n  'jobs',\n  'job',\n  'vacancies',\n  'careers',\n  'index.php',\n  'index.html',\n]);\n\nfunction decodeUrl(raw) {\n  return String(raw || '')\n    .trim()\n    .replace(/&amp;/gi, '&')\n    .replace(/&#38;/gi, '&');\n}\n\n// n8n Code sandbox often lacks global URL (see n8n-io/n8n#19434). Regex only.\nfunction parseHttpUrl(raw) {\n  const cleaned = decodeUrl(raw);\n  if (!/^https?:\\/\\//i.test(cleaned)) return null;\n  const m = cleaned.match(/^(https?):\\/\\/([^/?#]+)(\\/[^?#]*)?(?:[?#].*)?$/i);\n  if (!m) return null;\n  let host = (m[2] || '').toLowerCase();\n  if (host.startsWith('www.')) host = host.slice(4);\n  const pathname = m[3] || '/';\n  return { host, pathname, href: cleaned.substring(0, 2000) };\n}\n\nfunction sanitizeListingSourceUrl(raw) {\n  if (raw == null || raw === '') return null;\n  const parsed = parseHttpUrl(raw);\n  if (!parsed) return null;\n  const { host, pathname, href } = parsed;\n  const isAgg =\n    AGGREGATOR_HOSTS.has(host) ||\n    [...AGGREGATOR_HOSTS].some((d) => host === d || host.endsWith('.' + d));\n  if (!isAgg) return href;\n  const segs = pathname.replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);\n  if (segs.length === 0) return null;\n  if (segs.length === 1 && AGG_INDEX_SEGMENTS.has(segs[0].toLowerCase())) return null;\n  return href;\n}\n\nfunction normPostedAt(raw) {\n  if (!raw) return null;\n  const s = String(raw).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}/.test(s)) return s.substring(0, 10);\n  const parsed = Date.parse(s);\n  if (!Number.isNaN(parsed)) return new Date(parsed).toISOString().substring(0, 10);\n  // \"9h ago\", \"Posted 19 hours ago\", \"Posted 4 minutes ago\"\n  const rel = s.match(\n    /(?:posted\\s+)?(\\d+)\\s*(minute|min|hour|hr|h|day|d|week|w|month|m)s?\\s+ago/i\n  );\n  if (rel) {\n    const n = parseInt(rel[1], 10);\n    const unit = rel[2].toLowerCase();\n    const d = new Date();\n    if (unit.startsWith('min')) d.setMinutes(d.getMinutes() - n);\n    else if (unit.startsWith('h') || unit === 'hr') d.setHours(d.getHours() - n);\n    else if (unit.startsWith('d')) d.setDate(d.getDate() - n);\n    else if (unit.startsWith('w')) d.setDate(d.getDate() - n * 7);\n    else if (unit.startsWith('m')) d.setMonth(d.getMonth() - n);\n    return d.toISOString().substring(0, 10);\n  }\n  return null;\n}\n\nfunction slugify(t) {\n  return String(t || '')\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-|-$/g, '');\n}\n\nfunction matchLinkForJob(job, links) {\n  if (!links || !links.length) return null;\n  const titleSlug = slugify(job.title);\n  const words = titleSlug.split('-').filter((w) => w.length > 3);\n  let best = null;\n  let bestScore = 0;\n  for (const url of links) {\n    const path = url.toLowerCase();\n    let score = 0;\n    if (titleSlug.length > 8 && path.includes(titleSlug.slice(0, 48))) score += 12;\n    for (const w of words) {\n      if (path.includes(w)) score += 2;\n    }\n    if (score > bestScore) {\n      bestScore = score;\n      best = url;\n    }\n  }\n  return bestScore >= 3 ? best : null;\n}\n\nfunction parseJobsPayload(item) {\n  const j = item.json || {};\n  if (j.error) return null;\n  if (j.jobs && Array.isArray(j.jobs)) return j;\n\n  let text = null;\n  if (j.choices?.[0]?.message?.content) {\n    text = j.choices[0].message.content;\n  } else if (j.data?.choices?.[0]?.message?.content) {\n    text = j.data.choices[0].message.content;\n  } else if (j.candidates?.[0]?.content?.parts?.[0]?.text) {\n    text = j.candidates[0].content.parts[0].text;\n  } else if (j.text) {\n    text = typeof j.text === 'string' ? j.text : JSON.stringify(j.text);\n  }\n\n  if (text) {\n    const trimmed = text.trim();\n    try {\n      const direct = JSON.parse(trimmed);\n      if (direct && Array.isArray(direct.jobs)) return direct;\n    } catch {\n      /* fall through */\n    }\n    const m = trimmed.match(/\\{[\\s\\S]*\"jobs\"[\\s\\S]*\\}/);\n    if (m) return JSON.parse(m[0]);\n  }\n\n  const blob = JSON.stringify(j);\n  const m = blob.match(/\\{[\\s\\S]*\"jobs\"[\\s\\S]*\\}/);\n  if (m) return JSON.parse(m[0]);\n  return null;\n}\n\nfunction resolveSourceUrl(job, linkPool) {\n  const candidates = [job.source_url, job.apply_url].filter(Boolean);\n  for (const raw of candidates) {\n    const kept = sanitizeListingSourceUrl(raw);\n    if (kept) return kept;\n  }\n  const guessed = matchLinkForJob(job, linkPool);\n  return guessed ? sanitizeListingSourceUrl(guessed) : null;\n}\n\nconst prepNames = [\n  'Prep GoZambia Body',\n  'Prep JobWebZambia Body',\n  'Prep LinkedIn Body',\n  'Prep JobSearchZM Body',\n];\n\nfunction linksForBranch(index) {\n  try {\n    // .all(): sources that fetch several pages (LinkedIn) emit one prep item per page.\n    return $(prepNames[index])\n      .all()\n      .flatMap((prep) => (Array.isArray(prep?.json?.extractedLinks) ? prep.json.extractedLinks : []));\n  } catch {\n    return [];\n  }\n}\n\nconst allJobs = [];\nconst seen = new Set();\nconst inputs = $input.all();\n\nfor (let branch = 0; branch < inputs.length; branch++) {\n  const item = inputs[branch];\n  const linkPool = linksForBranch(branch);\n  let data;\n  try {\n    data = parseJobsPayload(item);\n  } catch {\n    continue;\n  }\n  if (!data?.jobs) continue;\n\n  for (const j of data.jobs) {\n    const titleTrim = String(j.title || '').trim();\n    if (titleTrim.length < MIN_TITLE_LEN) continue;\n\n    const sourceUrl = resolveSourceUrl(j, linkPool);\n    const hasContact = !!(j.apply_url || j.apply_email || sourceUrl);\n    const descRaw = (j.description || '')\n      .replace(/<[^>]+>/g, ' ')\n      .replace(/\\s+/g, ' ')\n      .trim();\n\n    if (descRaw.length < MIN_DESCRIPTION_LEN && !hasContact) continue;\n\n    const description =\n      descRaw.length >= MIN_DESCRIPTION_LEN\n        ? descRaw.substring(0, 5000)\n        : [\n            (j.title || '').trim(),\n            j.company ? 'at ' + j.company : '',\n            j.location ? 'in ' + j.location : '',\n            sourceUrl ? 'Details: ' + sourceUrl : '',\n          ]\n            .filter(Boolean)\n            .join(' ')\n            .substring(0, 5000);\n\n    if (description.length < MIN_DESCRIPTION_LEN) continue;\n\n    const k = (j.title + '|' + (j.company || '')).toLowerCase().trim();\n    if (seen.has(k)) continue;\n    seen.add(k);\n\n    allJobs.push({\n      title: (j.title || '').trim().substring(0, 200),\n      company: (j.company || '').trim().substring(0, 200) || null,\n      location: (j.location || '').trim() || null,\n      description,\n      requirements: Array.isArray(j.requirements) ? j.requirements : [],\n      skills_required: Array.isArray(j.skills_required) ? j.skills_required : [],\n      salary_min: j.salary_min || null,\n      salary_max: j.salary_max || null,\n      apply_url: j.apply_url || null,\n      apply_email: j.apply_email || null,\n      source: 'scraper',\n      source_url: sourceUrl,\n      closing_date: j.closing_date || null,\n      posted_at: normPostedAt(j.posted_at),\n    });\n  }\n}\n\nreturn [{\n  json: {\n    jobs: allJobs,\n    count: allJobs.length,\n    // Code nodes can read $env even when HTTP Request expressions cannot\n    // (N8N_BLOCK_ENV_ACCESS_IN_EXPRESSIONS). Downstream HTTP nodes use $json.*.\n    fastapiUrl: (typeof $env !== 'undefined' && $env.FASTAPI_URL)\n      ? String($env.FASTAPI_URL).replace(/\\/$/, '')\n      : 'http://zedcv-backend:8000',\n    ingestKey: (typeof $env !== 'undefined' && $env.INGEST_API_KEY)\n      ? String($env.INGEST_API_KEY).trim()\n      : '',\n  },\n}];\n"
       },
       "name": "Normalize and Deduplicate",
       "type": "n8n-nodes-base.code",
@@ -476,6 +488,30 @@
         400
       ],
       "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"LinkedIn Page Plan\" Code node (run once for all items).\n// LinkedIn's guest search API returns 25 cards per call. The old flow fetched only\n// start=0 (25 jobs). Fetch 5 pages -> up to 125 jobs per run.\n//\n// GEO: location=Zambia is the text filter. For a stricter country filter, open\n// https://www.linkedin.com/jobs/search/?location=Zambia in a browser, copy the\n// geoId=NNNN value from the address bar and paste it into GEO_ID below.\n// (Not hard-coded here because it could not be verified from the build environment.)\nconst GEO_ID = ''; // e.g. '105xxxxxx'\nconst PAGE_STARTS = [0, 25, 50, 75, 100];\nconst BASE = 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search';\n\nreturn PAGE_STARTS.map((start) => ({\n  json: {\n    start,\n    url:\n      BASE +\n      '?keywords=&location=Zambia' +\n      (GEO_ID ? '&geoId=' + encodeURIComponent(GEO_ID) : '') +\n      '&start=' + start +\n      '&f_TPR=r604800',\n  },\n}));\n"
+      },
+      "name": "LinkedIn Page Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"Merge LinkedIn Pages\" Code node (run once for all items).\n// Collapses the per-page LLM responses into ONE item shaped { jobs: [...] }, which\n// \"Normalize and Deduplicate\" already understands (parseJobsPayload accepts j.jobs).\nconst jobs = [];\nconst seen = new Set();\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  let list = null;\n  if (Array.isArray(j.jobs)) {\n    list = j.jobs;\n  } else {\n    const text =\n      (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) ||\n      (j.data && j.data.choices && j.data.choices[0] && j.data.choices[0].message && j.data.choices[0].message.content) ||\n      null;\n    if (text) {\n      try {\n        const parsed = JSON.parse(String(text).trim());\n        list = Array.isArray(parsed) ? parsed : parsed.jobs;\n      } catch (e) {\n        const m = String(text).match(/\\{[\\s\\S]*\"jobs\"[\\s\\S]*\\}/);\n        if (m) { try { list = JSON.parse(m[0]).jobs; } catch (e2) { list = null; } }\n      }\n    }\n  }\n  if (!Array.isArray(list)) continue;\n  for (const job of list) {\n    const k = ((job.title || '') + '|' + (job.company || '')).toLowerCase().trim();\n    if (!k || seen.has(k)) continue;\n    seen.add(k);\n    jobs.push(job);\n  }\n}\nreturn [{ json: { jobs } }];\n"
+      },
+      "name": "Merge LinkedIn Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        592
+      ]
     }
   ],
   "connections": {
@@ -493,7 +529,7 @@
             "index": 0
           },
           {
-            "node": "Fetch LinkedIn Zambia",
+            "node": "LinkedIn Page Plan",
             "type": "main",
             "index": 0
           },
@@ -519,7 +555,7 @@
             "index": 0
           },
           {
-            "node": "Fetch LinkedIn Zambia",
+            "node": "LinkedIn Page Plan",
             "type": "main",
             "index": 0
           },
@@ -623,9 +659,9 @@
       "main": [
         [
           {
-            "node": "Combine All Sources",
+            "node": "Merge LinkedIn Pages",
             "type": "main",
-            "index": 2
+            "index": 0
           }
         ]
       ]
@@ -711,6 +747,28 @@
     "Deep Enrich After Ingest": {
       "main": [
         []
+      ]
+    },
+    "LinkedIn Page Plan": {
+      "main": [
+        [
+          {
+            "node": "Fetch LinkedIn Zambia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge LinkedIn Pages": {
+      "main": [
+        [
+          {
+            "node": "Combine All Sources",
+            "type": "main",
+            "index": 2
+          }
+        ]
       ]
     }
   }

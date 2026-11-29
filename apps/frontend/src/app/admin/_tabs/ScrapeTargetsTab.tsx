@@ -215,6 +215,9 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
               <th className="p-3 font-medium">URL</th>
               <th className="p-3 font-medium">Interval</th>
               <th className="p-3 font-medium">Last Scraped</th>
+              <th className="p-3 font-medium" title="Items created by this target in the last 30 days, and how many are live">
+                Yield (30d)
+              </th>
               <th className="p-3 font-medium text-right">Actions</th>
             </tr>
           </thead>
@@ -222,14 +225,14 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
             {loading && targets.length === 0 ? (
               [0, 1, 2].map((i) => (
                 <tr key={i}>
-                  <td colSpan={6} className="p-3">
+                  <td colSpan={7} className="p-3">
                     <Skeleton className="h-8 w-full" />
                   </td>
                 </tr>
               ))
             ) : targets.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-4 text-center text-muted-foreground">
+                <td colSpan={7} className="p-4 text-center text-muted-foreground">
                   No targets configured — add a careers or tenders page above.
                 </td>
               </tr>
@@ -243,6 +246,11 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                         <Pill variant="muted">paused</Pill>
                       ) : isOverdue(t) ? (
                         <Pill variant="warning">due</Pill>
+                      ) : null}
+                      {t.last_status === "ok" && (t.consecutive_empty_runs ?? 0) >= 2 ? (
+                        <span title="Last runs succeeded but found no listings">
+                          <Pill variant="warning">empty x{t.consecutive_empty_runs}</Pill>
+                        </span>
                       ) : null}
                       {t.last_status === "error" ? (
                         <span title={t.last_error ?? undefined}>
@@ -265,6 +273,13 @@ export function ScrapeTargetsTab({ token }: { token: string }) {
                     title={t.last_scraped_at ? new Date(t.last_scraped_at).toLocaleString() : undefined}
                   >
                     {relativeTime(t.last_scraped_at)}
+                  </td>
+                  <td
+                    className="p-3 whitespace-nowrap"
+                    title={`Created in the last ${t.yield_window_days ?? 30} days / live (published)`}
+                    data-testid={`yield-${t.id}`}
+                  >
+                    {t.jobs_found_30d ?? 0} found / {t.jobs_published_30d ?? 0} live
                   </td>
                   <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     <button

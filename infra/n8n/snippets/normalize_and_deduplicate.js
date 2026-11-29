@@ -160,9 +160,10 @@ const prepNames = [
 
 function linksForBranch(index) {
   try {
-    const prep = $(prepNames[index]).first();
-    const links = prep?.json?.extractedLinks;
-    return Array.isArray(links) ? links : [];
+    // .all(): sources that fetch several pages (LinkedIn) emit one prep item per page.
+    return $(prepNames[index])
+      .all()
+      .flatMap((prep) => (Array.isArray(prep?.json?.extractedLinks) ? prep.json.extractedLinks : []));
   } catch {
     return [];
   }

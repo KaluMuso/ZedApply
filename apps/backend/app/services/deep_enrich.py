@@ -28,6 +28,7 @@ from app.services.skill_resolver import resolve_skill_ids
 from app.core.config import get_settings
 from app.services.description_body_extractor import merge_description_extraction
 from app.services.html_render import render_job_description_html
+from app.services.roundup_children import RoundupChildStats, evaluate_roundup_child
 from app.services.job_expiry import build_expired_dismiss_patch, is_closing_date_past
 from app.services.job_publication import apply_contact_activation
 from app.services.listing_page_apply import apply_listing_page_fallback
@@ -754,10 +755,16 @@ async def enrich_job_deep(
             row.get("company"),
         )
         child_ids: list[str] = []
+        stats = RoundupChildStats()
         for role in roles:
+            keep, reason = evaluate_roundup_child(role, row)
+            stats.record(reason)
+            if not keep:
+                continue
             child_id = await _insert_child_job(supabase, row, role, parent_sig=sig)
             if child_id:
                 child_ids.append(child_id)
+        logger.info("deep_enrich roundup split job=%s %s", job_id, stats.summary())
         now = datetime.now(timezone.utc).isoformat()
         supabase.table("jobs").update(
             {
@@ -770,7 +777,7 @@ async def enrich_job_deep(
                 "deep_enriched_at": now,
             }
         ).eq("id", job_id).execute()
-        detail = f"children={','.join(child_ids)}"
+        detail = f"children={','.join(child_ids)} {stats.summary()}"
         _log_enrich(
             supabase,
             job_id=job_id,

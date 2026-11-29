@@ -75,6 +75,7 @@ async def test_enrich_split_deactivates_parent(parent_row):
                 "title": "Bricklayer",
                 "description_md": "## Role\n\nBrick work " * 5,
                 "skills_required": ["a", "b", "c", "d", "e"],
+                "apply_url": "https://buildco.example/apply/bricklayer",
             }
         ),
         DeepEnrichRole.model_validate(
@@ -82,6 +83,7 @@ async def test_enrich_split_deactivates_parent(parent_row):
                 "title": "Carpenter",
                 "description_md": "## Role\n\nWood work " * 5,
                 "skills_required": ["a", "b", "c", "d", "e"],
+                "apply_url": "https://buildco.example/apply/carpenter",
             }
         ),
     ]
