@@ -98,7 +98,7 @@ async def test_receipts_ignore_marketing_opt_out():
 async def test_whatsapp_stop_start(text, enabled, reply):
     db = DB({"users": [{"id": "user-1"}], "consent_log": []})
     with patch("app.services.whatsapp.send_whatsapp_message", new=AsyncMock()) as send:
-        res = await unsub.handle_whatsapp_keyword(db, "+260971111111", text)
+        res = await unsub.handle_whatsapp_keyword(db, "+260970000001", text)
     assert res in ("stop", "start")
     assert db.written("users", "update") == [{"whatsapp_alerts": enabled}]
     assert reply in send.await_args.args[1].lower()
@@ -119,7 +119,7 @@ def test_stopped_user_not_eligible_for_whatsapp_digest():
     from app.services.notification_channels import wants_whatsapp_digest
 
     row = {"preferred_notification_channel": "whatsapp", "subscription_tier": "starter",
-           "whatsapp_verified": True, "whatsapp_number": "+260971111111"}
+           "whatsapp_verified": True, "whatsapp_number": "+260970000001"}
     assert wants_whatsapp_digest(row)
     assert not wants_whatsapp_digest({**row, "whatsapp_alerts": False})
 
