@@ -95,3 +95,13 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 - **Rollback:** `DROP FUNCTION public.match_jobs_for_user(uuid, real, integer);`
   then re-run the `match_jobs_for_user` body from 188 (verbatim in that file) in
   a new higher-numbered migration. Then re-run `scripts/rescore_matches.py --all --apply`.
+
+### 193_match_rpc_perf.sql (match RPC perf, 57014 statement timeouts 2026-11-28)
+
+- **Effect:** `match_jobs_for_user` v11 — same signature, GRANTs, scoring and
+  results as v10 (192), but the user's skill/alias terms are normalised once into
+  arrays, the cheap filters + semantic gate (sim >= 0.624) run first in a
+  MATERIALIZED `cand` CTE, and the text overlap (strpos per term) runs only on
+  those candidates. Prod profile: owner 13.4s -> ~0.1s, normal user 1.2s -> ~0.09s.
+- **Rollback:** re-run `192_skill_gate_weights.sql` (it DROPs and recreates the
+  function; no data changes, so no rescore needed).
