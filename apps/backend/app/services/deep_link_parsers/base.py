@@ -118,6 +118,10 @@ def is_non_apply_url(url: str) -> bool:
     host = normalize_hostname(url)
     if not host:
         return True
+    from app.services.listing_page_apply import is_promo_apply_url
+
+    if is_promo_apply_url(url):
+        return True
     lower = url.lower()
     if any(fragment in host for fragment in _NON_APPLY_HOST_FRAGMENTS):
         return True
@@ -151,8 +155,39 @@ def dedupe_emails(emails: list[str]) -> list[str]:
     return ordered
 
 
+def _decode_cfemail(hex_str: str) -> str | None:
+    """Decode Cloudflare email-protection (data-cfemail) hex into an address."""
+    try:
+        raw = bytes.fromhex(hex_str.strip())
+        key = raw[0]
+        return bytes(b ^ key for b in raw[1:]).decode("utf-8")
+    except (ValueError, IndexError, UnicodeDecodeError):
+        return None
+
+
+def cloudflare_protected_emails(scope: Tag | BeautifulSoup) -> list[str]:
+    """Emails hidden behind Cloudflare's "[email protected]" obfuscation.
+
+    GoZambiaJobs pages serve ``<a class="__cf_email__" data-cfemail="...">``,
+    so the plain-text/mailto scan never saw the employer address.
+    """
+    found: list[str] = []
+    for node in scope.find_all(attrs={"data-cfemail": True}):
+        addr = _decode_cfemail(str(node.get("data-cfemail") or ""))
+        if addr:
+            found.append(addr)
+    for anchor in scope.find_all("a", href=True):
+        href = str(anchor.get("href") or "")
+        marker = "/cdn-cgi/l/email-protection#"
+        if marker in href:
+            addr = _decode_cfemail(href.split(marker, 1)[1])
+            if addr:
+                found.append(addr)
+    return found
+
+
 def emails_from_scope(scope: Tag | BeautifulSoup, raw_html: str) -> list[str]:
-    emails: list[str] = []
+    emails: list[str] = cloudflare_protected_emails(scope)
     for anchor in scope.find_all("a", href=True):
         href = str(anchor.get("href") or "")
         if href.lower().startswith("mailto:"):

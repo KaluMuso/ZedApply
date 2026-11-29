@@ -53,6 +53,7 @@ from app.services.job_quality import (
     split_multi_role_listing,
     strip_scraper_metadata,
 )
+from app.services.job_expiry import is_closing_date_past
 from app.services.job_activation import (
     apply_review_state_to_row,
     compute_review_state,
@@ -945,7 +946,8 @@ async def _ingest_one_job(
       - "merged" — fingerprint match; provenance/contacts updated on existing row.
       - "duplicate" — reserved for legacy no-op duplicates (unused after merge path).
       - "skipped" — apply_url/source_url matched the aggregator blacklist,
-        OR the company name ends with a foreign-country suffix (PR F).
+        OR the company name ends with a foreign-country suffix (PR F),
+        OR the closing date is already in the past (detail ``expired``).
       - "error" — anything else; detail carries the short reason.
 
     Shared between the n8n bulk-ingest route and Slice F's WhatsApp
@@ -1078,6 +1080,17 @@ async def _ingest_one_job(
             )
             if extracted_deadline:
                 job_data["closing_date"] = extracted_deadline.isoformat()
+
+        # Already-closed listings never enter the pipeline (and so never reach
+        # the review queue). Runs on explicit/LLM-extracted deadlines only; the
+        # default deadline below is always in the future.
+        if is_closing_date_past(job_data.get("closing_date")):
+            logger.info(
+                "ingest_one_job: skipped expired listing (title=%r closing_date=%s)",
+                job.title,
+                job_data.get("closing_date"),
+            )
+            return "skipped", "expired"
 
         # PR #314: Final fallback — default to today + 14 days when
         # neither the scraper nor the LLM extracted a real deadline.

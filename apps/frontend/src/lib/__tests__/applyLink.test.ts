@@ -3,6 +3,8 @@ import {
   buildEmailIntroduction,
   isAggregatorApplyUrl,
   isExternalApplyHref,
+  isPromoApplyUrl,
+  listingPageSite,
   resolveApplyAction,
   resolveApplyActionOrSupport,
   resolveApplyContactMethods,
@@ -129,5 +131,64 @@ describe("resolveApplyActionOrSupport", () => {
     expect(action.label).toBe("Contact Support");
     expect(action.applySource).toBe("source_fallback");
     expect(action.href).toMatch(/^mailto:support@zedapply\.com/);
+  });
+});
+
+describe("listing page apply (LinkedIn / GoZambiaJobs)", () => {
+  it("linkedin_listing_apply_url_gets_apply_on_linkedin_label", () => {
+    const action = resolveApplyAction({
+      title: "Engineer",
+      apply_url: "https://zm.linkedin.com/jobs/view/overhead-line-design-engineer-at-zut-123",
+      apply_source: "listing_page",
+    });
+    expect(action?.label).toBe("Apply on LinkedIn");
+    expect(action?.applySource).toBe("listing_page");
+    expect(action?.external).toBe(true);
+  });
+
+  it("gozambiajobs_listing_page_is_apply_path_when_flagged", () => {
+    const url = "https://www.gozambiajobs.com/jobs/804889726-operations-office-administrator";
+    const action = resolveApplyAction({
+      title: "Administrator",
+      apply_url: url,
+      apply_source: "listing_page",
+    });
+    expect(action?.label).toBe("Apply on GoZambiaJobs");
+    expect(action?.href).toBe(url);
+    const methods = resolveApplyContactMethods({
+      title: "Administrator",
+      apply_url: url,
+      apply_source: "listing_page",
+    });
+    expect(methods).toHaveLength(1);
+    expect(methods[0].label).toBe("Apply on GoZambiaJobs");
+  });
+
+  it("promo_apply_url_is_ignored_and_listing_page_used", () => {
+    const job = {
+      title: "Administrator",
+      apply_url: "https://myairtelapp.onelink.me/Dldp/8cqjjdi7",
+      source_url: "https://www.gozambiajobs.com/jobs/804889726-operations-office-administrator",
+    };
+    expect(isPromoApplyUrl(job.apply_url)).toBe(true);
+    const action = resolveApplyAction(job);
+    expect(action?.label).toBe("Apply on GoZambiaJobs");
+    expect(action?.href).toBe(job.source_url);
+  });
+
+  it("employer_email_beats_listing_page", () => {
+    const action = resolveApplyAction({
+      title: "Administrator",
+      apply_email: "hr@employer.co.zm",
+      source_url: "https://www.gozambiajobs.com/jobs/804889726-operations-office-administrator",
+    });
+    expect(action?.label).toBe("Apply");
+    expect(action?.applySource).not.toBe("listing_page");
+  });
+
+  it("board_homepage_is_not_a_listing_page", () => {
+    expect(listingPageSite("https://www.gozambiajobs.com/")).toBeNull();
+    expect(listingPageSite("https://www.linkedin.com/company/acme")).toBeNull();
+    expect(listingPageSite("https://jobwebzambia.com/jobs/12345-x")).toBeNull();
   });
 });

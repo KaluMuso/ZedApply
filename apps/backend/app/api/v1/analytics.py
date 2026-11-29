@@ -14,7 +14,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
-ApplyClickSource = Literal["direct", "source_fallback", "enriched"]
+ApplyClickSource = Literal[
+    "direct", "source_fallback", "enriched", "description_email", "listing_page"
+]
 
 
 class AnalyticsEventCreate(BaseModel):

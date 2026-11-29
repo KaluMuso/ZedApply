@@ -245,7 +245,11 @@ async def test_trigger_records_per_target_error_state():
 
 def test_migration_190_allows_every_apply_source_the_code_writes():
     root = Path(__file__).resolve().parents[3] / "infra/supabase/migrations"
-    sql = (root / "190_jobs_apply_source_widen.sql").read_text()
+    # The newest migration that (re)defines jobs_apply_source_check wins.
+    latest = sorted(
+        f for f in root.glob("*.sql") if "ADD CONSTRAINT jobs_apply_source_check" in f.read_text()
+    )[-1]
+    sql = latest.read_text()
     allowed = set(re.findall(r"'([a-z_]+)'", sql.split("CHECK", 1)[1]))
     code = Path(__file__).resolve().parents[1] / "app"
     written: set[str] = set()

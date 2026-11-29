@@ -198,6 +198,11 @@ def has_valid_apply_path(job: dict[str, Any]) -> tuple[bool, str | None]:
     """
     if _apply_url_is_real(job.get("apply_url")):
         return True, None
+    if job.get("apply_source") == "listing_page" and str(
+        job.get("apply_url") or ""
+    ).strip():
+        # Applying happens on the LinkedIn / GoZambiaJobs listing page itself.
+        return True, None
     apply_email = job.get("apply_email")
     if apply_email and EMAIL_RE.match(str(apply_email).strip()):
         return True, None
@@ -266,6 +271,10 @@ def sanitize_apply_url(url: str | None) -> str | None:
         return None
     s = url.strip()
     if not s:
+        return None
+    from app.services.listing_page_apply import is_promo_apply_url
+
+    if is_promo_apply_url(s):
         return None
     for pat in APPLY_URL_BLOCKED_PATTERNS:
         if pat.match(s):

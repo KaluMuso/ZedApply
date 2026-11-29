@@ -31,9 +31,19 @@ def job_needs_enrichment(row: dict) -> bool:
 
 def _merge_review_state(row: dict, patch: dict[str, Any]) -> None:
     """Recompute Track 4e review flags after apply-path enrichment."""
+    from app.services.job_expiry import build_expired_dismiss_patch, is_closing_date_past
     from app.services.job_publication import apply_contact_activation
+    from app.services.listing_page_apply import apply_listing_page_fallback
 
     merged = {**row, **patch}
+    if merged.get("enrichment_attempted_at"):
+        # Enrichment had its chance and found no employer contact. On
+        # LinkedIn / GoZambiaJobs the listing page itself is the apply path.
+        fallback = dict(merged)
+        if apply_listing_page_fallback(fallback):
+            for key in ("apply_url", "apply_source", "deactivation_reason"):
+                patch[key] = fallback.get(key)
+            merged.update({k: patch[k] for k in ("apply_url", "apply_source")})
     state = compute_review_state(
         apply_url=merged.get("apply_url"),
         apply_email=merged.get("apply_email"),
@@ -46,6 +56,9 @@ def _merge_review_state(row: dict, patch: dict[str, Any]) -> None:
     )
     apply_review_state_to_row(patch, state)
     apply_contact_activation(patch)
+    if is_closing_date_past(merged.get("closing_date")):
+        # Already closed: hide it and keep it out of the review queue.
+        patch.update(build_expired_dismiss_patch())
 
 
 def _apply_enrichment_patch(
