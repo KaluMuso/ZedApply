@@ -125,6 +125,11 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 - **Rollback:** first `UPDATE jobs SET apply_source = 'source_fallback' WHERE
   apply_source = 'listing_page'`, then re-run `190_jobs_apply_source_widen.sql`.
 
+### 197_black_friday_trial.sql
+Safe to roll back before the campaign scripts run with `--apply`:
+`DROP TABLE public.campaign_sends; DROP TABLE public.plan_grants; ALTER TABLE public.users DROP COLUMN match_quota_window_start; ALTER TABLE public.subscriptions DROP COLUMN grant_campaign;`
+and re-run the `downgrade_expired_subscriptions()` body from 053. After a campaign ran, `plan_grants` holds every prior value; keep it.
+
 ### 198_non_job_free_programmes_any_type.sql (hide free courses labelled internship, 2026-11-29)
 
 - **Effect:** `public.is_non_job_title` only (same signature). Strong course titles

@@ -73,6 +73,35 @@ def effective_subscription_tier(row: dict[str, Any], *, now: datetime | None = N
     return normalize_tier(row.get("subscription_tier"))
 
 
+def resolve_effective_tier(
+    user_row: dict[str, Any],
+    sub_row: dict[str, Any] | None = None,
+    *,
+    now: datetime | None = None,
+) -> str:
+    """Single read-time answer to "what tier does this user have right now?".
+
+    Order: (1) users.subscription_expires_at in the past -> free, whatever the
+    subscriptions row says (this is what ends campaign trials and lapsed plans
+    even when the daily downgrade cron has not run); (2) with no users expiry, an
+    active paid subscriptions row whose current_period_end has passed -> free;
+    (3) otherwise an active subscriptions row wins, else users.subscription_tier.
+    """
+    current = now or datetime.now(timezone.utc)
+    if not subscription_period_active(user_row, now=current):
+        return "free"
+    sub_active = bool(sub_row) and sub_row.get("status") == "active"
+    if sub_active:
+        sub_tier = normalize_tier(sub_row.get("tier"))
+        user_has_expiry = _parse_expires_at(user_row.get("subscription_expires_at")) is not None
+        if sub_tier != "free" and not user_has_expiry:
+            period_end = _parse_expires_at(sub_row.get("current_period_end"))
+            if period_end is not None and period_end <= current:
+                return "free"
+        return sub_tier
+    return normalize_tier(user_row.get("subscription_tier"))
+
+
 def normalize_tier(raw: str | None) -> str:
     """Return canonical tier key; unknown values fall back to free."""
     key = (raw or "free").strip().lower()
@@ -146,8 +175,8 @@ async def load_user_welcome_fields(user_id: str, supabase: Client) -> dict[str, 
     result = (
         supabase.table("users")
         .select(
-            "subscription_tier, welcome_match_bonus, welcome_match_bonus_until, "
-            "promotion_applied_until, referral_match_bonus"
+            "subscription_tier, subscription_expires_at, welcome_match_bonus, "
+            "welcome_match_bonus_until, promotion_applied_until, referral_match_bonus"
         )
         .eq("id", user_id)
         .limit(1)
@@ -163,16 +192,13 @@ async def get_effective_match_limit(user_id: str, supabase: Client) -> int:
 
     sub_res = (
         supabase.table("subscriptions")
-        .select("tier, status")
+        .select("tier, status, current_period_end")
         .eq("user_id", user_id)
         .limit(1)
         .execute()
     )
     sub = _first_row(sub_res.data)
-    if sub and sub.get("status") == "active":
-        tier = normalize_tier(sub.get("tier"))
-    else:
-        tier = normalize_tier(welcome_row.get("subscription_tier") or "free")
+    tier = resolve_effective_tier(welcome_row, sub)
 
     base_limit = tier_limits.get(tier, tier_limits.get("free", TIER_MATCH_LIMITS["free"]))
     referral_extra = 0
