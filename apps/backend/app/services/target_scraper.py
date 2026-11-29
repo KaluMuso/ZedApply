@@ -5,6 +5,7 @@ from typing import Any
 from supabase import Client
 
 from app.services.gemini_direct import generate_json
+from app.services.job_expiry import is_closing_date_past, parse_closing_date
 from app.services.scrape_target_status import TargetScrapeError, record_target_result
 from app.services.scraped_tenders import build_scraped_tender_row
 from app.services.tender_link_scraper import fetch_source_html
@@ -20,6 +21,8 @@ Each object must have:
 - "title": The title of the job.
 - "apply_url": The specific URL or relative path to apply or read more about the job.
 - "location": The location of the job, or an empty string if not found.
+- "closing_date": The application deadline as YYYY-MM-DD if the page states one,
+  otherwise an empty string.
 - "description": Any description text for this job that appears on the page
   (summary, responsibilities, requirements) reproduced faithfully. Use an
   empty string if the page only lists titles/links with no per-job text.
@@ -42,6 +45,7 @@ JOB_LIST_SCHEMA = {
                     "apply_url": {"type": "STRING"},
                     "location": {"type": "STRING"},
                     "description": {"type": "STRING"},
+                    "closing_date": {"type": "STRING"},
                 },
                 "required": ["title", "apply_url", "location", "description"],
             },
@@ -290,6 +294,11 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
             else:
                 location = item.get("location", "").strip()
 
+                closing_raw = str(item.get("closing_date") or "").strip()
+                if is_closing_date_past(closing_raw):
+                    # Already closed: don't queue it for review at all.
+                    continue
+
                 # Check duplicate
                 dup_url = supabase.table("jobs").select("id").eq("source_url", apply_url).execute()
                 if dup_url.data:
@@ -299,7 +308,9 @@ async def trigger_scrape_targets(supabase: Client) -> dict[str, Any]:
                 if dup_title.data:
                     continue
 
+                closing = parse_closing_date(closing_raw)
                 supabase.table("jobs").insert({
+                    "closing_date": closing.isoformat() if closing else None,
                     "title": title,
                     "company": company_name,
                     "location": location,

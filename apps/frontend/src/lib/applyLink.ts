@@ -1,6 +1,11 @@
 /** Apply button targets + analytics source for match/job cards (Track 4e). */
 
-export type ApplyClickSource = "direct" | "source_fallback" | "enriched" | "description_email";
+export type ApplyClickSource =
+  | "direct"
+  | "source_fallback"
+  | "enriched"
+  | "description_email"
+  | "listing_page";
 
 export interface ApplyJobFields {
   title: string;
@@ -44,6 +49,20 @@ const AGGREGATOR_HOSTS = new Set([
   "everjobs.com.zm",
 ]);
 
+/**
+ * Boards where applying happens on the listing page itself (LinkedIn "Easy
+ * Apply", GoZambiaJobs "Apply for this job"). Mirrors
+ * apps/backend/app/services/listing_page_apply.py.
+ */
+const LISTING_PAGE_APPLY_HOSTS: Record<string, { label: string; path: RegExp }> = {
+  "linkedin.com": { label: "LinkedIn", path: /^\/(?:comm\/)?jobs\/view\//i },
+  "gozambiajobs.com": { label: "GoZambiaJobs", path: /^\/jobs\/\d+/i },
+};
+
+/** Ad / sister-site links boards stamp on every listing — never an apply route. */
+const PROMO_HOST_FRAGMENTS = ["onelink.me", "airtelmoney.co.zm", "ourwords.africa"];
+const SISTER_BOARD_HOST_RE = /(^|\.)go(?!zambia)[a-z]+jobs\.com$/i;
+
 function hostnameFromUrl(url: string): string | null {
   try {
     const host = new URL(url).hostname.toLowerCase();
@@ -62,6 +81,37 @@ export function isAggregatorApplyUrl(url: string | null | undefined): boolean {
   return [...AGGREGATOR_HOSTS].some(
     (domain) => host === domain || host.endsWith(`.${domain}`),
   );
+}
+
+/** True for ad/sister-site URLs that must not be offered as an apply link. */
+export function isPromoApplyUrl(url: string | null | undefined): boolean {
+  if (!url?.trim()) return false;
+  const host = hostnameFromUrl(url.trim());
+  if (!host) return false;
+  return (
+    PROMO_HOST_FRAGMENTS.some((frag) => host.includes(frag)) ||
+    SISTER_BOARD_HOST_RE.test(host)
+  );
+}
+
+/** Board label ("LinkedIn" / "GoZambiaJobs") when url is a per-job listing page. */
+export function listingPageSite(url: string | null | undefined): string | null {
+  const raw = url?.trim();
+  if (!raw || !/^https?:\/\//i.test(raw)) return null;
+  const host = hostnameFromUrl(raw);
+  if (!host) return null;
+  let path = "";
+  try {
+    path = new URL(raw).pathname;
+  } catch {
+    return null;
+  }
+  for (const [suffix, cfg] of Object.entries(LISTING_PAGE_APPLY_HOSTS)) {
+    if (host === suffix || host.endsWith(`.${suffix}`)) {
+      return cfg.path.test(path) ? cfg.label : null;
+    }
+  }
+  return null;
 }
 
 /** Plain-text intro users can paste into an email client (Apply modal). */
@@ -89,6 +139,7 @@ function applySourceFromField(
     return "description_email";
   }
   if (job.apply_source === "enriched") return "enriched";
+  if (job.apply_source === "listing_page") return "listing_page";
   return field === "url" ? "direct" : "direct";
 }
 
@@ -103,8 +154,32 @@ function normalizePhone(raw: string): string | null {
 function employerApplyUrl(job: ApplyJobFields): string | null {
   const url = job.apply_url?.trim();
   if (!url || !/^https?:\/\//i.test(url)) return null;
-  if (isAggregatorApplyUrl(url)) return null;
+  if (isAggregatorApplyUrl(url) || isPromoApplyUrl(url)) return null;
+  // LinkedIn / GoZambiaJobs listing pages are handled by listingPageApply().
+  if (listingPageSite(url)) return null;
   return url;
+}
+
+export interface ListingPageApply {
+  url: string;
+  site: string;
+}
+
+/**
+ * Apply-on-the-listing-page affordance. Used when the job has no employer URL,
+ * email or phone: apply_url saved as 'listing_page' (or a LinkedIn listing
+ * URL), else the job's own source_url on a listing-page board.
+ */
+export function listingPageApply(job: ApplyJobFields): ListingPageApply | null {
+  if (job.apply_email?.trim()) return null;
+  if (job.contact_phone && normalizePhone(job.contact_phone)) return null;
+  for (const candidate of [job.apply_url, job.source_url]) {
+    const url = candidate?.trim();
+    if (!url) continue;
+    const site = listingPageSite(url);
+    if (site) return { url, site };
+  }
+  return null;
 }
 
 /** Resolve primary apply affordance for compact job cards. */
@@ -137,6 +212,16 @@ export function resolveApplyAction(job: ApplyJobFields): ApplyAction | null {
       label: "Apply",
       applySource: "direct",
       external: false,
+    };
+  }
+
+  const listing = listingPageApply(job);
+  if (listing) {
+    return {
+      href: listing.url,
+      label: `Apply on ${listing.site}`,
+      applySource: "listing_page",
+      external: true,
     };
   }
 
@@ -210,6 +295,18 @@ export function resolveApplyContactMethods(job: ApplyJobFields): ApplyContactMet
       copyValue: phone,
       href: `https://wa.me/${waDigits}`,
       applySource: "direct",
+    });
+  }
+
+  const listing = url ? null : listingPageApply(job);
+  if (listing) {
+    push({
+      kind: "website",
+      label: `Apply on ${listing.site}`,
+      display: listing.url.replace(/^https?:\/\//i, "").replace(/\/$/, ""),
+      copyValue: listing.url,
+      href: listing.url,
+      applySource: "listing_page",
     });
   }
 

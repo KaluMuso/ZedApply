@@ -117,3 +117,10 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
 - **Rollback:** re-run `193_match_rpc_perf.sql` (it DROPs and recreates the
   function; no data changes). Then re-run `scripts/rescore_matches.py --all --apply`
   if stored matches were rescored under 194.
+
+### 195_jobs_apply_source_listing_page.sql (apply_source 'listing_page', 2026-11-29)
+
+- **Effect:** `jobs_apply_source_check` additionally allows `'listing_page'`
+  (apply on the LinkedIn / GoZambiaJobs listing page itself).
+- **Rollback:** first `UPDATE jobs SET apply_source = 'source_fallback' WHERE
+  apply_source = 'listing_page'`, then re-run `190_jobs_apply_source_widen.sql`.

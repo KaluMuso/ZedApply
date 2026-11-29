@@ -1,6 +1,6 @@
 """Track 4b coverage: job eligibility, match crediting, and cron."""
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -227,7 +227,7 @@ def _job(**overrides):
         "skills_required": ["accounting", "reporting", "reconciliation"],
         "source": JobSource.scraper,
         "source_url": "https://careers.teveta.org.zm/jobs/accounts-officer",
-        "closing_date": "2026-06-30",
+        "closing_date": (date.today() + timedelta(days=30)).isoformat(),
     }
     data.update(overrides)
     return JobCreate(**data)

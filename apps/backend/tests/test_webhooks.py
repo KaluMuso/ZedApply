@@ -9,7 +9,7 @@ Covers slice 2D-1c hardening:
 - Subscription/pay accepts Lenco sub-channel payment_method values.
 """
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -412,7 +412,7 @@ def test_whatsapp_channel_branch_routes_to_extractor(
         ),
         "apply_url": None,
         "apply_email": "careers@zanaco.co.zm",
-        "closing_date": "2026-06-15",
+        "closing_date": (date.today() + timedelta(days=30)).isoformat(),
         "skills_required": ["accounting", "ifrs", "excel"],
         "confidence": 85,
     }
@@ -491,7 +491,7 @@ def test_whatsapp_channel_rebroadcast_returns_duplicate(
         "location": "Lusaka",
         "description": "ZICA Licentiate or higher. Strong Excel and IFRS knowledge.",
         "apply_email": "careers@zanaco.co.zm",
-        "closing_date": "2026-06-15",
+        "closing_date": (date.today() + timedelta(days=30)).isoformat(),
         "skills_required": ["accounting"],
         "confidence": 85,
     }

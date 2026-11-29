@@ -28,7 +28,9 @@ from app.services.skill_resolver import resolve_skill_ids
 from app.core.config import get_settings
 from app.services.description_body_extractor import merge_description_extraction
 from app.services.html_render import render_job_description_html
+from app.services.job_expiry import build_expired_dismiss_patch, is_closing_date_past
 from app.services.job_publication import apply_contact_activation
+from app.services.listing_page_apply import apply_listing_page_fallback
 from app.services.job_quality import (
     APPLY_PATH_DEACTIVATION_REASONS,
     has_valid_apply_path,
@@ -450,6 +452,9 @@ def _role_to_job_patch(
     )
     patch["description_html"] = description_html or None
     patch["section_html"] = section_html or None
+    # The full page was fetched and no employer contact surfaced: on LinkedIn /
+    # GoZambiaJobs the listing page itself is the apply path.
+    apply_listing_page_fallback(patch)
     review = compute_review_state(
         apply_url=patch.get("apply_url"),
         apply_email=patch.get("apply_email"),
@@ -501,6 +506,15 @@ async def _insert_child_job(
     parent_sig: str,
 ) -> str | None:
     patch = _role_to_job_patch(role, parent, parent_sig=parent_sig)
+    if is_closing_date_past(patch.get("closing_date")):
+        # Roundup posts often list roles that already closed; don't create
+        # children that would just land in the review queue as expired.
+        logger.info(
+            "deep_enrich skipped expired child %r (closing_date=%s)",
+            patch.get("title"),
+            patch.get("closing_date"),
+        )
+        return None
     description = str(patch.get("description") or "")
     try:
         embedding = await generate_embedding(
@@ -767,6 +781,8 @@ async def enrich_job_deep(
 
     role = roles[0]
     patch = _role_to_job_patch(role, row)
+    if is_closing_date_past(patch.get("closing_date")):
+        patch.update(build_expired_dismiss_patch())
     was_review = bool(row.get("is_review_required"))
     skills = patch.pop("skills_required", [])
     description = str(patch.get("description") or "")

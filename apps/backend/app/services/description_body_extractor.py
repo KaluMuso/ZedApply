@@ -63,6 +63,10 @@ def _pick_email(candidates: list[str]) -> Optional[str]:
 
 
 def _is_blocked_url(url: str) -> bool:
+    from app.services.listing_page_apply import is_promo_apply_url
+
+    if is_promo_apply_url(url):
+        return True
     try:
         host = (urlparse(url).netloc or "").lower()
     except Exception:
