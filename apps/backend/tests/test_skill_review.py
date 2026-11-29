@@ -115,7 +115,7 @@ class ReviewFakeSupabase:
     def __init__(self):
         self.tables: dict[str, list[dict]] = {
             "users": [
-                {"id": "admin-user-id", "phone": "+260971234567", "role": "admin"}
+                {"id": "admin-user-id", "phone": "+260970000000", "role": "admin"}
             ],
             "skills": [],
             "skill_aliases": [],

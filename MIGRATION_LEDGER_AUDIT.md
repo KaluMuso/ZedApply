@@ -1,7 +1,7 @@
 # Production Migration Ledger Audit — ZedApply
 
 **Repo:** `KaluMuso/ZedApply` @ `master` (audited commit `80bd7d51`)
-**Supabase project:** `chnesgmcuxyhwhzomdov` (ZedApply, eu-west-2, ACTIVE_HEALTHY)
+**Supabase project:** `<SUPABASE_PROJECT_REF>` (ZedApply, eu-west-2, ACTIVE_HEALTHY)
 **Date:** 2026-07-02
 **Scope:** Read-only. No SQL other than `SELECT` was run against Supabase; no repo files were renamed or modified; no code was changed. This document is the only artifact.
 

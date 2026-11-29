@@ -181,7 +181,7 @@ export default function ContactPage() {
               onChange={(e) => setPhone(e.target.value)}
               maxLength={20}
               disabled={status === "submitting"}
-              placeholder="+260971234567"
+              placeholder="+260970000000"
               className="form-input"
               style={{
                 ...inputStyle,

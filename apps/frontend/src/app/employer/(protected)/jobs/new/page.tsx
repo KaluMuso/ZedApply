@@ -227,7 +227,7 @@ export default function EmployerNewJobPage() {
                   }
                 }}
                 className="w-full rounded-lg border px-3 py-2 text-sm"
-                placeholder="+260971234567"
+                placeholder="+260970000000"
               />
             </label>
           </fieldset>

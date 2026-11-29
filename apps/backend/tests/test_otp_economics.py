@@ -55,7 +55,7 @@ class TestTrustedDeviceLogin:
         }
         resp = client.post(
             "/api/v1/auth/login",
-            json={"phone": "+260971234567"},
+            json={"phone": "+260970000000"},
             headers={"X-Device-Token": "raw-device-token"},
         )
         assert resp.status_code == 200
@@ -68,7 +68,7 @@ class TestTrustedDeviceLogin:
         mock_lookup.return_value = None
         resp = client.post(
             "/api/v1/auth/login",
-            json={"phone": "+260971234567"},
+            json={"phone": "+260970000000"},
         )
         assert resp.status_code == 401
 
@@ -86,7 +86,7 @@ class TestOtpRequestChannels:
         fake_supabase.set_table("otp_codes", FakeSupabaseQuery(data=[]))
         resp = client.post(
             "/api/v1/auth/otp/request",
-            json={"phone": "+260971234567", "channel": "email"},
+            json={"phone": "+260970000000", "channel": "email"},
         )
         assert resp.status_code == 200
         assert "email" in resp.json()["message"].lower()
@@ -105,7 +105,7 @@ class TestVerifyRememberDevice:
                 data=[
                     {
                         "id": "otp-1",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "code": "123456",
                         "verified": False,
                         "attempts": 0,
@@ -123,7 +123,7 @@ class TestVerifyRememberDevice:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "remember_device": True,
             },

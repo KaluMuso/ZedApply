@@ -6,7 +6,7 @@ from tests.conftest import FakeSupabaseQuery
 
 def _superadmin_users():
     return FakeSupabaseQuery(
-        data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "superadmin"}]
+        data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "superadmin"}]
     )
 
 

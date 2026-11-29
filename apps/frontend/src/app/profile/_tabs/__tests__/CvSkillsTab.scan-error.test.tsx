@@ -40,7 +40,7 @@ describe("CvSkillsTab image-scanned PDF error", () => {
         token="test-token"
         profileData={{
           id: "mock-id",
-          phone: "+260971111111",
+          phone: "+260970000011",
           full_name: "Mock User",
           email: "mock@example.com",
           subscription_tier: "free",

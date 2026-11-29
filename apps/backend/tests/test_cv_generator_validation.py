@@ -95,7 +95,7 @@ class TestGeneratedCVRefusalsAndEchoes:
 class TestGeneratedCVHappyPath:
     def test_typical_zambian_cv_passes(self):
         content = """KALUBA MUSONDA
-Senior Accountant | UNZA BSc Accounting | +260971234567 | kaluba@example.com
+Senior Accountant | UNZA BSc Accounting | +260970000000 | kaluba@example.com
 
 PROFESSIONAL SUMMARY
 ZICA-registered Senior Accountant with 7 years of experience across

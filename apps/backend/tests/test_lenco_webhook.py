@@ -263,7 +263,7 @@ class TestLencoWebhookRoute:
         )
         fake_supabase.set_table(
             "users",
-            FakeSupabaseQuery(data=[{"id": "user-1", "phone": "+260971234567"}]),
+            FakeSupabaseQuery(data=[{"id": "user-1", "phone": "+260970000000"}]),
         )
 
         resp = client.post(
@@ -320,7 +320,7 @@ class TestLencoWebhookRoute:
         )
         subs_spy = _UpdateSpyQuery(data=[{"id": "sub-1", "user_id": "user-1"}])
         users_spy = _UpdateSpyQuery(
-            data=[{"id": "user-1", "phone": "+260971234567", "subscription_started_at": None}]
+            data=[{"id": "user-1", "phone": "+260970000000", "subscription_started_at": None}]
         )
         fake_supabase.set_table("subscriptions", subs_spy)
         fake_supabase.set_table("users", users_spy)
@@ -462,7 +462,7 @@ class TestLencoWebhookRoute:
             data=[{"id": "sub-widget", "user_id": user_id, "tier": "free"}]
         )
         users_q = FakeSupabaseQuery(
-            data=[{"id": user_id, "phone": "+260971234567", "subscription_started_at": None}]
+            data=[{"id": user_id, "phone": "+260970000000", "subscription_started_at": None}]
         )
         fake_supabase.set_table("payments", payments_q)
         fake_supabase.set_table("subscriptions", subs_q)

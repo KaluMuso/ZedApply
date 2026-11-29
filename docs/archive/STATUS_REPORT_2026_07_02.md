@@ -3,7 +3,7 @@
 **Report date:** 2026-07-02  
 **Base branch:** `master`  
 **Master HEAD:** `db773d392f60cbe9e8382e05ae910b5e7e3a51c0` — *Cursor/wave4b student onboarding u2 (#403)* (2026-06-25)  
-**Supabase project:** `chnesgmcuxyhwhzomdov`  
+**Supabase project:** `<SUPABASE_PROJECT_REF>`  
 **Purpose:** Single-file context for a fresh Claude session (Cowork / Claude Code CLI). Read this before touching code.
 
 ---
@@ -37,7 +37,7 @@
 | **Frontend hosting** | Vercel (region `cdg1`) | Preview: `https://zed-cv.vercel.app`, `https://zedcv.vercel.app` (CORS in `main.py`) | `apps/frontend/vercel.json` |
 | **Backend API** | FastAPI in Docker | `https://api.zedapply.com` | `apps/backend` |
 | **Backend hosting** | Oracle Cloud VM, Docker Compose | `~/n8n-docker/` on OCI (per `DEPLOY.md`, `AGENTS.md`) | `DEPLOY.md` |
-| **Database** | Supabase Postgres + pgvector | `https://chnesgmcuxyhwhzomdov.supabase.co` | `infra/supabase/migrations/` |
+| **Database** | Supabase Postgres + pgvector | `https://<SUPABASE_PROJECT_REF>.supabase.co` | `infra/supabase/migrations/` |
 | **Automation** | n8n | `https://automation.vergeo.company` | `infra/n8n/*.json` |
 | **Job scraper workflow** | n8n ID `rsgZLi6UAcC3lXvu` | Every 12h | `infra/n8n/job_scraper.json` |
 | **Tender scraper workflow** | n8n ID **`ivko8bLBx169xJD7`** | Daily 06:00 cron | `infra/n8n/tender_scraper_daily.json` |
@@ -62,7 +62,7 @@
 ┌─────────────────┐                                              ┌──────────────────┐    ┌─────────────────┐
 │ automation.     │  cron: scrape / digest / heartbeat           │ Supabase Postgres│    │ WAHA WhatsApp   │
 │ vergeo.company  │ ───────────────────────────────────────────► │ + pgvector HNSW  │    │ OTP + digests   │
-│ (n8n)           │  POST /jobs/ingest, /admin/*                 │ chnesgmcuxyhwhzomdov│  │ NOWEB session   │
+│ (n8n)           │  POST /jobs/ingest, /admin/*                 │ <SUPABASE_PROJECT_REF>│  │ NOWEB session   │
 └─────────────────┘                                              └──────────────────┘    └─────────────────┘
          │                                                                    │
          │ OpenRouter (gemini-2.5-flash)                                      │ Storage buckets

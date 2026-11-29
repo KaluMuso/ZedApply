@@ -6,7 +6,7 @@ This Refund Policy applies to subscription fees paid to **Zed Apply** (ZedApply)
 
 This policy supplements our [Terms of Service](/legal/terms). If there is a conflict on refunds, **this policy prevails** for refund eligibility.
 
-**Contact:** [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) · In-app: open **Bwana** chat and type **talk to human** for billing help.
+**Contact:** [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) · In-app: open **Bwana** chat and type **talk to human** for billing help.
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ This includes partial use (e.g. one cover letter).
 ## 6. How to request a refund
 
 1. **In-app (preferred):** Bwana chat → **talk to human**. Include your phone (+260…), charge date, tier, and whether you used AI documents.
-2. **Email:** [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) with the same details.
+2. **Email:** [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) with the same details.
 
 We aim to respond within **2 business days**. Approved refunds are returned to the **original payment method** where the processor allows; otherwise we agree an alternative (e.g. Lenco reversal).
 

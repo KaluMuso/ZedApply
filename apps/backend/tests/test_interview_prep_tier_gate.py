@@ -17,7 +17,7 @@ import pytest
 
 
 def _make_user_row(user_id: str = "test-user-id", role: str = "user") -> dict:
-    return {"id": user_id, "phone": "+260971234567", "role": role}
+    return {"id": user_id, "phone": "+260970000000", "role": role}
 
 
 def _make_sub_row(tier: str) -> dict:

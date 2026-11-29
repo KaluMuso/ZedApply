@@ -79,7 +79,7 @@ def test_tiers_endpoint_returns_checkout_price_for_promo_user(
             data=[
                 {
                     "id": "test-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "role": "user",
                     "promotion_applied_until": promo_until,
                 }

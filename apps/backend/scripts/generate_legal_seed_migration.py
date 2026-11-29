@@ -2,6 +2,7 @@
 """Generate infra/supabase/migrations/063_seed_legal_docs.sql from docs/legal_content/."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -54,6 +55,11 @@ def main() -> None:
         if not md_path.is_file():
             raise SystemExit(f"Missing {md_path}")
         content_md = md_path.read_text(encoding="utf-8")
+        if "<OWNER_EMAIL>" in content_md:
+            owner_email = os.environ.get("CONTACT_EMAIL", "").strip()
+            if not owner_email:
+                raise SystemExit("Set CONTACT_EMAIL to fill <OWNER_EMAIL> in docs/legal_content before generating.")
+            content_md = content_md.replace("<OWNER_EMAIL>", owner_email)
         content_html = _render_and_sanitise(content_md)
         lines.append(f"-- {filename} -> slug '{slug}'")
         lines.append(

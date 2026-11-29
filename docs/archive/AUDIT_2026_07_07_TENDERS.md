@@ -5,7 +5,7 @@ business matching → tier gating. Includes salvage review of
 `origin/fix/tender-extraction` and fixes applied on
 `claude/investigations-ui-fixes-osy3dz`.
 
-Prod snapshot (queried 2026-07-07, project `chnesgmcuxyhwhzomdov`):
+Prod snapshot (queried 2026-07-07, project `<SUPABASE_PROJECT_REF>`):
 
 | Metric | Value |
 |---|---|

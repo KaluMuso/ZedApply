@@ -8,7 +8,7 @@ inserted ledger rows for migrations never executed; matching was down 8 days; 15
 triggers, policies, indexes, constraints, storage buckets, seeds, cron jobs) was checked
 directly against production catalogs (`pg_class`, `information_schema.columns`, `pg_proc`,
 `pg_trigger`, `pg_policies`, `pg_indexes`, `pg_constraint`, `storage.buckets`, `cron.job`)
-via the Supabase Management API (project `chnesgmcuxyhwhzomdov`). No object's existence was
+via the Supabase Management API (project `<SUPABASE_PROJECT_REF>`). No object's existence was
 inferred from the ledger.
 
 ## 1. Verdict

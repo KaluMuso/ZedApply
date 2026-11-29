@@ -141,8 +141,9 @@ class Settings(BaseSettings):
     waha_session_name: str = "default"
     # Admin ops alerts (review queue backlog → WhatsApp via WAHA).
     enable_admin_whatsapp_alerts: bool = True
-    admin_alert_phone: str = "+260761359005"
-    # Bwana chat escalation (defaults to admin_alert_phone / Kaluba).
+    # Operator WhatsApp for ops alerts (+260XXXXXXXXX). Empty disables them.
+    admin_alert_phone: str = ""
+    # Bwana chat escalation (defaults to admin_alert_phone).
     bwana_escalation_phone: str = ""
     # n8n "ZedApply - Bwana Chat Pipeline" production webhook URL.
     # When empty, FAQ/escalate/LLM run in-process on the backend.
@@ -225,9 +226,9 @@ class Settings(BaseSettings):
     admin_alert_from_email: str = ""
     # Published Resend template alias/id for daily match digests ({{{USER_NAME}}}, etc.).
     resend_daily_digest_template_id: str = "daily-job-matches"
-    # Inbox the /contact form delivers to (task #65). Defaults to the
-    # operator address that already appears in the footer + auth page.
-    contact_email: str = "convergeozambia@gmail.com"
+    # Inbox the /contact form delivers to (task #65). Set CONTACT_EMAIL in the
+    # deploy env. Empty disables the /contact relay and WAHA-down email alerts.
+    contact_email: str = ""
     app_url: str = "https://zedapply.com"
     # Public base URL of THIS backend (used to build the sponsored-ad
     # click-tracking redirect that a push notification opens).
@@ -242,7 +243,8 @@ class Settings(BaseSettings):
     # Web Push (VAPID) — private key on OCI; public key on Vercel (NEXT_PUBLIC_*).
     vapid_private_key: str = ""
     vapid_public_key: str = ""
-    vapid_claims_email: str = "convergeozambia@gmail.com"
+    # Set VAPID_CLAIMS_EMAIL in the deploy env. Empty keeps web push disabled.
+    vapid_claims_email: str = ""
 
     # Observability (Sentry)
     # If sentry_dsn is empty, Sentry init is a no-op. Set in prod env only.
@@ -357,8 +359,8 @@ class Settings(BaseSettings):
     @field_validator("admin_alert_phone", mode="before")
     @classmethod
     def _normalize_admin_alert_phone(cls, value: object) -> str:
-        if value is None:
-            return "+260761359005"
+        if value is None or not str(value).strip():
+            return ""
         return normalize_zambian_e164_phone(str(value))
 
     @model_validator(mode="after")

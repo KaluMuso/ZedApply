@@ -45,10 +45,13 @@ def _resolve_boundaries_path() -> Path | None:
             return candidate
     return None
 
-_DEFAULT_CONFIG = BwanaConfig(
-    support_email="convergeozambia@gmail.com",
-    support_phone="+260761359005",
-    escalation_whatsapp_phone="+260761359005",
+# Contact fields are blank here on purpose: the live values come from the
+# bwana_platform_config row. model_construct skips validation so the blank
+# defaults are allowed.
+_DEFAULT_CONFIG = BwanaConfig.model_construct(
+    support_email="",
+    support_phone="",
+    escalation_whatsapp_phone="",
     human_escalation_reply_template=(
         "I've flagged this for {operator}. You should hear back on WhatsApp within "
         "{sla} hours. You can also email {email} or call {phone}."

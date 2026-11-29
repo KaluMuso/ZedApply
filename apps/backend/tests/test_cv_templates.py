@@ -165,7 +165,7 @@ class TestCvTemplates:
         mock_user_query.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [{
             "full_name": "Chileshe Mwamba",
             "email": "chileshe@domain.zm",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "location": "Lusaka",
             "cv_template_preference": "modern",
             "cv_show_photo": False,
@@ -218,7 +218,7 @@ class TestCvTemplates:
         mock_user_query.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [{
             "full_name": "Chileshe Mwamba",
             "email": "chileshe@domain.zm",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "location": "Lusaka",
             "cv_template_preference": "modern",
             "cv_show_photo": False,

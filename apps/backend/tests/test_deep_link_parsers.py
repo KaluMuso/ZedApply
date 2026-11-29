@@ -57,13 +57,13 @@ class TestParseJobwebzambia:
         <html><body>
           <section class="job-application">
             <p>Email: hr@zambianbank.co.zm</p>
-            <p>Call +260 97 123 4567 for enquiries.</p>
+            <p>Call +260 97 000 0000 for enquiries.</p>
           </section>
         </body></html>
         """
         result = parse_jobwebzambia(html, "https://jobwebzambia.com/job/42")
         assert result.apply_email == "hr@zambianbank.co.zm"
-        assert result.contact_phone == "+260971234567"
+        assert result.contact_phone == "+260970000000"
 
     def test_fixture_apply_instructions(self):
         html = _fixture("jobwebzambia_sample.html")
@@ -136,9 +136,9 @@ class TestParseLinkedin:
 class TestContactPhoneExtraction:
     def test_contact_phone_extraction_zambia_format(self):
         phones = extract_phones_from_text(
-            "Contact 0971234567 or +260971234567. Salary K12500. Closing 2024."
+            "Contact 0970000000 or +260970000000. Salary K12500. Closing 2024."
         )
-        assert phones == ["+260971234567"]
+        assert phones == ["+260970000000"]
         assert extract_phones_from_text("Posted in 1990 and 2024") == []
         assert extract_phones_from_text("Package worth 12500 ngwee") == []
 

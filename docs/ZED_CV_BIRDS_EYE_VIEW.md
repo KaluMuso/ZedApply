@@ -1,7 +1,7 @@
 # Zed CV — Complete Project Birds-Eye View
 
 > Last updated: 2026-05-10
-> Owner: Kaluba Prosper Musonda (convergeozambia@gmail.com)
+> Owner: Kaluba Prosper Musonda (<OWNER_EMAIL>)
 > Repo: https://github.com/KaluMuso/zed-cv (private, branch: master)
 
 ---
@@ -13,8 +13,8 @@ Zed CV is an AI-powered job matching SaaS for Zambian professionals. Users uploa
 **Live URLs:**
 - Frontend: https://www.zedapply.com (Vercel, project: prj_Hp6wJwdSO7XVGjy5n1UGJBnrsAmr) - Domain recently changed from zedcv.vergeo.company
 - Backend API: https://zedcv-api.vergeo.company (OCI free-tier Ubuntu, Docker)
-- Supabase project: chnesgmcuxyhwhzomdov
-- WhatsApp number: +260761359005 (WAHA)
+- Supabase project: <SUPABASE_PROJECT_REF>
+- WhatsApp number: <ADMIN_PHONE> (WAHA)
 
 ### Production state as of 2026-05-09
 
@@ -491,7 +491,7 @@ The platform is **deployed but not yet in active use**. Verified via Supabase: *
 
 ```env
 # Core
-SUPABASE_URL=https://chnesgmcuxyhwhzomdov.supabase.co
+SUPABASE_URL=https://<SUPABASE_PROJECT_REF>.supabase.co
 SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_KEY=...
 JWT_SECRET=...

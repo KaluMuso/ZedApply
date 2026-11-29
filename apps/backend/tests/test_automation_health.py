@@ -56,7 +56,7 @@ class TestMutedAutoMatchDigest:
             "preferred_notification_channel": "both",
             "subscription_tier": "starter",
             "whatsapp_verified": True,
-            "whatsapp_number": "+260971234567",
+            "whatsapp_number": "+260970000000",
             "email": "a@b.com",
         }
         sent = await matches_module._send_due_digest(user, fake_supabase, now)

@@ -223,7 +223,7 @@ export function kalubaMinimalCompletenessPercent(): number {
   const sample: ProfileCompletenessInput = {
     profile: {
       id: "sample",
-      phone: "+260971234567",
+      phone: "+260970000000",
       full_name: "Kaluba Prosper Musonda",
       email: "kaluba@example.com",
       skills: [],

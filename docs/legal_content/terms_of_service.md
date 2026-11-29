@@ -35,7 +35,7 @@ You sign in using your Zambian mobile phone number in **+260XXXXXXXXX** format a
 - providing **accurate and current** information (name, contact details, work experience, skills);
 - keeping your phone number, WhatsApp account, and device secure;
 - treating each OTP as a credential — never sharing it with anyone, including someone claiming to be from Zed Apply;
-- promptly notifying us at [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) if you suspect unauthorised access.
+- promptly notifying us at [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) if you suspect unauthorised access.
 
 You are responsible for all activity under your account.
 
@@ -59,7 +59,7 @@ Paid subscription tiers, limits, and list prices are shown at [/pricing](/pricin
 
 **Payment processors.** Payments are processed in Zambian Kwacha (ZMW) by **Lenco** (mobile money) and **DPO Pay** (cards and other methods). You authorise us, via these processors, to charge the payment method you choose. We do not store full card numbers or mobile-money PINs.
 
-**Renewal and cancellation.** Paid tiers renew automatically at the end of each billing period unless you cancel. Cancellation stops future charges; paid access continues until the end of the current period. Cancel from account settings or email [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+**Renewal and cancellation.** Paid tiers renew automatically at the end of each billing period unless you cancel. Cancellation stops future charges; paid access continues until the end of the current period. Cancel from account settings or email [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>).
 
 **Refund policy.** Detailed rules — including our **7-day money-back guarantee** for eligible first-time upgrades where no AI documents have been used — are in our standalone [Refund Policy](/legal/refund). That policy forms part of these Terms. In summary:
 
@@ -107,7 +107,7 @@ You agree to indemnify Vergeo Group and Zed Apply against claims arising from yo
 
 These Terms are governed by the laws of **Zambia**. You agree to the exclusive jurisdiction of the courts of Zambia, subject to any mandatory rights you have under consumer protection law.
 
-Before formal proceedings, please contact [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) so we can try to resolve the dispute informally.
+Before formal proceedings, please contact [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) so we can try to resolve the dispute informally.
 
 ## 13. Changes to these Terms
 
@@ -115,6 +115,6 @@ We may update these Terms from time to time. The "Last updated" date at the top 
 
 ## 14. Contact
 
-Questions about these Terms: [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+Questions about these Terms: [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>).
 
 Related policies: [Privacy Policy](/legal/privacy), [Refund Policy](/legal/refund), [Cookie Policy](/legal/cookies).

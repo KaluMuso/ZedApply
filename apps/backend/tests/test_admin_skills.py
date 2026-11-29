@@ -94,7 +94,7 @@ class SkillsFakeSupabase:
             "users": [
                 {
                     "id": "admin-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "role": "admin",
                 }
             ],
@@ -276,7 +276,7 @@ class TestAdminSkillsRoutes:
 
     def test_non_admin_forbidden(self, client, skills_fake):
         skills_fake.tables["users"] = [
-            {"id": "user-1", "phone": "+260971111111", "role": "user"}
+            {"id": "user-1", "phone": "+260970000011", "role": "user"}
         ]
         token = jwt.encode(
             {"sub": "user-1"},

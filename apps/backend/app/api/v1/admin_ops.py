@@ -8,6 +8,7 @@ alert per workflow per hour no matter how many executions fail.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header
@@ -29,6 +30,8 @@ class OpsErrorAlertRequest(BaseModel):
     error: str = Field(..., min_length=1, max_length=2000)
     execution_id: str | None = Field(None, max_length=64)
 
+
+logger = logging.getLogger(__name__)
 
 class OpsErrorAlertResponse(BaseModel):
     queued: bool
@@ -72,6 +75,9 @@ async def ops_error_alert(
         .execute()
     )
     already_queued = bool(existing.data)
+    if not settings.admin_alert_phone:
+        logger.warning("ops error alert not queued: ADMIN_ALERT_PHONE is not set")
+        return OpsErrorAlertResponse(queued=False, queue_id="")
 
     message = (
         f"⚠️ n8n failures this hour for {body.workflow} — "

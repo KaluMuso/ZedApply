@@ -236,7 +236,7 @@ def _job(**overrides):
 @pytest.mark.parametrize(
     ("job", "active"),
     [
-        (_job(apply_url="https://company.test/apply", apply_email="hr@test.com", application_instructions="Call +260971234567"), True),
+        (_job(apply_url="https://company.test/apply", apply_email="hr@test.com", application_instructions="Call +260970000000"), True),
         (_job(apply_url="https://company.test/apply", apply_email="hr@test.com"), True),
         (_job(application_instructions="Email careers@test.com"), False),
         (_job(closing_date=None), False),

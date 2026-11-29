@@ -13,7 +13,7 @@ def _seed_user(fake_supabase, subscription_tier="super_standard"):
             data=[
                 {
                     "id": "test-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "role": "user",
                     "subscription_tier": subscription_tier,
                     "matches_viewed_this_month": 0,

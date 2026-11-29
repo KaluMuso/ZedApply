@@ -28,7 +28,7 @@ def sample_export_body():
         ),
         "basics": {
             "full_name": "Chanda Banda",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "email": "chanda.banda@email.com",
             "location": "Lusaka, Zambia",
             "headline": "Chartered Accountant · IFRS",
@@ -78,7 +78,7 @@ def fixture_docx_bytes() -> bytes:
         summary="Fixture summary for export tests.",
         basics=ScratchBasics(
             full_name="Fixture User",
-            phone="+260971234567",
+            phone="+260970000000",
             email="fixture@example.com",
             location="Lusaka",
             headline="Accountant",

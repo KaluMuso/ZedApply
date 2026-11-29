@@ -15,6 +15,7 @@ to /api/v1/workflows/{id}. If not, it skips or creates it.
 
 import argparse
 import os
+import re
 import glob
 import json
 import urllib.request
@@ -70,7 +71,7 @@ def validate_workflows(n8n_dir: str) -> list[str]:
         if filename == "bwana_chat_pipeline.json":
             with open(file_path, "r", encoding="utf-8") as handle:
                 raw = handle.read()
-            if "+260761359005" in raw:
+            if re.search(r"\+260\d{9}", raw):
                 errors.append(f"{filename}: hardcoded operator phone found")
 
         if filename in DEPRECATED_ACTIVE_FALSE:

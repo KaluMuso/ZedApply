@@ -101,7 +101,7 @@ async def test_post_send_bookkeeping_error_stays_sent(
     row = {
         "id": "q-1",
         "status": "pending",
-        "destination": "260761359005@c.us",
+        "destination": "260970000099@c.us",
         "body": "hi",
         "channel": "whatsapp_1to1",
         "message_type": "test",

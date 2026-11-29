@@ -291,7 +291,7 @@ export function AdminJobManualForm({ token }: AdminJobManualFormProps) {
           <Input
             value={contactPhone}
             onChange={(e) => setContactPhone(e.target.value)}
-            placeholder="+260971234567"
+            placeholder="+260970000000"
           />
           {errors.contact_phone && (
             <p className="text-xs text-destructive mt-1">{errors.contact_phone}</p>

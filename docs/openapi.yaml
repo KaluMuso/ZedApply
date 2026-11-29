@@ -16718,7 +16718,7 @@ components:
           pattern: ^\+260[0-9]{9}$
           title: Phone
           examples:
-          - '+260971234567'
+          - '+260970000000'
       type: object
       required:
       - phone
@@ -17357,7 +17357,7 @@ components:
           pattern: ^\+260[0-9]{9}$
           title: Phone
           examples:
-          - '+260971234567'
+          - '+260970000000'
         channel:
           anyOf:
           - type: string

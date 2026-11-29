@@ -184,7 +184,7 @@
 ## Assumptions
 
 - OCI logs you pasted reflect successful backend deploy; frontend deploy on Vercel was not verified in this VM
-- Supabase project `chnesgmcuxyhwhzomdov` may have partial migration history
+- Supabase project `<SUPABASE_PROJECT_REF>` may have partial migration history
 - Wave A.1 (Sentry→WhatsApp) is operational intent but not verified in codebase exports
 - Budget remains ~$30/mo — no managed Kubernetes or paid Supabase assumed
 

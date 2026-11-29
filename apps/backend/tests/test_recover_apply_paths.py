@@ -92,7 +92,7 @@ class TestParserRecovery:
         recovery_patch = {
             **row,
             "apply_email": "hr@company.co.zm",
-            "contact_phone": "+260971234567",
+            "contact_phone": "+260970000000",
         }
 
         with (

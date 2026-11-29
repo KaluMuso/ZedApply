@@ -71,7 +71,7 @@ def _headers_for_user(user_id: str) -> dict[str, str]:
     token = jwt.encode(
         {
             "sub": user_id,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },

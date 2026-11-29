@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 REVIEW_QUEUE_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 100)
 REVIEW_QUEUE_CACHE_KEY = "admin_alerts:review_queue_last_count"
 REVIEW_JOBS_ADMIN_URL = "https://www.zedapply.com/admin/review-jobs"
-DEFAULT_ADMIN_CHAT_ID = "260761359005@c.us"
 
 
 def threshold_for_review_count(count: int) -> Optional[int]:
@@ -82,12 +81,16 @@ async def send_admin_whatsapp(
     if not cfg.waha_api_url:
         raise RuntimeError("WAHA_API_URL is not configured")
 
+    admin_chat = admin_chat_id_from_settings(cfg)
+    if not admin_chat:
+        logger.warning("admin WhatsApp alert skipped: ADMIN_ALERT_PHONE is not set")
+        return {"queued": False, "queue_id": None}
     supabase = get_supabase()
     queue_id = await enqueue_notification(
         supabase,
         body=text,
         message_type="admin_alert",
-        admin_chat_id=admin_chat_id_from_settings(cfg),
+        admin_chat_id=admin_chat,
         priority=90,
         idempotency_key=idempotency_key,
     )

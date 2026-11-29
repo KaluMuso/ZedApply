@@ -517,7 +517,7 @@ class TestJobCreate:
         fake_supabase.set_table(
             "users",
             FakeSupabaseQuery(
-                data=[{"id": "test-user-id", "phone": "+260971234567", "role": "admin"}]
+                data=[{"id": "test-user-id", "phone": "+260970000000", "role": "admin"}]
             ),
         )
         fake_supabase.set_table("job_fingerprints", FakeSupabaseQuery(data=[]))
@@ -563,7 +563,7 @@ class TestJobCreate:
         fake_supabase.set_table(
             "users",
             FakeSupabaseQuery(
-                data=[{"id": "test-user-id", "phone": "+260971234567", "role": "admin"}]
+                data=[{"id": "test-user-id", "phone": "+260970000000", "role": "admin"}]
             ),
         )
         fake_supabase.set_table(
@@ -590,7 +590,7 @@ class TestJobCreate:
         fake_supabase.set_table(
             "users",
             FakeSupabaseQuery(
-                data=[{"id": "test-user-id", "phone": "+260971234567", "role": "user"}]
+                data=[{"id": "test-user-id", "phone": "+260970000000", "role": "user"}]
             ),
         )
         resp = client.post(
@@ -1269,7 +1269,7 @@ class TestJobEnrich:
             json={
                 "source_platform": "gozambiajobs",
                 "original_source_url": "https://employer.example/jobs/42",
-                "contact_whatsapp": "+260971234567",
+                "contact_whatsapp": "+260970000000",
             },
             headers={"X-INGEST-API-KEY": "test-ingest-key"},
         )
@@ -1277,7 +1277,7 @@ class TestJobEnrich:
         body = resp.json()
         assert body["is_enriched"] is True
         assert body["source_platform"] == "gozambiajobs"
-        assert body["contact_whatsapp"] == "+260971234567"
+        assert body["contact_whatsapp"] == "+260970000000"
         assert jobs_q.last_patch is not None
         assert jobs_q.last_patch["is_enriched"] is True
         assert jobs_q.last_patch["apply_source"] == "enriched"
@@ -1300,7 +1300,7 @@ class TestJobEnrich:
                 data=[
                     {
                         "id": "admin-user-id",
-                        "phone": "+260971111111",
+                        "phone": "+260970000011",
                         "role": "admin",
                     }
                 ]

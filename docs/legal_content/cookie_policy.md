@@ -82,4 +82,4 @@ We may update this policy when we add cookies or change storage keys. The "Last 
 
 ## 7. Contact
 
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com)
+[<OWNER_EMAIL>](mailto:<OWNER_EMAIL>)

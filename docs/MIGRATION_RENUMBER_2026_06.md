@@ -1,7 +1,7 @@
 # Migration renumber audit — 099 / 100 train (June 2026)
 
 **Branch:** `cursor/migration-099-100-audit-9e6a`  
-**Prod project:** `chnesgmcuxyhwhzomdov`  
+**Prod project:** `<SUPABASE_PROJECT_REF>`  
 **Rule:** Never edit applied migration files on prod. Forward-only fixes only.
 
 ---
@@ -107,7 +107,7 @@ Registry-only SQL belongs under `scripts/`, not `infra/supabase/migrations/`.
 
 ### A. Production (drifted ledger, schema mostly present)
 
-Run in **Supabase SQL Editor** (project `chnesgmcuxyhwhzomdov`), in order:
+Run in **Supabase SQL Editor** (project `<SUPABASE_PROJECT_REF>`), in order:
 
 1. `infra/supabase/migrations/106_notifications_train_schema_guard.sql` — idempotent; refreshes `admin_stats()` to `102` definition.
 2. `scripts/notifications_train_ledger_backfill.sql` — registry only; does not drop `20260603081919`.

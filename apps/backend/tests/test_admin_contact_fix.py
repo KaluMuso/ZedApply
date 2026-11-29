@@ -10,14 +10,14 @@ from app.services.admin_contact_fix import job_needs_contact_fix, scan_needs_con
     "row,expected",
     [
         (
-            {"is_active": True, "apply_url": None, "contact_phone": "+260971234567"},
+            {"is_active": True, "apply_url": None, "contact_phone": "+260970000000"},
             True,
         ),
         (
             {
                 "is_active": True,
                 "apply_url": "https://jobwebzambia.com/j/1",
-                "contact_phone": "+260971234567",
+                "contact_phone": "+260970000000",
             },
             True,
         ),
@@ -33,7 +33,7 @@ from app.services.admin_contact_fix import job_needs_contact_fix, scan_needs_con
             {
                 "is_active": True,
                 "apply_url": "https://employer.co.zm/apply",
-                "contact_phone": "+260971234567",
+                "contact_phone": "+260970000000",
             },
             False,
         ),
@@ -49,12 +49,12 @@ def test_scan_needs_contact_fix_filters_active_only() -> None:
         {
             "is_active": True,
             "apply_url": "https://employer.co.zm/apply",
-            "contact_phone": "+260971234567",
+            "contact_phone": "+260970000000",
         },
         {
             "is_active": True,
             "apply_url": None,
-            "contact_phone": "+260971234567",
+            "contact_phone": "+260970000000",
         },
     ]
     out = scan_needs_contact_fix(rows)

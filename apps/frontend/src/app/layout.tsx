@@ -66,11 +66,13 @@ export default function RootLayout({
           }}
         />
         <link rel="preconnect" href="https://api.zedapply.com" crossOrigin="anonymous" />
-        <link
-          rel="preconnect"
-          href="https://chnesgmcuxyhwhzomdov.supabase.co"
-          crossOrigin="anonymous"
-        />
+        {process.env.NEXT_PUBLIC_SUPABASE_URL ? (
+          <link
+            rel="preconnect"
+            href={process.env.NEXT_PUBLIC_SUPABASE_URL}
+            crossOrigin="anonymous"
+          />
+        ) : null}
         <link rel="dns-prefetch" href="https://o4511365243076608.ingest.de.sentry.io" />
         <link rel="dns-prefetch" href="https://plausible.io" />
       </head>

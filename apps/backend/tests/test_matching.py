@@ -175,7 +175,7 @@ class TestGetMatchesForUser:
                 data=[
                     {
                         "id": "test-user-id",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "role": "user",
                         "subscription_tier": "professional",
                         "matches_viewed_this_month": 0,
@@ -225,7 +225,7 @@ class TestGetMatchesForUser:
                 data=[
                     {
                         "id": "test-user-id",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "role": "user",
                         "subscription_tier": "starter",
                         "matches_viewed_this_month": 0,
@@ -251,7 +251,7 @@ class TestGetMatchesForUser:
                 data=[
                     {
                         "id": "test-user-id",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "role": "user",
                         "subscription_tier": "free",
                         "matches_viewed_this_month": 0,
@@ -283,7 +283,7 @@ class TestTriggerMatching:
         fake_supabase.set_table(
             "users",
             FakeSupabaseQuery(
-                data=[{"id": "test-user-id", "phone": "+260971234567", "role": "user"}]
+                data=[{"id": "test-user-id", "phone": "+260970000000", "role": "user"}]
             ),
         )
         fake_supabase.set_table("cvs", FakeSupabaseQuery(data=[{"id": "cv-1"}]))
@@ -302,7 +302,7 @@ class TestTriggerMatching:
         fake_supabase.set_table(
             "users",
             FakeSupabaseQuery(
-                data=[{"id": "test-user-id", "phone": "+260971234567", "role": "user"}]
+                data=[{"id": "test-user-id", "phone": "+260970000000", "role": "user"}]
             ),
         )
         fake_supabase.set_table("cvs", FakeSupabaseQuery(data=[]))
@@ -385,7 +385,7 @@ class TestMatchRpcRegression:
             FakeSupabaseQuery(
                 data=[
                     {
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "email": "user@example.com",
                         "email_notifications_enabled": True,
                         "preferred_notification_channel": "email",

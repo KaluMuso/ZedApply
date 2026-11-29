@@ -17,7 +17,7 @@ def _sample_body() -> BuildFromScratchBody:
         ),
         basics=ScratchBasics(
             full_name="Chanda Banda",
-            phone="+260971234567",
+            phone="+260970000000",
             email="chanda.banda@email.com",
             location="Lusaka, Zambia",
             headline="Chartered Accountant · IFRS",

@@ -24,7 +24,7 @@ vi.mock("@/lib/auth", () => ({
 
 const mockProfile = {
   id: "u1",
-  phone: "+260971234567",
+  phone: "+260970000000",
   full_name: "Jane Doe",
   email: "jane@example.com",
   skills: [],
@@ -89,7 +89,7 @@ describe("AccountSection", () => {
     await waitFor(() => {
       expect(screen.getAllByText("Jane Doe").length).toBeGreaterThan(0);
     });
-    expect(screen.getByText("+260971234567")).toBeInTheDocument();
+    expect(screen.getByText("+260970000000")).toBeInTheDocument();
   });
 
   it("edits full name through save flow", async () => {

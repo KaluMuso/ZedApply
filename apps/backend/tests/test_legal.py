@@ -28,7 +28,7 @@ def _admin_token() -> str:
     return jwt.encode(
         {
             "sub": "admin-user-id",
-            "phone": "+260971111111",
+            "phone": "+260970000011",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },
@@ -45,7 +45,7 @@ def _seed_admin(fake_supabase) -> None:
             data=[
                 {
                     "id": "admin-user-id",
-                    "phone": "+260971111111",
+                    "phone": "+260970000011",
                     "role": "superadmin",
                 }
             ]
@@ -97,9 +97,9 @@ class TestSanitiser:
         """The privacy page links to support email. mailto: stays in the
         allowed-protocols list."""
         html = _render_and_sanitise(
-            "[Email us](mailto:convergeozambia@gmail.com)"
+            "[Email us](mailto:ops@example.test)"
         )
-        assert "mailto:convergeozambia@gmail.com" in html
+        assert "mailto:ops@example.test" in html
 
     def test_strips_iframe(self):
         html = _render_and_sanitise(
@@ -195,7 +195,7 @@ class TestAdminAuth:
                 data=[
                     {
                         "id": "test-user-id",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "role": "user",
                     }
                 ]

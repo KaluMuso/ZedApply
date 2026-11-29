@@ -108,7 +108,7 @@ def supabase_tables():
             {
                 "id": REFERRER_ID,
                 "referral_code": "AB12CD34",
-                "phone": "+260971111111",
+                "phone": "+260970000011",
             },
         ],
         "referral_events": [],

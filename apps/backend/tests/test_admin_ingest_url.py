@@ -6,7 +6,7 @@ from tests.conftest import FakeSupabaseQuery
 def _wire_admin_user(fake_supabase):
     fake_supabase.set_table(
         "users", 
-        FakeSupabaseQuery(data=[{"id": "admin-user-id", "role": "admin", "phone": "+260971111111"}])
+        FakeSupabaseQuery(data=[{"id": "admin-user-id", "role": "admin", "phone": "+260970000011"}])
     )
 
 @pytest.mark.asyncio

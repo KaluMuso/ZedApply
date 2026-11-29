@@ -20,7 +20,7 @@ describe("validateAdminJobApplyContact", () => {
   });
 
   it("allows phone only", () => {
-    expect(validateAdminJobApplyContact("", "", "+260971234567")).toBeNull();
+    expect(validateAdminJobApplyContact("", "", "+260970000000")).toBeNull();
   });
 
   it("allows url only", () => {

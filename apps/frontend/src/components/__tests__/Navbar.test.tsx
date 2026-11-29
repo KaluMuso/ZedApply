@@ -83,7 +83,7 @@ describe("Navbar primary navigation", () => {
       token: "tok",
       logout: vi.fn(),
       isLoading: false,
-      user: { id: "1", phone: "+260971234567" },
+      user: { id: "1", phone: "+260970000000" },
       login: vi.fn(),
     });
 
@@ -115,7 +115,7 @@ describe("Navbar primary navigation", () => {
       token: "tok",
       logout: vi.fn(),
       isLoading: false,
-      user: { id: "1", phone: "+260971234567" },
+      user: { id: "1", phone: "+260970000000" },
       login: vi.fn(),
     });
 
@@ -159,7 +159,7 @@ describe("Navbar primary navigation", () => {
       token: "tok",
       logout: vi.fn(),
       isLoading: false,
-      user: { id: "1", phone: "+260971234567" },
+      user: { id: "1", phone: "+260970000000" },
       login: vi.fn(),
     });
 

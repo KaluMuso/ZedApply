@@ -160,7 +160,7 @@ Use a **private/incognito** browser session. You will spend real money — refun
   ```sql
   SELECT subscription_tier, subscription_started_at
   FROM users
-  WHERE phone = '+260761359005';
+  WHERE phone = '<ADMIN_PHONE>';
   ```
 
   Expect `subscription_tier = 'starter'` and a recent `subscription_started_at`.

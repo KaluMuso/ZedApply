@@ -11,10 +11,10 @@ INGEST_HEADERS = {"INGEST_API_KEY": "test-ingest-key"}
 
 
 def test_normalize_zm_phone():
-    assert normalize_zm_phone("260971234567") == "+260971234567"
-    assert normalize_zm_phone("+260 97 123 4567") == "+260971234567"
-    assert normalize_zm_phone("0971234567") == "+260971234567"
-    assert normalize_zm_phone("971234567") == "+260971234567"
+    assert normalize_zm_phone("260970000000") == "+260970000000"
+    assert normalize_zm_phone("+260 97 000 0000") == "+260970000000"
+    assert normalize_zm_phone("0970000000") == "+260970000000"
+    assert normalize_zm_phone("970000000") == "+260970000000"
     assert normalize_zm_phone("123") == ""
     assert normalize_zm_phone(None) == ""
 
@@ -23,7 +23,7 @@ def test_intake_requires_auth(client):
     resp = client.post(
         "/api/v1/intake/cv",
         files={"file": ("cv.pdf", b"abc", "application/pdf")},
-        data={"phone": "260971234567"},
+        data={"phone": "260970000000"},
     )
     assert resp.status_code in (401, 403)
 
@@ -44,7 +44,7 @@ def test_intake_not_registered(client, fake_supabase):
         "/api/v1/intake/cv",
         headers=INGEST_HEADERS,
         files={"file": ("cv.pdf", b"abc", "application/pdf")},
-        data={"phone": "260971234567"},
+        data={"phone": "260970000000"},
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "not_registered"
@@ -63,7 +63,7 @@ def test_intake_success_sends_ack_and_congrats(
                 {
                     "id": "user-1",
                     "full_name": "Mwila Banda",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "whatsapp_number": None,
                     "whatsapp_verified": True,
                     "email": "mwila@example.com",
@@ -86,7 +86,7 @@ def test_intake_success_sends_ack_and_congrats(
         "/api/v1/intake/cv",
         headers=INGEST_HEADERS,
         files={"file": ("cv.pdf", b"fake-pdf", "application/pdf")},
-        data={"phone": "260971234567"},
+        data={"phone": "260970000000"},
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -112,7 +112,7 @@ def test_intake_busy_status_passthrough(
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "user-1", "phone": "+260971234567", "whatsapp_verified": True}]
+            data=[{"id": "user-1", "phone": "+260970000000", "whatsapp_verified": True}]
         ),
     )
     mock_ingest.return_value = {"status": "busy"}
@@ -121,7 +121,7 @@ def test_intake_busy_status_passthrough(
         "/api/v1/intake/cv",
         headers=INGEST_HEADERS,
         files={"file": ("cv.pdf", b"fake-pdf", "application/pdf")},
-        data={"phone": "260971234567"},
+        data={"phone": "260970000000"},
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "busy"

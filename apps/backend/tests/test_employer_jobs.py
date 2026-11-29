@@ -20,7 +20,7 @@ def _token(user_id: str) -> str:
     return jwt.encode(
         {
             "sub": user_id,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=1),
             "iat": now,
         },

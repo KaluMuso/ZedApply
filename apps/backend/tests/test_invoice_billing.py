@@ -27,7 +27,7 @@ class TestInvoiceService:
                 "issued_at": "2026-05-27T12:00:00+00:00",
                 "customer_name": "Test User",
                 "customer_email": "test@example.com",
-                "customer_phone": "+260971234567",
+                "customer_phone": "+260970000000",
                 "company_name": "Zed Apply",
                 "company_email": "support@example.com",
                 "app_url": "https://zedapply.com",
@@ -86,7 +86,7 @@ class TestInvoiceRoutes:
                         "id": user_id,
                         "full_name": "Kaluba",
                         "email": "k@example.com",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                     }
                 ]
             ),
@@ -142,7 +142,7 @@ class TestInvoiceRoutes:
         fake_supabase.set_table(
             "users",
             FakeSupabaseQuery(
-                data=[{"id": user_id, "full_name": "A", "email": "a@x.com", "phone": "+260971234567"}]
+                data=[{"id": user_id, "full_name": "A", "email": "a@x.com", "phone": "+260970000000"}]
             ),
         )
         fake_supabase.set_table("tier_config", FakeSupabaseQuery(data=[]))

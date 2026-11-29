@@ -97,7 +97,7 @@ beforeEach(() => {
       HttpResponse.json({
         chatbot_display_name: "Bwana",
         support_email: "info@vergeo.company",
-        support_phone: "+260971234567",
+        support_phone: "+260970000000",
         escalation_sla_hours: 24,
         enable_yearly_pricing: true,
       }),
@@ -113,7 +113,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     token: "fake-token",
-    user: { id: "user-123", phone: "+260971234567" },
+    user: { id: "user-123", phone: "+260970000000" },
     isAuthenticated: true,
     isLoading: false,
   }),
@@ -178,7 +178,7 @@ describe("PricingPage Monthly/Yearly toggle", () => {
         HttpResponse.json({
           chatbot_display_name: "Bwana",
           support_email: "info@vergeo.company",
-          support_phone: "+260971234567",
+          support_phone: "+260970000000",
           escalation_sla_hours: 24,
           enable_yearly_pricing: false,
         }),

@@ -70,7 +70,7 @@ _ALLOWED_ATTRS = {
     "code": ["class"],
 }
 # Restrict link protocols. `mailto:` is a legitimate legal-page need
-# (see existing privacy policy linking to convergeozambia@gmail.com).
+# (the privacy policy links to the operator contact address).
 _ALLOWED_PROTOCOLS = ["http", "https", "mailto"]
 
 

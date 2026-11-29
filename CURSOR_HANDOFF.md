@@ -248,8 +248,8 @@ npm run dev
 ```
 
 ## SUPABASE PROJECT INFO
-- Project ID: chnesgmcuxyhwhzomdov
+- Project ID: <SUPABASE_PROJECT_REF>
 - Region: eu-west-2
-- Dashboard: https://supabase.com/dashboard/project/chnesgmcuxyhwhzomdov
+- Dashboard: https://supabase.com/dashboard/project/<SUPABASE_PROJECT_REF>
 - DB tables: 16 tables, 40 skills, 15 aliases — all migrated and ready
 - Get your keys from: Dashboard > Settings > API

@@ -77,7 +77,7 @@ describe("DangerSection", () => {
     vi.clearAllMocks();
     mockProfileGet.mockResolvedValue({
       id: "u1",
-      phone: "+260971234567",
+      phone: "+260970000000",
       full_name: "Jane",
       email: "j@x.com",
       skills: [],
@@ -98,12 +98,12 @@ describe("DangerSection", () => {
     const deleteBtn = screen.getByRole("button", { name: /delete forever/i });
     expect(deleteBtn).toBeDisabled();
 
-    await user.type(screen.getByRole("textbox"), "+260971234567");
+    await user.type(screen.getByRole("textbox"), "+260970000000");
     expect(deleteBtn).toBeEnabled();
 
     await user.click(deleteBtn);
     await waitFor(() => {
-      expect(mockDeleteAccount).toHaveBeenCalledWith("test-token", "+260971234567");
+      expect(mockDeleteAccount).toHaveBeenCalledWith("test-token", "+260970000000");
     });
     expect(mockLogout).toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith("/");
@@ -116,7 +116,7 @@ describe("DangerSection", () => {
     render(<DangerSection />);
     await waitFor(() => expect(screen.getByRole("button", { name: /delete account/i })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: /delete account/i }));
-    await user.type(screen.getByRole("textbox"), "+260971234567");
+    await user.type(screen.getByRole("textbox"), "+260970000000");
     await user.click(screen.getByRole("button", { name: /delete forever/i }));
 
     await waitFor(() => {

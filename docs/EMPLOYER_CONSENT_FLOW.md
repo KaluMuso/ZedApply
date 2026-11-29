@@ -32,7 +32,7 @@ sequenceDiagram
 | Inbound YES/NO | `app/api/v1/webhooks.py` → `resolve_consent_reply` |
 | Employer list with PII | `app/api/v1/employers.py` → `list_contacts` + `enrich_contact_row` |
 
-Phone normalization: webhook strips `@c.us` and prefixes `+` (e.g. `260973333333` → `+260973333333`).
+Phone normalization: webhook strips `@c.us` and prefixes `+` (e.g. `<ADMIN_PHONE>` → `<ADMIN_PHONE>`).
 The `users.phone` column must match E.164 (`+260XXXXXXXXX`).
 
 ## Candidate opt-out

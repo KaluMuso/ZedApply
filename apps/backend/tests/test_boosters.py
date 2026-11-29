@@ -30,7 +30,7 @@ async def test_booster_purchase_creates_pending_entitlement(client, auth_headers
     entitlements_spy = _InsertSpyQuery()
     fake_supabase.set_table("user_entitlements", entitlements_spy)
 
-    res = client.post("/api/v1/boosters/purchase", json={"sku": "test_sku", "phone": "0971234567"}, headers=auth_headers)
+    res = client.post("/api/v1/boosters/purchase", json={"sku": "test_sku", "phone": "0970000000"}, headers=auth_headers)
     assert res.status_code == 200
     
     assert len(payments_spy.inserted) == 1
@@ -102,6 +102,6 @@ async def test_booster_consume_rejects_pending_or_consumed_entitlements(client, 
 @pytest.mark.asyncio
 async def test_booster_purchase_requires_valid_sku(client, auth_headers, fake_supabase):
     fake_supabase.set_table("booster_sku", FakeSupabaseQuery(data=[]))
-    res = client.post("/api/v1/boosters/purchase", json={"sku": "invalid_sku", "phone": "0971234567"}, headers=auth_headers)
+    res = client.post("/api/v1/boosters/purchase", json={"sku": "invalid_sku", "phone": "0970000000"}, headers=auth_headers)
     assert res.status_code == 404
     assert res.json()["detail"] == "SKU not found"

@@ -20,7 +20,7 @@ def _user_token(sub: str = "test-user-id") -> str:
     return jwt.encode(
         {
             "sub": sub,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },
@@ -40,7 +40,7 @@ def _seed_admin(fake_supabase) -> None:
             data=[
                 {
                     "id": "admin-user-id",
-                    "phone": "+260971111111",
+                    "phone": "+260970000011",
                     "role": "superadmin",
                 }
             ]
@@ -55,7 +55,7 @@ def _seed_regular_user(fake_supabase) -> None:
             data=[
                 {
                     "id": "test-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "role": "user",
                 }
             ]
@@ -90,7 +90,7 @@ def test_companies_csv_export_returns_csv_with_correct_columns(client, fake_supa
             "company": "ACME Ltd",
             "primary_apply_email": "hr@acme.test",
             "primary_apply_url": "https://acme.test/jobs",
-            "primary_phone": "+260971234567",
+            "primary_phone": "+260970000000",
             "total_jobs": 3,
             "active_jobs": 2,
             "review_required_jobs": 1,
@@ -120,15 +120,15 @@ def test_companies_csv_export_returns_csv_with_correct_columns(client, fake_supa
         "total_jobs,active_jobs,review_required_jobs,latest_posted_at,"
         "source_url_sample"
     )
-    assert lines[1].startswith("ACME Ltd,hr@acme.test,https://acme.test/jobs,+260971234567,3,2,1,")
+    assert lines[1].startswith("ACME Ltd,hr@acme.test,https://acme.test/jobs,+260970000000,3,2,1,")
 
 
 def test_phone_extractor_finds_local_zambian_numbers():
-    assert normalize_zambian_phone("0971234567") == "+260971234567"
-    assert normalize_zambian_phone("+260 97 123 4567") == "+260971234567"
-    assert normalize_zambian_phone("+260971234567") == "+260971234567"
+    assert normalize_zambian_phone("0970000000") == "+260970000000"
+    assert normalize_zambian_phone("+260 97 000 0000") == "+260970000000"
+    assert normalize_zambian_phone("+260970000000") == "+260970000000"
 
-    text = "Call 097-123-4567 or WhatsApp +260 96 111 2233 for details."
-    assert extract_phone_from_description(text) == "+260971234567"
+    text = "Call 097-000-0000 or WhatsApp +260 96 000 0001 for details."
+    assert extract_phone_from_description(text) == "+260970000000"
 
     assert extract_phone_from_description("No phone here, email only hr@test.com") is None

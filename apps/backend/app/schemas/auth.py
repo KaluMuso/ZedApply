@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field
 
 class OTPRequest(BaseModel):
-    phone: str = Field(..., pattern=r"^\+260[0-9]{9}$", examples=["+260971234567"])
+    phone: str = Field(..., pattern=r"^\+260[0-9]{9}$", examples=["+260970000000"])
     channel: str | None = Field(
         None,
         description="Override OTP delivery: email, whatsapp, or both",
@@ -44,7 +44,7 @@ class OTPVerify(BaseModel):
     )
 
 class LoginRequest(BaseModel):
-    phone: str = Field(..., pattern=r"^\+260[0-9]{9}$", examples=["+260971234567"])
+    phone: str = Field(..., pattern=r"^\+260[0-9]{9}$", examples=["+260970000000"])
 
 class AuthTokens(BaseModel):
     access_token: str

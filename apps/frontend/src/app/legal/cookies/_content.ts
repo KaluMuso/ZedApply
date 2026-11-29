@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/contactEmail";
 // Static markdown source for the Cookie Policy. See _content.ts in
 // /legal/privacy for the rationale behind this file layout.
 export const VERSION = "1.0";
@@ -112,5 +113,5 @@ revised.
 ## 6. Contact
 
 For any questions about this Cookie Policy, please contact us at
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
 `;

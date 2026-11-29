@@ -245,7 +245,7 @@ function DeleteAccountModal({
             if (error) setError(null);
           }}
           disabled={submitting}
-          placeholder="+260971234567"
+          placeholder="+260970000000"
           className="w-full px-3.5 h-[44px] text-sm font-mono outline-none"
           style={{
             border: error
