@@ -1,4 +1,4 @@
-"""Skill gate + 35/40/10/10/5 weights (migration 192, owner rules 2026-11-28)."""
+"""Skill gate (192, floor of 2 shared since 194) + 35/40/10/10/5 weights."""
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,7 +18,7 @@ from app.services.skill_gate import (
 
 SQL = (
     Path(__file__).parent.parent.parent.parent
-    / "infra" / "supabase" / "migrations" / "192_skill_gate_weights.sql"
+    / "infra" / "supabase" / "migrations" / "194_gate_min_two_skills_floor.sql"
 ).read_text()
 
 
@@ -58,10 +58,25 @@ def test_no_job_skills_with_2_matches_does_not():
     assert not passes_skill_gate(2, None)
 
 
+def test_one_shared_skill_never_passes():
+    assert not passes_skill_gate(1, 1)    # 1 of 1 (100%) used to pass
+    assert not passes_skill_gate(1, 2)
+    assert not passes_skill_gate(1, 3)
+    assert not passes_skill_gate(1, None)
+
+
+def test_two_of_five_matches_two_of_ten_does_not_three_of_fifteen_does():
+    assert passes_skill_gate(2, 5)        # 40%
+    assert not passes_skill_gate(2, 10)   # 20%
+    assert not passes_skill_gate(2, 7)    # 28.6%
+    assert passes_skill_gate(2, 6)        # 33%
+    assert passes_skill_gate(3, 15)       # 3 shared always enough
+
+
 def test_exactly_30_percent_boundary():
     assert passes_skill_gate(3, 10)   # >= 3 anyway
     assert passes_skill_gate(2, 6)    # 33%
-    assert not passes_skill_gate(1, 4)  # 25%
+    assert not passes_skill_gate(1, 4)  # 25%, and a single skill never passes
     assert passes_skill_gate(3, 100)  # 3 shared always enough
     assert not passes_skill_gate(0, 5)
 
@@ -142,12 +157,14 @@ def test_bucket_caps_accept_old_and_new_rows():
 
 
 def test_migration_192_pins_weights_gate_and_columns():
-    assert ") * 35\n" in SQL and ") * 40\n" in SQL and "* 10" in SQL
+    assert ") * 35)::REAL" in SQL and ") * 40" in SQL
+    assert "* 10" in SQL
     assert "Semantic %s/35, skills %s/40, experience %s/10, location %s/10, recency %s/5." in SQL
-    assert "cardinality(jm.shared) >= 3" in SQL
-    assert "0.30 * jm.total" in SQL
+    assert "cardinality(sh.shared) >= 3" in SQL
+    assert "cardinality(sh.shared) >= 2" in SQL
+    assert "0.30 * sh.total" in SQL
     assert "skills_matched_count INTEGER" in SQL and "job_skills_total     INTEGER" in SQL
-    assert "NULLIF(jm.total, 0)" in SQL
+    assert "NULLIF(sh.total, 0)" in SQL
     assert "is_non_job_title(j.title" in SQL
     assert "GRANT EXECUTE ON FUNCTION public.match_jobs_for_user(uuid, real, integer)" in SQL
     assert "DROP FUNCTION IF EXISTS public.match_jobs_for_user(uuid, real, integer);" in SQL

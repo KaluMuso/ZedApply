@@ -1,6 +1,7 @@
 /**
- * Plain-text explanation of the skill gate (migration 192): a job only counts
- * as a match when the user shares >= 3 skills or >= 30% of the job's skills.
+ * Plain-text explanation of the skill gate (migrations 192/194): a job only counts
+ * as a match when the user shares >= 3 skills, or >= 2 skills that are at least
+ * 30% of the job's listed skills.
  */
 export type SkillCountFields = {
   skills_matched_count?: number | null;

@@ -1,8 +1,9 @@
-"""Skill gate (migration 192) for stored matches, applied at read time.
+"""Skill gate (migrations 192/194) for stored matches, applied at read time.
 
 A job only counts as a match when the user shares at least MIN_SHARED_SKILLS
-skills with it, or at least MIN_SHARED_RATIO of the job's listed skills.
-``match_jobs_for_user`` v10 enforces this in SQL; stored ``matches`` rows
+skills with it, or at least MIN_SHARED_FLOOR skills that also make up
+MIN_SHARED_RATIO of the job's listed skills (one shared skill never passes).
+``match_jobs_for_user`` v12 enforces this in SQL; stored ``matches`` rows
 written before 192 are filtered here instead, computing the counts from
 ``matches.matched_skills`` and the embedded ``jobs.job_skills`` (no columns).
 
@@ -18,6 +19,7 @@ from app.services.job_skill_text_fallback import GENERIC_SKILL_TERMS, normalize_
 
 MIN_SHARED_SKILLS = 3
 MIN_SHARED_RATIO = 0.30
+MIN_SHARED_FLOOR = 2  # 194: the ratio branch needs at least 2 shared skills
 # Statuses the user acted on; hiding them would lose their own data.
 GATE_EXEMPT_STATUSES = frozenset({"saved", "applied"})
 
@@ -34,10 +36,10 @@ def _distinct_non_generic(names: Any) -> set[str]:
 
 
 def passes_skill_gate(shared: int, job_total: Optional[int]) -> bool:
-    """Owner rule: >= 3 shared OR >= 30% of the job's listed skills."""
+    """Owner rule (194): >= 3 shared OR (>= 2 shared AND >= 30% of listed skills)."""
     if shared >= MIN_SHARED_SKILLS:
         return True
-    if job_total and job_total > 0:
+    if shared >= MIN_SHARED_FLOOR and job_total and job_total > 0:
         return shared >= MIN_SHARED_RATIO * job_total
     return False
 

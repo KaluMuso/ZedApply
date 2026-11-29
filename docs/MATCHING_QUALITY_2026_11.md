@@ -33,7 +33,7 @@ the dashboard showed "Best match 69.7206%".
 - Frontend scores rounded to whole percentages.
 
 ## Owner rules, migration 192
-- Skill gate: a job only matches when the user shares >= 3 skills OR >= 30% of the job's listed skills.
+- Skill gate: a job only matches when the user shares >= 3 skills OR (>= 2 shared skills AND >= 30% of the job's listed skills). One shared skill never passes (migration 194).
   Shared = distinct union of job_skills matches and text-derived matches; generic skills never count.
   Listed = the job's non-generic required job_skills; with none, only the 3+ branch applies.
   Internships/apprenticeships follow the same gate. Stored matches that fail it are hidden at read

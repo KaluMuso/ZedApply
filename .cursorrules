@@ -10,7 +10,7 @@ Budget: $30/month max. Free tiers everywhere.
 Currency: ZMW (Zambian Kwacha). Phones: +260XXXXXXXXX format.
 Supabase Project ID: chnesgmcuxyhwhzomdov
 
-Matching algorithm: 35% semantic + 40% skills + 10% experience + 10% location + 5% recency; skill gate: 3+ shared skills or 30% of the job's skills (migration 192)
+Matching algorithm: 35% semantic + 40% skills + 10% experience + 10% location + 5% recency; skill gate: 3+ shared skills, or 2+ shared that are >= 30% of the job's skills (migrations 192/194)
 Pricing: Free (K0/10 matches), Starter (K125/50), Professional (K250/125), Super Standard (K500/unlimited)
 
 Rules:

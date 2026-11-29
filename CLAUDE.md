@@ -5,7 +5,7 @@
 - **Budget**: $30/mo max. Free tiers everywhere possible.
 - **Currency**: ZMW (Zambian Kwacha). All amounts stored as ngwee (like cents).
 - **Phones**: Always +260XXXXXXXXX format.
-- **Matching**: 35% semantic + 40% skills + 10% experience + 10% location + 5% recency (migration 060, reweighted 178 then 192; skills text-overlap fallback + non-job exclusion in 188). Skill gate (192): a job only matches if the user shares >= 3 skills OR >= 30% of the job's listed skills (generic skills excluded); target-role fit is a capped re-rank bonus (`role_relevance.py`, max +9). See `docs/MATCHING_QUALITY_2026_11.md`.
+- **Matching**: 35% semantic + 40% skills + 10% experience + 10% location + 5% recency (migration 060, reweighted 178 then 192; skills text-overlap fallback + non-job exclusion in 188). Skill gate (192, floor added in 194): a job only matches if the user shares >= 3 skills OR (>= 2 shared AND >= 30% of the job's listed skills) (generic skills excluded; one shared skill never passes); target-role fit is a capped re-rank bonus (`role_relevance.py`, max +9). See `docs/MATCHING_QUALITY_2026_11.md`.
 
 ## Before You Code
 1. Read `AI_CONTEXT.md` for full architecture details

@@ -19,5 +19,5 @@ MATCH_SCORE_FAQ_ANSWER = (
     "semantic similarity between your CV and the job description (35%), "
     "how your skills overlap with what the role asks for (40%), "
     "experience fit (10%), location (10%), and how fresh the listing is (5%). "
-    "A job only counts as a match when you share at least 3 skills with it, or at least 30% of the skills it lists. Each match shows you the full breakdown."
+    "A job only counts as a match when you share at least 3 skills with it, or at least 2 skills that make up 30% or more of the skills it lists. Each match shows you the full breakdown."
 )

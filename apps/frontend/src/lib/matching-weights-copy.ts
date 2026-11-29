@@ -18,7 +18,7 @@ export const MATCH_WEIGHTS_HYBRID_LINE =
 
 /** Homepage / pricing FAQ answer for “What's the matching score?” */
 export const MATCH_SCORE_FAQ_ANSWER =
-  "Every job gets a 0–100 score from your CV. It's a blend of five signals: semantic similarity between your CV and the job description (35%), how your skills overlap with what the role asks for (40%), experience fit (10%), location (10%), and how fresh the listing is (5%). A job only counts as a match when you share at least 3 skills with it, or at least 30% of the skills it lists. Each match shows you the full breakdown.";
+  "Every job gets a 0–100 score from your CV. It's a blend of five signals: semantic similarity between your CV and the job description (35%), how your skills overlap with what the role asks for (40%), experience fit (10%), location (10%), and how fresh the listing is (5%). A job only counts as a match when you share at least 3 skills with it, or at least 2 skills that make up 30% or more of the skills it lists. Each match shows you the full breakdown.";
 
 /** Labels + weight % for score breakdown visuals (bar width = weight, not sub-score). */
 export const MATCH_WEIGHT_BARS = [
@@ -37,7 +37,7 @@ export const MATCH_WEIGHT_BULLETS = [
   },
   {
     title: "Skills overlap (40%)",
-    body: "How many of the skills the job asks for you have. A job needs at least 3 shared skills, or 30% of its listed skills, to count as a match",
+    body: "How many of the skills the job asks for you have. A job needs at least 3 shared skills, or at least 2 that cover 30% of its listed skills, to count as a match",
   },
   {
     title: "Experience fit (10%)",

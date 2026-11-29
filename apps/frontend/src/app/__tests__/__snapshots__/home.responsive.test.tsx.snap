@@ -1241,7 +1241,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                   <div
                     class="text-sm text-muted-foreground"
                   >
-                    How many of the skills the job asks for you have. A job needs at least 3 shared skills, or 30% of its listed skills, to count as a match
+                    How many of the skills the job asks for you have. A job needs at least 3 shared skills, or at least 2 that cover 30% of its listed skills, to count as a match
                   </div>
                 </div>
               </li>
@@ -4915,7 +4915,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                   <div
                     class="text-sm text-muted-foreground"
                   >
-                    How many of the skills the job asks for you have. A job needs at least 3 shared skills, or 30% of its listed skills, to count as a match
+                    How many of the skills the job asks for you have. A job needs at least 3 shared skills, or at least 2 that cover 30% of its listed skills, to count as a match
                   </div>
                 </div>
               </li>
