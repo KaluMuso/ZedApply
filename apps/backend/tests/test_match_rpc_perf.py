@@ -1,9 +1,10 @@
-"""Structure pins for migration 193 (match_jobs_for_user perf fix, 57014 timeouts)."""
+"""Structure pins for migration 194 (v12 = 193 perf structure + gate floor + sparse-job fix)."""
 import re
 from pathlib import Path
 
 MIG = Path(__file__).parent.parent.parent.parent / "infra" / "supabase" / "migrations"
-SQL = (MIG / "193_match_rpc_perf.sql").read_text()
+SQL = (MIG / "194_gate_min_two_skills_floor.sql").read_text()
+SQL_193 = (MIG / "193_match_rpc_perf.sql").read_text()
 SQL_192 = (MIG / "192_skill_gate_weights.sql").read_text()
 
 
@@ -11,8 +12,9 @@ def _body(sql):
     return sql.split("$$", 2)[1]
 
 
-def test_file_under_300_lines_and_192_untouched():
+def test_file_under_300_lines_and_older_migrations_untouched():
     assert len(SQL.splitlines()) < 300
+    assert "193: match_jobs_for_user v11" in SQL_193
     assert "Skill gate + reweighting" in SQL_192  # 192 is never edited
 
 
@@ -26,7 +28,7 @@ def test_same_signature_returns_and_grants():
     assert "SET search_path = public, pg_catalog" in SQL
 
 
-def test_scoring_semantics_identical_to_192():
+def test_scoring_semantics_identical_to_192_except_gate():
     for frag in (") * 35", ") * 40", "* 10", "* 5)", "(0.60", "- 0.60) / 0.12",
                  "0.30 * sh.total", "cardinality(sh.shared) >= 3",
                  "is_non_job_title(j.title", "NULLIF(sh.total, 0)",
@@ -79,7 +81,44 @@ def test_stages_materialized_to_stop_inlined_reevaluation():
     assert "us_terms" not in SQL.split("BEGIN;", 1)[1]
 
 
-def test_rollback_notes_document_193():
+def test_rollback_notes_document_193_and_194():
     notes = (MIG / "ROLLBACK_NOTES.md").read_text()
     assert "193_match_rpc_perf.sql" in notes
     assert "re-run" in notes.split("193_match_rpc_perf.sql", 1)[1].lower()
+    tail = notes.split("194_gate_min_two_skills_floor.sql", 1)[1]
+    assert "re-run `193_match_rpc_perf.sql`" in tail
+
+
+def test_gate_requires_two_shared_skills_for_the_ratio_branch():
+    where = _body(SQL).split("-- Owner rule (194)")[1].split("),\n    ranked")[0]
+    assert "cardinality(sh.shared) >= 3" in where
+    assert "cardinality(sh.shared) >= 2" in where
+    assert "0.30 * sh.total" in where
+    # 193's single-skill ratio branch is gone
+    assert "OR (sh.total > 0 AND cardinality(sh.shared)::NUMERIC >= 0.30 * sh.total)" not in SQL
+
+
+def test_sparse_job_skills_ratio_padded_to_three_slots_not_idf_floor():
+    post = _body(SQL).split("RETURN QUERY")[1]
+    assert "3.0::REAL" not in post  # 193's GREATEST(idf_sum, 3.0) is gone
+    assert "GREATEST(COUNT(*), 3)::REAL / NULLIF(COUNT(*), 0)::REAL" in post
+    # the text-overlap branch keeps its saturation at 5 matches and the 0.6 shrink
+    assert "LEAST(1.0, cardinality(sh.t_names) / 5.0)" in post
+    assert "THEN 0.6 ELSE 1.0" in post
+
+
+def _ratio_component(shared_idf, listed_idfs):
+    """Python mirror of the 194 job_skills ratio x 40 (text branch excluded)."""
+    n = len(listed_idfs)
+    denom = sum(listed_idfs) * max(n, 3) / n
+    return 40 * shared_idf / denom
+
+
+def test_one_of_one_listed_skill_gets_at_most_a_third_of_skills_points():
+    # prod case: rare skill, idf ~5.8. 193 gave min(1, 5.8/max(5.8,3)) * 40 = 40.
+    assert min(1.0, 5.8 / max(5.8, 3.0)) * 40 == 40  # the bug
+    assert _ratio_component(5.8, [5.8]) <= 40 / 3 + 1e-9
+    assert _ratio_component(5.8, [5.8, 4.0]) < 40 * 2 / 3 + 1e-9  # 1 of 2 shared <= 1/3 too
+    assert _ratio_component(1.0, [1.0]) <= 40 / 3 + 1e-9
+    # 3+ listed skills are unaffected
+    assert _ratio_component(15.0, [5.0, 5.0, 5.0]) == 40

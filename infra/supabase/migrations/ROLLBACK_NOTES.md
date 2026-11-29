@@ -105,3 +105,15 @@ C1 is delivered by migration **138** (POWER(5) semantic + hidden-employer filter
   those candidates. Prod profile: owner 13.4s -> ~0.1s, normal user 1.2s -> ~0.09s.
 - **Rollback:** re-run `192_skill_gate_weights.sql` (it DROPs and recreates the
   function; no data changes, so no rescore needed).
+
+### 194_gate_min_two_skills_floor.sql (gate floor + sparse-job skills fix, 2026-11-29)
+
+- **Effect:** `match_jobs_for_user` v12 — same signature, GRANTs, columns and 193
+  performance structure. Gate is now >= 3 shared skills OR (>= 2 shared AND >= 30%
+  of the job's non-generic listed skills); a single shared skill never passes.
+  Fixes the job_skills ratio: a job listing fewer than 3 skills is padded to 3
+  slots at its mean IDF (the old `GREATEST(idf_sum, 3.0)` floor compared an IDF sum
+  with a count, so 1 shared of 1 listed gave the full 40/40).
+- **Rollback:** re-run `193_match_rpc_perf.sql` (it DROPs and recreates the
+  function; no data changes). Then re-run `scripts/rescore_matches.py --all --apply`
+  if stored matches were rescored under 194.
