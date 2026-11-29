@@ -133,7 +133,7 @@ def _token(user_id: str) -> str:
     return jwt.encode(
         {
             "sub": user_id,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=1),
             "iat": now,
         },
@@ -154,19 +154,19 @@ def employer_a_setup(fake_supabase):
             data=[
                 {
                     "id": "owner-a",
-                    "phone": "+260971111111",
+                    "phone": "+260970000011",
                     "role": "user",
                     "profile_visible_to_employers": True,
                     "is_active": True,
                 },
                 {
                     "id": "owner-b",
-                    "phone": "+260972222222",
+                    "phone": "+260970000012",
                     "role": "user",
                 },
                 {
                     "id": "cand-1",
-                    "phone": "+260973333333",
+                    "phone": "+260970000013",
                     "email": "cand@example.com",
                     "full_name": "Jane Accountant",
                     "location": "Lusaka",
@@ -300,19 +300,19 @@ class TestEmployerConsent:
                 data=[
                     {
                         "id": "owner-a",
-                        "phone": "+260971111111",
+                        "phone": "+260970000011",
                         "role": "user",
                         "profile_visible_to_employers": True,
                         "is_active": True,
                     },
                     {
                         "id": "owner-b",
-                        "phone": "+260972222222",
+                        "phone": "+260970000012",
                         "role": "user",
                     },
                     {
                         "id": "cand-1",
-                        "phone": "+260973333333",
+                        "phone": "+260970000013",
                         "email": "cand@example.com",
                         "full_name": "Jane Accountant",
                         "location": "Lusaka",
@@ -345,7 +345,7 @@ class TestEmployerConsent:
                 json={
                     "event": "message",
                     "payload": {
-                        "from": "260973333333@c.us",
+                        "from": "260970000013@c.us",
                         "body": "YES",
                     },
                 },
@@ -365,7 +365,7 @@ class TestEmployerConsent:
         assert body["summary"]["pending"] == 0
         row = body["contacts"][0]
         assert row["status"] == "consented"
-        assert row["candidate_phone"] == "+260973333333"
+        assert row["candidate_phone"] == "+260970000013"
         assert row["candidate_email"] == "cand@example.com"
 
 

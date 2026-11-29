@@ -24,7 +24,7 @@ Output:
 
 **Never** commit keys, paste the private key in chat/PRs, or put `VAPID_PRIVATE_KEY` on Vercel.
 
-`VAPID_CLAIMS_EMAIL` is the `mailto:` contact for VAPID JWT claims (default in code: `convergeozambia@gmail.com`). Set explicitly on OCI if you use a different operator address.
+`VAPID_CLAIMS_EMAIL` is the `mailto:` contact for VAPID JWT claims (default in code: `<OWNER_EMAIL>`). Set explicitly on OCI if you use a different operator address.
 
 ### Private key in `.env`
 
@@ -42,7 +42,7 @@ Public key must be **identical** on OCI (`VAPID_PUBLIC_KEY`) and Vercel (`NEXT_P
 |----------|----------|--------|
 | `VAPID_PRIVATE_KEY` | Yes | PEM; signing only on server |
 | `VAPID_PUBLIC_KEY` | Yes | base64url from script |
-| `VAPID_CLAIMS_EMAIL` | Yes | e.g. `convergeozambia@gmail.com` |
+| `VAPID_CLAIMS_EMAIL` | Yes | e.g. `<OWNER_EMAIL>` |
 
 After setting vars:
 

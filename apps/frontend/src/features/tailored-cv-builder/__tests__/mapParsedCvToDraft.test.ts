@@ -5,7 +5,7 @@ import { mapParsedCvToDraft } from "../mapParsedCvToDraft";
 describe("mapParsedCvToDraft", () => {
   it("maps header, summary, skills, and experience sections", () => {
     const content = `Jane Banda
-+260971234567 · jane@example.com · Lusaka, Zambia
++260970000000 · jane@example.com · Lusaka, Zambia
 
 SUMMARY
 Finance professional with 5 years in audit.
@@ -36,7 +36,7 @@ BSc Accounting — UNZA
 
   it("parses newline-separated skills into draft.skills", () => {
     const content = `Patricia Mwale
-+260971234567 · patricia@example.com · Lusaka
++260970000000 · patricia@example.com · Lusaka
 
 SKILLS
 IFRS

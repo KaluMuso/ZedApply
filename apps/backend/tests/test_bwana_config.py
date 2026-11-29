@@ -14,8 +14,8 @@ DEFAULT_ROW = {
     "chatbot_display_name": "Bwana",
     "operator_display_name": "ZedApply Support",
     "support_email": "support@zedapply.com",
-    "support_phone": "+260971234567",
-    "escalation_whatsapp_phone": "+260971234567",
+    "support_phone": "+260970000000",
+    "escalation_whatsapp_phone": "+260970000000",
     "escalation_sla_hours": 24,
     "human_escalation_reply_template": "Human: {email} {phone} {sla} {operator} {chatbot_name}",
     "unsatisfied_reply_template": "Sorry: {email}",
@@ -46,7 +46,7 @@ def test_render_template_substitutes_placeholders():
         cfg,
     )
     assert "support@zedapply.com" in out
-    assert "+260971234567" in out
+    assert "+260970000000" in out
     assert "24" in out
     assert "ZedApply Support" in out
     assert "Bwana" in out

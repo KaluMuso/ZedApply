@@ -18,8 +18,8 @@ from app.core.sentry_redaction import (
 
 class TestRedactString:
     def test_phone_redacted(self):
-        s = "User +260971234567 failed verification"
-        assert "+260971234567" not in redact_string(s)
+        s = "User +260970000000 failed verification"
+        assert "+260970000000" not in redact_string(s)
         assert "[phone-redacted]" in redact_string(s)
 
     def test_email_redacted(self):
@@ -42,13 +42,13 @@ class TestRedactString:
 
     def test_all_three_in_one_string(self):
         s = (
-            "Auth failed for +260971234567 (john@example.com) "
+            "Auth failed for +260970000000 (john@example.com) "
             "token=eyJhbGciOiJIUzI1NiJ9."
             "eyJzdWIiOiIxIn0."
             "abcd1234"
         )
         out = redact_string(s)
-        assert "+260971234567" not in out
+        assert "+260970000000" not in out
         assert "john@example.com" not in out
         assert "eyJ" not in out
         assert out.count("[phone-redacted]") == 1
@@ -72,7 +72,7 @@ class TestRedactString:
     def test_idempotent(self):
         """Running the redactor on already-redacted text is a no-op —
         the placeholder tokens don't match any of the patterns."""
-        once = redact_string("phone +260971234567 email u@x.com")
+        once = redact_string("phone +260970000000 email u@x.com")
         twice = redact_string(once)
         assert once == twice
 
@@ -85,7 +85,7 @@ class TestWalk:
         event = {
             "exception": {
                 "values": [
-                    {"value": "User +260971234567 hit error"}
+                    {"value": "User +260970000000 hit error"}
                 ]
             }
         }
@@ -96,7 +96,7 @@ class TestWalk:
         )
 
     def test_walks_lists_of_strings(self):
-        event = {"tags": ["user:+260971234567", "env:prod"]}
+        event = {"tags": ["user:+260970000000", "env:prod"]}
         _walk(event)
         assert event["tags"][0] == "user:[phone-redacted]"
         assert event["tags"][1] == "env:prod"
@@ -108,7 +108,7 @@ class TestWalk:
                     {
                         "message": (
                             "POST /auth/otp/verify with "
-                            '{"phone":"+260971234567","code":"123456"}'
+                            '{"phone":"+260970000000","code":"123456"}'
                         ),
                         "category": "http",
                     }
@@ -117,7 +117,7 @@ class TestWalk:
         }
         _walk(event)
         bc = event["breadcrumbs"]["values"][0]
-        assert "+260971234567" not in bc["message"]
+        assert "+260970000000" not in bc["message"]
         assert "[phone-redacted]" in bc["message"]
         # Non-PII fields untouched
         assert bc["category"] == "http"
@@ -141,7 +141,7 @@ class TestBeforeSend:
     def test_returns_event_not_none(self):
         """Dropping the event would lose the breadcrumb trail. The hook
         must always return the (redacted) event."""
-        event = {"message": "User +260971234567 timed out"}
+        event = {"message": "User +260970000000 timed out"}
         result = before_send(event, hint=None)
         assert result is event  # in-place
 
@@ -155,7 +155,7 @@ class TestBeforeSend:
                     {
                         "type": "HTTPException",
                         "value": (
-                            "401 for +260971234567 "
+                            "401 for +260970000000 "
                             "token=eyJhbGciOiJIUzI1NiJ9."
                             "eyJzdWIiOiJ1MSJ9."
                             "abcdefghij"
@@ -165,14 +165,14 @@ class TestBeforeSend:
             },
             "request": {
                 "data": {
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "email": "applicant@example.com",
                 }
             },
             "breadcrumbs": {
                 "values": [
                     {
-                        "message": "verify_otp called for +260971234567",
+                        "message": "verify_otp called for +260970000000",
                         "category": "auth",
                     }
                 ]
@@ -186,7 +186,7 @@ class TestBeforeSend:
 
         # Exception value: phone + JWT both gone
         ev_val = event["exception"]["values"][0]["value"]
-        assert "+260971234567" not in ev_val
+        assert "+260970000000" not in ev_val
         assert "eyJ" not in ev_val
         assert "[phone-redacted]" in ev_val
         assert "[jwt-redacted]" in ev_val
@@ -197,7 +197,7 @@ class TestBeforeSend:
 
         # Breadcrumb: phone gone, category preserved
         bc = event["breadcrumbs"]["values"][0]
-        assert "+260971234567" not in bc["message"]
+        assert "+260970000000" not in bc["message"]
         assert bc["category"] == "auth"
 
         # Extras: user_id (random string, no PII) untouched, email-shaped

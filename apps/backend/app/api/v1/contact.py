@@ -100,15 +100,20 @@ def submit_contact(
     # Resend dispatch. Imported + configured lazily so a missing API
     # key returns 503 here rather than crashing module import — the
     # rest of the app should keep working even when contact is down.
-    if not settings.resend_api_key:
+    if not settings.resend_api_key or not settings.contact_email:
         logger.warning(
-            "contact form submission could not be relayed — RESEND_API_KEY not set"
+            "contact form submission could not be relayed — RESEND_API_KEY or CONTACT_EMAIL not set"
+        )
+        direct = (
+            f" You can also reach us directly at {settings.contact_email}."
+            if settings.contact_email
+            else ""
         )
         raise HTTPException(
             status_code=503,
             detail=(
-                "Our email relay isn't configured right now. Please reach us "
-                f"directly at {settings.contact_email}."
+                "Our email relay isn't configured right now. Please try again later."
+                + direct
             ),
         )
 

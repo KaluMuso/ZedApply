@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 const dashPrefs = {
-  whatsapp_number: "+260971234567",
+  whatsapp_number: "+260970000000",
   location: "Lusaka",
   currency: "ZMW" as const,
   alert_frequency: "daily" as const,

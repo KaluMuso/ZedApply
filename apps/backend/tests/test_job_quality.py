@@ -36,7 +36,7 @@ class TestHasValidApplyPath:
         ok, reason = job_quality.has_valid_apply_path(
             {
                 "apply_url": "https://gozambiajobs.com/job/1",
-                "contact_phone": "+260971715270",
+                "contact_phone": "+260970000003",
             }
         )
         assert ok is True
@@ -55,7 +55,7 @@ class TestHasValidApplyPath:
 
     def test_standard_mtn_prefix_valid(self):
         ok, reason = job_quality.has_valid_apply_path(
-            {"contact_phone": "+260971715270"}
+            {"contact_phone": "+260970000003"}
         )
         assert ok is True
 
@@ -153,7 +153,7 @@ class TestValidateSourceUrl:
 
 class TestNormalizeContactPhone:
     def test_mtn_valid(self):
-        assert job_quality.normalize_contact_phone("+260 97 123 4567") == "+260971234567"
+        assert job_quality.normalize_contact_phone("+260 97 000 0000") == "+260970000000"
 
     def test_invalid_prefix_cleared(self):
         assert job_quality.normalize_contact_phone("+260813252760") is None

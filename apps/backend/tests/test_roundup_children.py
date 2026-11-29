@@ -63,7 +63,7 @@ def test_email_equal_to_parent_email_is_not_own():
     [
         {"apply_url": "https://acme.example/careers/accountant"},
         {"apply_email": "jobs@acme.zm"},
-        {"contact_phone": "+260971234567"},
+        {"contact_phone": "+260970000003"},
     ],
 )
 def test_own_apply_path_with_future_date_kept(kw):

@@ -97,7 +97,7 @@ describe("apiFetch", () => {
   it("attaches X-Device-Token from localStorage", async () => {
     localStorage.setItem(DEVICE_TOKEN_KEY, "device-xyz");
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ message: "ok" }));
-    await auth.requestOTP("+260971234567");
+    await auth.requestOTP("+260970000000");
     const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
     expect((init.headers as Record<string, string>)["X-Device-Token"]).toBe("device-xyz");
   });
@@ -176,19 +176,19 @@ describe("auth", () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ access_token: "a", refresh_token: "r", user_id: "u1" }),
     );
-    const tokens = await auth.login("+260971234567");
+    const tokens = await auth.login("+260970000000");
     expect(tokens.user_id).toBe("u1");
     const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`${API_BASE}/auth/login`);
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ phone: "+260971234567" });
+    expect(JSON.parse(String(init.body))).toEqual({ phone: "+260970000000" });
   });
 
   it("POSTs channel to /auth/otp/request when provided", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ message: "sent" }));
-    await auth.requestOTP("+260971234567", "whatsapp");
+    await auth.requestOTP("+260970000000", "whatsapp");
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
-      phone: "+260971234567",
+      phone: "+260970000000",
       channel: "whatsapp",
     });
   });
@@ -197,14 +197,14 @@ describe("auth", () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({ access_token: "a", refresh_token: "r", user_id: "u1" }),
     );
-    await auth.verifyOTP("+260971234567", "123456", {
+    await auth.verifyOTP("+260970000000", "123456", {
       consentAccepted: true,
       email: "a@b.com",
       rememberDevice: true,
       referralRef: "  ref123  ",
     });
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body))).toEqual({
-      phone: "+260971234567",
+      phone: "+260970000000",
       code: "123456",
       consent_accepted: true,
       email: "a@b.com",
@@ -227,7 +227,7 @@ describe("profile & subscription", () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({
         id: "u1",
-        phone: "+260971234567",
+        phone: "+260970000000",
         full_name: "A",
         email: null,
         skills: [],
@@ -244,7 +244,7 @@ describe("profile & subscription", () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse({
         id: "u1",
-        phone: "+260971234567",
+        phone: "+260970000000",
         full_name: "New",
         email: null,
         skills: [],
@@ -989,7 +989,7 @@ describe("institutions API", () => {
         errors: [],
       }),
     );
-    const file = new File(["name,phone\nJane,+260971234567"], "cohort.csv", { type: "text/csv" });
+    const file = new File(["name,phone\nJane,+260970000000"], "cohort.csv", { type: "text/csv" });
     await institutionsApi.importCohortCsv("tok", "c1", file);
     const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
     expect(init.method).toBe("POST");

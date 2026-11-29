@@ -2,7 +2,7 @@
 
 **Effective date:** To be set at publish time  
 **Last updated:** 2026-05-23  
-**Contact:** Bwana chat → type **talk to human** for billing disputes, or email [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com)
+**Contact:** Bwana chat → type **talk to human** for billing disputes, or email [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>)
 
 This policy applies to subscription fees paid through ZedApply’s payment partners
 (Lenco mobile money, DPO Pay cards). All amounts are in Zambian Kwacha (ZMW).
@@ -75,7 +75,7 @@ feature (AI generation) has been consumed.
 
 1. **In-app (preferred):** open **Bwana** chat and type **talk to human**. Describe
    your phone number (+260…), the charge date, and whether you used AI documents.
-2. **Email:** [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) with the
+2. **Email:** [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) with the
    same details.
 
 We aim to respond within **2 business days**. Approved refunds are processed back to

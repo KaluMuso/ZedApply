@@ -18,7 +18,7 @@ class TestNotificationChannelHelpers:
             "preferred_notification_channel": "whatsapp",
             "subscription_tier": "free",
             "whatsapp_verified": True,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
         }
         assert wants_whatsapp_digest(row) is False
         with pytest.raises(ValueError):
@@ -29,7 +29,7 @@ class TestNotificationChannelHelpers:
             "preferred_notification_channel": "both",
             "subscription_tier": "starter",
             "whatsapp_verified": True,
-            "whatsapp_number": "+260971234567",
+            "whatsapp_number": "+260970000000",
             "email": "user@test.com",
             "email_notifications_enabled": True,
         }

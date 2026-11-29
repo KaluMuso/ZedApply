@@ -22,7 +22,7 @@ def _token(user_id: str) -> str:
     return jwt.encode(
         {
             "sub": user_id,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=1),
             "iat": now,
         },
@@ -147,7 +147,7 @@ class TestEmployerShortlist:
                         "location": "Lusaka",
                         "years_experience": 5,
                         "full_name": "Jane Doe",
-                        "phone": "+260973333333",
+                        "phone": "+260970000013",
                         "email": "jane@example.com",
                         "profile_visible_to_employers": True,
                         "is_active": True,
@@ -229,7 +229,7 @@ class TestEmployerShortlist:
                         "location": "Lusaka",
                         "years_experience": 5,
                         "full_name": "Jane Doe",
-                        "phone": "+260973333333",
+                        "phone": "+260970000013",
                         "email": "jane@example.com",
                         "profile_visible_to_employers": True,
                         "is_active": True,
@@ -258,7 +258,7 @@ class TestEmployerShortlist:
         assert resp.status_code == 200
         body = resp.json()
         assert body["candidate"]["full_name"] == "Jane Doe"
-        assert body["candidate"]["phone"] == "+260973333333"
+        assert body["candidate"]["phone"] == "+260970000013"
         mock_debit.assert_called_once()
 
     @patch("app.services.employer_shortlist_billing.fetch_collection_status", new_callable=AsyncMock)

@@ -115,7 +115,7 @@ class TestExtractRealApplyUrl:
         <html><body>
           <section class="job-application">
             <p>Email: hr@zambianbank.co.zm</p>
-            <p>Call +260 97 123 4567</p>
+            <p>Call +260 97 000 0000</p>
             <a href="https://bank.example/careers/apply">Apply on company site</a>
           </section>
         </body></html>
@@ -125,7 +125,7 @@ class TestExtractRealApplyUrl:
         )
         assert contacts.apply_url == "https://bank.example/careers/apply"
         assert contacts.apply_email == "hr@zambianbank.co.zm"
-        assert contacts.contact_phone == "+260971234567"
+        assert contacts.contact_phone == "+260970000000"
 
 
 class TestMergeResolvedApplyContacts:

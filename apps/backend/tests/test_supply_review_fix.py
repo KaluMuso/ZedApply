@@ -191,7 +191,7 @@ def test_fallback_replaces_promo_but_never_real_contacts():
     assert apply_listing_page_fallback(promo) and promo["apply_url"] == GZ_URL
     for keep in (
         {"source_url": GZ_URL, "apply_email": "hr@employer.co.zm"},
-        {"source_url": GZ_URL, "contact_phone": "+260971234567"},
+        {"source_url": GZ_URL, "contact_phone": "+260970000003"},
         {"source_url": GZ_URL, "apply_url": "https://employer.example/apply"},
         {"source_url": "https://jobwebzambia.com/jobs/1-x"},
         {"source_url": "https://www.gozambiajobs.com/"},

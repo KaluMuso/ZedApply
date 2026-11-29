@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/contactEmail";
 // Static markdown source for the Privacy Policy. Kept in a dedicated
 // module so task #62's WYSIWYG/DB-backed editor can swap the import for
 // a server fetch without rewriting the page component.
@@ -24,7 +25,7 @@ ZedApply platform.
 ZedApply is operated by **Vergeo** ("the data controller"), based in
 Lusaka, Zambia.
 
-- **Contact email:** [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com)
+- **Contact email:** [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})
 - **Postal contact:** Lusaka, Zambia
 
 For privacy-related requests, please write to us at the email address
@@ -176,7 +177,7 @@ rights in respect of your personal data:
 Self-service controls for some of these rights (account export and
 deletion) will be available in your account settings; until then, you
 can exercise any of these rights by emailing
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) with
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) with
 your registered phone number and a description of your request. We
 will respond within the timeframes required by law (and in any case
 within 30 days, subject to verification of your identity).
@@ -255,5 +256,5 @@ WhatsApp at least 14 days before the changes take effect.
 
 If you have any questions about this Privacy Policy or your personal
 data, please contact us at
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
 `;

@@ -100,7 +100,7 @@ function baseMatchHandlers() {
     http.get(`${API}/profile`, () =>
       HttpResponse.json({
         id: "u1",
-        phone: "+260971234567",
+        phone: "+260970000000",
         full_name: "T",
         email: null,
         skills: [],
@@ -151,7 +151,7 @@ function withHandlers(opts: {
     http.get(`${API}/profile`, () =>
       HttpResponse.json({
         id: "u1",
-        phone: "+260971234567",
+        phone: "+260970000000",
         full_name: "T",
         email: null,
         skills: [],

@@ -183,7 +183,7 @@ class TestExportBundleShape:
     user shouldn't see (e.g. cvs.embedding)."""
 
     def test_export_includes_all_sections(self, client, fake_supabase, auth_headers):
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
         resp = client.get("/api/v1/me/export", headers=auth_headers)
         assert resp.status_code == 200
 
@@ -215,7 +215,7 @@ class TestExportBundleShape:
 
         # Profile + preferences shape
         assert bundle["profile"]["id"] == "test-user-id"
-        assert bundle["profile"]["phone"] == "+260971234567"
+        assert bundle["profile"]["phone"] == "+260970000000"
         assert bundle["preferences"]["whatsapp_alerts"] is True
         assert bundle["preferences"]["language"] == "en"
 
@@ -236,7 +236,7 @@ class TestExportBundleShape:
         a no-op so the resulting payload can't be asserted; we assert the
         column list the route sent to the DB, which is where production
         Supabase does the actual filtering.)"""
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
 
         cvs_select_args: list[str] = []
         original_table = fake_supabase.table
@@ -273,7 +273,7 @@ class TestExportBundleShape:
     def test_export_attaches_job_snapshot_to_each_match(
         self, client, fake_supabase, auth_headers
     ):
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
         resp = client.get("/api/v1/me/export", headers=auth_headers)
         bundle = json.loads(resp.text)
 
@@ -306,7 +306,7 @@ class TestExportRateLimit:
     ):
         from app.core.rate_limit import limiter
 
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
 
         # Test client uses limiter.enabled = False (set in conftest). Flip
         # it back on for this test; reset after.
@@ -342,12 +342,12 @@ class TestDeleteAccount:
     """DELETE /api/v1/me — phone confirmation flow + idempotency."""
 
     def test_delete_requires_matching_phone(self, client, fake_supabase, auth_headers):
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
         resp = client.request(
             "DELETE",
             "/api/v1/me",
             headers=auth_headers,
-            json={"confirm_phone": "+260970000000"},
+            json={"confirm_phone": "+260970000099"},
         )
         assert resp.status_code == 400
         assert "match" in resp.json()["detail"].lower()
@@ -355,7 +355,7 @@ class TestDeleteAccount:
     def test_delete_with_matching_phone_succeeds(
         self, client, fake_supabase, auth_headers
     ):
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
         # Capture storage interactions to confirm the CV bucket was swept.
         storage = MagicMock()
         bucket = MagicMock()
@@ -368,7 +368,7 @@ class TestDeleteAccount:
             "DELETE",
             "/api/v1/me",
             headers=auth_headers,
-            json={"confirm_phone": "+260971234567"},
+            json={"confirm_phone": "+260970000000"},
         )
         assert resp.status_code == 200, resp.text
         body = resp.json()
@@ -389,8 +389,8 @@ class TestDeleteAccount:
     ):
         """A trailing space, lowercase, or alt-encoding must NOT pass —
         the route uses hmac.compare_digest on raw bytes."""
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
-        for variant in ["+260971234567 ", " +260971234567", "260971234567"]:
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
+        for variant in ["+260970000000 ", " +260970000000", "260970000000"]:
             resp = client.request(
                 "DELETE",
                 "/api/v1/me",
@@ -410,7 +410,7 @@ class TestDeleteAccount:
             "DELETE",
             "/api/v1/me",
             headers=auth_headers,
-            json={"confirm_phone": "+260971234567"},
+            json={"confirm_phone": "+260970000000"},
         )
         assert resp.status_code == 200
         assert resp.json() == {
@@ -422,7 +422,7 @@ class TestDeleteAccount:
     def test_delete_requires_confirm_phone_field(
         self, client, fake_supabase, auth_headers
     ):
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
         # Missing the field entirely → 422 (pydantic) not 400 (mismatch).
         resp = client.request(
             "DELETE", "/api/v1/me", headers=auth_headers, json={}
@@ -441,7 +441,7 @@ class TestDeleteAccount:
         Implemented by recording every `(table_name, op)` the route
         triggers on the fake client.
         """
-        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260971234567")
+        _seed_full_user(fake_supabase, user_id="test-user-id", phone="+260970000000")
 
         deletes_against: list[str] = []
         original_table = fake_supabase.table
@@ -463,7 +463,7 @@ class TestDeleteAccount:
             "DELETE",
             "/api/v1/me",
             headers=auth_headers,
-            json={"confirm_phone": "+260971234567"},
+            json={"confirm_phone": "+260970000000"},
         )
         assert resp.status_code == 200
 

@@ -12,7 +12,7 @@ from app.services.institution_invites import (
 from tests.test_track4b import MemorySupabase
 
 
-def _invite_row(*, phone: str | None = "+260971111111", email: str | None = None):
+def _invite_row(*, phone: str | None = "+260970000011", email: str | None = None):
     expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
     return {
         "id": "inv-1",
@@ -31,8 +31,8 @@ def _invite_row(*, phone: str | None = "+260971111111", email: str | None = None
 async def test_redeem_rejects_wrong_phone():
     supabase = MemorySupabase(
         {
-            "institution_invites": [_invite_row(phone="+260971111111")],
-            "users": [{"id": "u-attacker", "phone": "+260972222222", "email": "a@x.com"}],
+            "institution_invites": [_invite_row(phone="+260970000011")],
+            "users": [{"id": "u-attacker", "phone": "+260970000012", "email": "a@x.com"}],
             "institution_members": [],
         }
     )
@@ -41,7 +41,7 @@ async def test_redeem_rejects_wrong_phone():
             "u-attacker",
             "tok-abc",
             supabase,
-            redeemer_phone="+260972222222",
+            redeemer_phone="+260970000012",
         )
 
 
@@ -49,8 +49,8 @@ async def test_redeem_rejects_wrong_phone():
 async def test_redeem_accepts_matching_phone():
     supabase = MemorySupabase(
         {
-            "institution_invites": [_invite_row(phone="+260971111111")],
-            "users": [{"id": "u-student", "phone": "+260971111111", "email": "s@x.com"}],
+            "institution_invites": [_invite_row(phone="+260970000011")],
+            "users": [{"id": "u-student", "phone": "+260970000011", "email": "s@x.com"}],
             "institution_members": [],
         }
     )
@@ -58,7 +58,7 @@ async def test_redeem_accepts_matching_phone():
         "u-student",
         "tok-abc",
         supabase,
-        redeemer_phone="+260971111111",
+        redeemer_phone="+260970000011",
     )
     assert result is not None
     members = supabase.rows("institution_members")
@@ -69,13 +69,13 @@ async def test_redeem_accepts_matching_phone():
 
 @pytest.mark.asyncio
 async def test_redeem_rejects_second_user_after_claim():
-    invite = _invite_row(phone="+260971111111")
+    invite = _invite_row(phone="+260970000011")
     supabase = MemorySupabase(
         {
             "institution_invites": [dict(invite)],
             "users": [
-                {"id": "u-first", "phone": "+260971111111", "email": "s@x.com"},
-                {"id": "u-second", "phone": "+260971111111", "email": "s2@x.com"},
+                {"id": "u-first", "phone": "+260970000011", "email": "s@x.com"},
+                {"id": "u-second", "phone": "+260970000011", "email": "s2@x.com"},
             ],
             "institution_members": [],
         }
@@ -84,12 +84,12 @@ async def test_redeem_rejects_second_user_after_claim():
         "u-first",
         "tok-abc",
         supabase,
-        redeemer_phone="+260971111111",
+        redeemer_phone="+260970000011",
     )
     with pytest.raises(InstitutionInviteError, match="already redeemed"):
         redeem_institution_invite(
             "u-second",
             "tok-abc",
             supabase,
-            redeemer_phone="+260971111111",
+            redeemer_phone="+260970000011",
         )

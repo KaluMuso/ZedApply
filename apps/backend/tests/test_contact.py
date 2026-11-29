@@ -51,6 +51,7 @@ class TestContactDelivery:
     def test_success_with_resend_configured(self, client, monkeypatch):
         """Happy path — submission relays via Resend and returns 200."""
         monkeypatch.setenv("RESEND_API_KEY", "fake-resend-key")
+        monkeypatch.setenv("CONTACT_EMAIL", "ops@example.test")
 
         # Clear settings cache so the new env var takes effect.
         from app.core.config import get_settings
@@ -74,7 +75,7 @@ class TestContactDelivery:
         fake_send.assert_called_once()
         payload = fake_send.call_args[0][0]
         assert payload["reply_to"] == "mwila@example.com"
-        assert payload["to"] == ["convergeozambia@gmail.com"]
+        assert payload["to"] == ["ops@example.test"]
         assert "ZedApply contact" in payload["subject"]
         # User-supplied message lands in the body (HTML-escaped but
         # readable). The literal name appears in the rendered HTML.
@@ -83,6 +84,7 @@ class TestContactDelivery:
     def test_html_escaping_in_message(self, client, monkeypatch):
         """A hostile user can't inject <script> into the operator inbox."""
         monkeypatch.setenv("RESEND_API_KEY", "fake-resend-key")
+        monkeypatch.setenv("CONTACT_EMAIL", "ops@example.test")
         from app.core.config import get_settings
         get_settings.cache_clear()
 
@@ -116,13 +118,14 @@ class TestContactDelivery:
         assert resp.status_code == 503
         # The error message tells the user how to reach us directly so
         # they aren't stranded.
-        assert "convergeozambia@gmail.com" in resp.json()["detail"]
+        assert "ops@example.test" in resp.json()["detail"]
 
     def test_503_when_resend_raises(self, client, monkeypatch):
         """A Resend outage returns 503 with a generic message — we don't
         echo the upstream error verbatim (could leak internal addresses
         or API response shape)."""
         monkeypatch.setenv("RESEND_API_KEY", "fake-resend-key")
+        monkeypatch.setenv("CONTACT_EMAIL", "ops@example.test")
         from app.core.config import get_settings
         get_settings.cache_clear()
 
@@ -147,6 +150,7 @@ class TestContactRateLimit:
 
     def test_third_call_in_hour_is_429(self, client, monkeypatch):
         monkeypatch.setenv("RESEND_API_KEY", "fake-resend-key")
+        monkeypatch.setenv("CONTACT_EMAIL", "ops@example.test")
         from app.core.config import get_settings
         get_settings.cache_clear()
 

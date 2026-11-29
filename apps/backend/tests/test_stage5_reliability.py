@@ -144,7 +144,7 @@ def test_record_notification_failure_inserts_row():
         client,
         channel="whatsapp_daily_digest",
         user_id="user-1",
-        destination="+260971234567",
+        destination="+260970000000",
         error_message="timeout",
     )
     assert captured[0]["channel"] == "whatsapp_daily_digest"

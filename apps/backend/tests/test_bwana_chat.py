@@ -20,8 +20,8 @@ BWANA_CONFIG_ROW = {
     "chatbot_display_name": "Bwana",
     "operator_display_name": "ZedApply Support",
     "support_email": "support@zedapply.com",
-    "support_phone": "+260971234567",
-    "escalation_whatsapp_phone": "+260971234567",
+    "support_phone": "+260970000000",
+    "escalation_whatsapp_phone": "+260970000000",
     "escalation_sla_hours": 24,
     "human_escalation_reply_template": (
         "I've flagged this for {operator}. Email {email} or call {phone} within {sla}h."
@@ -47,7 +47,7 @@ def _seed_user(fake_supabase):
             data=[
                 {
                     "id": "test-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "role": "user",
                 }
             ]

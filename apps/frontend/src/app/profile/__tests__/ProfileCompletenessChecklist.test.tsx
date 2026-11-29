@@ -38,7 +38,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
 function mockProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
     id: "user-1",
-    phone: "+260971234567",
+    phone: "+260970000000",
     full_name: "",
     email: "",
     skills: [],

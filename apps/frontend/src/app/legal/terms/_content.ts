@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/contactEmail";
 // Static markdown source for the Terms of Service. See _content.ts in
 // /legal/privacy for the rationale behind this file layout.
 export const VERSION = "1.0";
@@ -56,7 +57,7 @@ password ("OTP") delivered via WhatsApp. You are responsible for:
 - treating each OTP as a credential &mdash; never sharing it with
   anyone, including someone claiming to be from ZedApply;
 - promptly notifying us at
-  [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) if you
+  [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) if you
   suspect unauthorised access to your account.
 
 You are responsible for all activity that takes place under your
@@ -105,7 +106,7 @@ the applicable subscription fees and any taxes that apply.
 billing period (monthly, unless otherwise stated at the point of
 purchase) at the then-current price. You can cancel at any time from
 your account settings or by emailing
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
 
 **Cancellation.** When you cancel, your subscription remains active
 until the end of the current paid period; you will retain access to
@@ -116,7 +117,7 @@ cancellation, unless you re-subscribe.
 once a billing period has started. As a goodwill measure, we offer a
 **14-day money-back guarantee** on your **first** paid subscription on
 your account: if you are not satisfied with paid features, email
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) within
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) within
 14 days of the first charge with your phone number and reason, and we
 will refund the most recent payment in full. The 14-day window does
 not apply to subsequent renewals, additional plans, or to accounts
@@ -196,7 +197,7 @@ lawfully be excluded or limited under Zambian law.
 
 You may terminate your account at any time from your account settings
 or by emailing
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
 
 We may suspend or terminate your account, with or without notice, if
 we reasonably believe that you have breached these Terms, that your
@@ -247,5 +248,5 @@ terminate your account before they take effect.
 ## 13. Contact
 
 For any questions about these Terms, please contact us at
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com).
+[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).
 `;

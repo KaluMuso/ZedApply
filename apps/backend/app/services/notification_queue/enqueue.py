@@ -21,9 +21,11 @@ if TYPE_CHECKING:
     from app.core.config import Settings
 
 
-def admin_chat_id_from_settings(settings: "Settings") -> str:
-    """E.164 admin phone → WAHA chatId (@c.us)."""
-    phone = (settings.admin_alert_phone or "+260761359005").strip()
+def admin_chat_id_from_settings(settings: "Settings") -> str | None:
+    """E.164 admin phone → WAHA chatId (@c.us). None when ADMIN_ALERT_PHONE is unset."""
+    phone = (settings.admin_alert_phone or "").strip()
+    if not phone:
+        return None
     digits = phone.lstrip("+").replace(" ", "")
     return f"{digits}@c.us"
 

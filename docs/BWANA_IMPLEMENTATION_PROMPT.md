@@ -24,8 +24,8 @@ This document captures **Phase 1** (merged PR #211) and **Phase 2** (admin FAQ J
 
 ### Default seed
 
-- Email: `convergeozambia@gmail.com`
-- Phone / escalation WhatsApp: `+260761359005`
+- Email: `<OWNER_EMAIL>`
+- Phone / escalation WhatsApp: `<ADMIN_PHONE>`
 
 ### Smoke checklist
 

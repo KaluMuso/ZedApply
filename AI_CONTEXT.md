@@ -32,7 +32,7 @@ Zed CV is an AI-powered job matching SaaS for Zambia. It scrapes/ingests job lis
 | Currency | ZMW (Zambian Kwacha) | — | — |
 
 ## Database (Supabase)
-- Project ID: chnesgmcuxyhwhzomdov
+- Project ID: <SUPABASE_PROJECT_REF>
 - Region: eu-west-2
 - Uses `pgvector` extension for embedding storage (**768 dimensions**, `vector(768)` since migration 007)
 - Embedding model invariant: **`gemini-embedding-001`** — changing without re-embedding jobs and CVs yields zero matches
@@ -139,7 +139,7 @@ zed-cv/
 
 ## Environment Variables Required
 ```
-SUPABASE_URL=https://chnesgmcuxyhwhzomdov.supabase.co
+SUPABASE_URL=https://<SUPABASE_PROJECT_REF>.supabase.co
 SUPABASE_KEY=              # service_role (backend)
 GEMINI_API_KEY=
 OPENROUTER_API_KEY=

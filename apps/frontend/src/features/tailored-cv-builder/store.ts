@@ -17,7 +17,7 @@ export const DEFAULT_DRAFT: TailoredCvDraft = {
     fullName: "Chanda Banda",
     headline: "Chartered Accountant · Financial Reporting",
     email: "chanda.banda@email.com",
-    phone: "+260971234567",
+    phone: "+260970000000",
     location: "Lusaka, Zambia",
     summary:
       "ICAZ-qualified accountant with 8+ years in banking and audit. Experienced in IFRS reporting, month-end close, and stakeholder management across multi-branch operations.",

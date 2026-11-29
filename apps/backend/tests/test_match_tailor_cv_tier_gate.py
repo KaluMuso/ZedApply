@@ -12,7 +12,7 @@ def _make_user_row(
     reset = (date.today() + timedelta(days=28)).isoformat()
     return {
         "id": user_id,
-        "phone": "+260971234567",
+        "phone": "+260970000000",
         "role": role,
         "subscription_tier": tier,
         "matches_viewed_this_month": 0,

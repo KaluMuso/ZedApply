@@ -26,9 +26,9 @@ describe("lenco helpers", () => {
   });
 
   it("normalizes Zambian phone numbers for Lenco", () => {
-    expect(lencoPhone("+260971234567")).toBe("0971234567");
-    expect(lencoPhone("260971234567")).toBe("0971234567");
-    expect(lencoPhone("0971234567")).toBe("0971234567");
+    expect(lencoPhone("+260970000000")).toBe("0970000000");
+    expect(lencoPhone("260970000000")).toBe("0970000000");
+    expect(lencoPhone("0970000000")).toBe("0970000000");
     expect(lencoPhone(null)).toBe("0961111111");
   });
 

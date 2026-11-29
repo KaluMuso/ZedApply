@@ -33,7 +33,7 @@ describe("BillingSection", () => {
   beforeEach(() => {
     mockProfileGet.mockResolvedValue({
       id: "u1",
-      phone: "+260971234567",
+      phone: "+260970000000",
       full_name: "Jane",
       email: "j@x.com",
       skills: [],
@@ -98,7 +98,7 @@ describe("BillingSection", () => {
   it("shows welcome bonus copy on free tier", async () => {
     mockProfileGet.mockResolvedValueOnce({
       id: "u1",
-      phone: "+260971234567",
+      phone: "+260970000000",
       full_name: "Jane",
       email: null,
       skills: [],

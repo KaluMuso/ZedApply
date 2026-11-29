@@ -206,7 +206,7 @@ class _DS:
     def __init__(self):
         self.tables: dict[str, list[dict]] = {
             "users": [
-                {"id": "test-user-id", "phone": "+260971234567", "role": "admin"}
+                {"id": "test-user-id", "phone": "+260970000000", "role": "admin"}
             ],
             "jobs": [],
             "job_fingerprints": [],
@@ -305,7 +305,7 @@ def _reset_db():
     if _DS_INSTANCE is not None:
         _DS_INSTANCE.tables = {
             "users": [
-                {"id": "test-user-id", "phone": "+260971234567", "role": "admin"}
+                {"id": "test-user-id", "phone": "+260970000000", "role": "admin"}
             ],
             "jobs": [],
             "job_fingerprints": [],
@@ -326,7 +326,7 @@ def _jwt() -> str:
     return jwt.encode(
         {
             "sub": "test-user-id",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },

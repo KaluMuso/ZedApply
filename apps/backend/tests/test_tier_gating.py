@@ -23,7 +23,7 @@ def _seed_gating_user(fake_supabase, *, tier: str, viewed: int = 0, role: str = 
             data=[
                 {
                     "id": "test-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "role": role,
                     "subscription_tier": tier,
                     "matches_viewed_this_month": viewed,

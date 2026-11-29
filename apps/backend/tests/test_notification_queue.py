@@ -42,7 +42,7 @@ def test_retry_schedule_matches_spec():
 
 
 def test_phone_to_chat_id():
-    assert phone_to_chat_id("+260761359005") == "260761359005@c.us"
+    assert phone_to_chat_id("+260970000099") == "260970000099@c.us"
 
 
 def test_ack_mapping():
@@ -65,7 +65,7 @@ async def test_enqueue_inserts_pending_row(fake_supabase):
     )
     qid = await enqueue_notification(
         fake_supabase,
-        phone="+260761359005",
+        phone="+260970000099",
         body="hello",
         message_type="test",
     )
@@ -87,7 +87,7 @@ async def test_dispatch_marks_sent(_session, mock_send, fake_supabase):
     row = {
         "id": "q-1",
         "status": "pending",
-        "destination": "260761359005@c.us",
+        "destination": "260970000099@c.us",
         "body": "hi",
         "channel": "whatsapp_1to1",
         "message_type": "test",
@@ -148,7 +148,7 @@ async def test_dispatch_skips_in_flight_processing(_session, mock_send, fake_sup
     row = {
         "id": "q-1",
         "status": "processing",
-        "destination": "260761359005@c.us",
+        "destination": "260970000099@c.us",
         "body": "hi",
         "channel": "whatsapp_1to1",
         "message_type": "test",

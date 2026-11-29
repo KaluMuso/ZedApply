@@ -10,7 +10,7 @@ from app.services.email_delivery import EMAIL_PROVIDER_UNAVAILABLE, EmailDeliver
 from app.services.otp import default_otp_channel_for_tier
 from tests.conftest import FakeSupabaseQuery
 
-PHONE = "+260971234567"
+PHONE = "+260970000003"
 
 
 def _email_err():
@@ -23,7 +23,7 @@ def test_mask_email_and_phone():
     assert od.mask_email("a@x.com") == "a*****@x.com"
     assert od.mask_email("nope") is None
     masked = od.mask_phone(PHONE)
-    assert masked == "+260******567" and PHONE not in masked
+    assert masked == "+260******003" and PHONE not in masked
 
 
 # --- 1. both channels independent ------------------------------------------
@@ -151,7 +151,7 @@ def test_route_partial_both_succeeds(client, fake_supabase):
     body = resp.json()
     assert body["delivered_channels"] == ["whatsapp"]
     assert PHONE not in resp.text
-    assert body["destinations"]["whatsapp"] == "+260******567"
+    assert body["destinations"]["whatsapp"] == "+260******003"
 
 
 # --- 2. cooldown released on total failure ----------------------------------

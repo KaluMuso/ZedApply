@@ -71,8 +71,8 @@ Example:
 
 ```csv
 full_name,phone,email,program,trade,year_of_study,skills
-John Banda,+260971234567,john@example.com,Level 3 Certificate,Electrical Installation,2,"wiring,PLC,safety"
-Mary Zulu,0977654321,mary@example.com,Trade Test,Welding,1,arc welding
+John Banda,<ADMIN_PHONE>,john@example.com,Level 3 Certificate,Electrical Installation,2,"wiring,PLC,safety"
+Mary Zulu,0970000023,mary@example.com,Trade Test,Welding,1,arc welding
 ```
 
 Batch sizes tested for: 50, 100, 500, 1000+ (chunked upsert every 100 rows).

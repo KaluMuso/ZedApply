@@ -75,7 +75,7 @@ class TestOTPVerifyWelcomeScheduling:
                 data=[
                     {
                         "id": "otp-1",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "code": "123456",
                         "verified": False,
                         "attempts": 0,
@@ -99,7 +99,7 @@ class TestOTPVerifyWelcomeScheduling:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "consent_accepted": True,
                 "email": "newuser@example.com",
@@ -123,7 +123,7 @@ class TestOTPVerifyWelcomeScheduling:
                 data=[
                     {
                         "id": "otp-2",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "code": "123456",
                         "verified": False,
                         "attempts": 0,
@@ -148,7 +148,7 @@ class TestOTPVerifyWelcomeScheduling:
         )
         resp = client.post(
             "/api/v1/auth/otp/verify",
-            json={"phone": "+260971234567", "code": "123456"},
+            json={"phone": "+260970000000", "code": "123456"},
         )
         assert resp.status_code == 200
         mock_welcome.assert_not_awaited()
@@ -162,7 +162,7 @@ class TestOTPVerifyWelcomeScheduling:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "consent_accepted": True,
                 "email": "newuser@example.com",

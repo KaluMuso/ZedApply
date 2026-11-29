@@ -45,7 +45,7 @@ class TestGetProfile:
                 data=[
                     {
                         "id": "test-user-id",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "full_name": "Test User",
                         "email": "test@example.com",
                         "location": "Lusaka",

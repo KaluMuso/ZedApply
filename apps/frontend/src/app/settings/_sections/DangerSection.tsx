@@ -125,7 +125,7 @@ export function DangerSection() {
               setDelConfirm(e.target.value);
               if (delError) setDelError(null);
             }}
-            placeholder={phone ?? "+260971234567"}
+            placeholder={phone ?? "+260970000000"}
             className="h-10 font-mono"
           />
           {delError ? (

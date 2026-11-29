@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
+import { CONTACT_EMAIL } from "@/lib/contactEmail";
 import { useAuth } from "@/lib/auth";
 import { showMobileAppShell } from "@/lib/mobile-nav";
 
@@ -103,10 +104,10 @@ export function Footer() {
           </p>
           <p className="text-xs">
             <a
-              href="mailto:convergeozambia@gmail.com"
+              href={`mailto:${CONTACT_EMAIL}`}
               className="text-ink-muted transition-colors hover:text-ink hover:underline dark:text-ink-dark-muted dark:hover:text-ink-dark"
             >
-              convergeozambia@gmail.com
+              {CONTACT_EMAIL}
             </a>
           </p>
         </div>

@@ -64,7 +64,7 @@ def test_build_from_scratch_returns_signed_url(mock_render, client: TestClient, 
         "summary": "Experienced professional.",
         "basics": {
             "full_name": "Test User",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "email": "test@example.com",
             "location": "Lusaka",
             "headline": "Engineer",

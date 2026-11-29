@@ -32,7 +32,7 @@ def institutions_supabase(fake_supabase):
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "superadmin"}]
+            data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "superadmin"}]
         ),
     )
     return fake_supabase
@@ -63,7 +63,7 @@ def test_create_institution(client, admin_headers, fake_supabase):
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "superadmin"}]
+            data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "superadmin"}]
         ),
     )
     resp = client.post(
@@ -108,7 +108,7 @@ def test_import_cohort_csv(client, auth_headers, institutions_supabase):
         ),
     )
     institutions_supabase.set_table("cohort_imports", FakeSupabaseQuery(data=[]))
-    csv_content = "Phone,Email,Full Name\n+260971234567,test@example.com,Test Student\n"
+    csv_content = "Phone,Email,Full Name\n+260970000000,test@example.com,Test Student\n"
     resp = client.post(
         "/api/v1/institutions/me/cohorts/cohort-001/import",
         headers=auth_headers,
@@ -123,7 +123,7 @@ def test_institution_dashboard_requires_membership(client, auth_headers, fake_su
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "test-user-id", "phone": "+260971234567", "role": "user"}]
+            data=[{"id": "test-user-id", "phone": "+260970000000", "role": "user"}]
         ),
     )
     fake_supabase.set_table("institution_admins", FakeSupabaseQuery(data=[]))

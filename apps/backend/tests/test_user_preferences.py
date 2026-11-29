@@ -39,7 +39,7 @@ def _seed_users(fake_supabase):
             data=[
                 {
                     "id": "test-user-id",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "whatsapp_number": None,
                     "location": "Lusaka",
                     "currency": "ZMW",
@@ -61,7 +61,7 @@ class TestUserDashboardPreferences:
         resp = client.get("/api/v1/users/me/preferences", headers=auth_headers)
         assert resp.status_code == 200
         body = resp.json()
-        assert body["whatsapp_number"] == "+260971234567"
+        assert body["whatsapp_number"] == "+260970000000"
         assert body["location"] == "Lusaka"
         assert body["currency"] == "ZMW"
         assert body["alert_frequency"] == "daily"
@@ -100,10 +100,10 @@ class TestUserDashboardPreferences:
         resp = client.patch(
             "/api/v1/users/me/preferences",
             headers=auth_headers,
-            json={"whatsapp_number": "+260961234567"},
+            json={"whatsapp_number": "+260960000001"},
         )
         assert resp.status_code == 200
-        assert resp.json()["whatsapp_number"] == "+260961234567"
+        assert resp.json()["whatsapp_number"] == "+260960000001"
         assert resp.json()["whatsapp_verified"] is False
         users_q = fake_supabase._tables["users"]
         assert users_q.update_calls[-1]["whatsapp_verified"] is False

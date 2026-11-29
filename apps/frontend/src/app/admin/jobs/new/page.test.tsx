@@ -26,7 +26,7 @@ function profileEndpoint(role: "admin" | "superadmin" | "user") {
   return http.get(`${API_BASE}/profile`, () =>
     HttpResponse.json({
       id: "u-1",
-      phone: "+260971234567",
+      phone: "+260970000000",
       full_name: "Test Admin",
       email: null,
       skills: [],

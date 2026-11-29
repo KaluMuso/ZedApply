@@ -75,12 +75,12 @@ class TestWebhookProductionStartup:
 class TestAdminSuperadminRoutes:
     def _superadmin_users(self):
         return FakeSupabaseQuery(
-            data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "superadmin"}]
+            data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "superadmin"}]
         )
 
     def _admin_users(self):
         return FakeSupabaseQuery(
-            data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "admin"}]
+            data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "admin"}]
         )
 
     def test_admin_cannot_change_user_role(self, client, admin_headers, fake_supabase):
@@ -106,7 +106,7 @@ class TestAdminSuperadminRoutes:
         fake_supabase.set_table(
             "users",
             UsersRoleQuery(
-                data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "superadmin"}]
+                data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "superadmin"}]
             ),
         )
         resp = client.patch(

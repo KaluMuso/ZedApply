@@ -353,7 +353,7 @@ class TestProfessionalSummary:
 SYLVIA_BACKEND_N_RAW = {
     "full_name": "Sylvia Nkumbwa",
     "email": "sylvia.nkumbwa@example.com",
-    "phone": "+260971234567",
+    "phone": "+260970000000",
     "location": "Lusaka, Zambia",
     "years_experience": 3,
     "skills": [

@@ -211,7 +211,7 @@ def test_admin_review_endpoint_lists_only_pending(client: TestClient, admin_head
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "admin-user-id", "phone": "+260971111111", "role": "admin"}]
+            data=[{"id": "admin-user-id", "phone": "+260970000011", "role": "admin"}]
         ),
     )
     fake_supabase.set_table(

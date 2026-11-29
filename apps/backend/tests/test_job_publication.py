@@ -14,7 +14,7 @@ def test_infer_source_type_jobweb():
 
 
 def test_has_apply_contact_phone():
-    assert has_apply_contact(contact_phone="+260971234567")
+    assert has_apply_contact(contact_phone="+260970000000")
 
 
 def test_compute_contact_is_active_admin_override():

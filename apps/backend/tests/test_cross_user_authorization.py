@@ -21,7 +21,7 @@ def _headers(user_id: str) -> dict[str, str]:
     token = jwt.encode(
         {
             "sub": user_id,
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },
@@ -115,10 +115,10 @@ def idor_supabase(fake_supabase):
     users = _FilteringTable(
         "users",
         [
-            {"id": USER_A, "phone": "+260971111001", "role": "user", **_user_defaults},
+            {"id": USER_A, "phone": "+260970000021", "role": "user", **_user_defaults},
             {
                 "id": USER_B,
-                "phone": "+260971111002",
+                "phone": "+260970000022",
                 "role": "user",
                 **_user_defaults,
             },

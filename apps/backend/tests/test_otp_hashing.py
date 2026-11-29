@@ -22,8 +22,8 @@ class TestHashOTP:
     def test_deterministic(self):
         """Same inputs → same hash. Otherwise the verify path can never
         match the request path's stored hash."""
-        h1 = _hash_otp("123456", "+260971234567", SECRET)
-        h2 = _hash_otp("123456", "+260971234567", SECRET)
+        h1 = _hash_otp("123456", "+260970000000", SECRET)
+        h2 = _hash_otp("123456", "+260970000000", SECRET)
         assert h1 == h2
 
     def test_different_phones_different_hashes(self):
@@ -31,26 +31,26 @@ class TestHashOTP:
         produce different hashes. Otherwise an attacker who observes a
         hash for user A could authenticate as user B if both happened
         to receive the same OTP value (1 in 10^6 collision but real)."""
-        h_a = _hash_otp("123456", "+260971234567", SECRET)
-        h_b = _hash_otp("123456", "+260977888777", SECRET)
+        h_a = _hash_otp("123456", "+260970000000", SECRET)
+        h_b = _hash_otp("123456", "+260970000024", SECRET)
         assert h_a != h_b
 
     def test_different_codes_different_hashes(self):
-        h_1 = _hash_otp("000000", "+260971234567", SECRET)
-        h_2 = _hash_otp("000001", "+260971234567", SECRET)
+        h_1 = _hash_otp("000000", "+260970000000", SECRET)
+        h_2 = _hash_otp("000001", "+260970000000", SECRET)
         assert h_1 != h_2
 
     def test_different_secrets_different_hashes(self):
         """Rotating JWT_SECRET should invalidate existing hashes. Pinning
         this catches a regression that hard-codes the secret somewhere."""
-        h_old = _hash_otp("123456", "+260971234567", "old-secret")
-        h_new = _hash_otp("123456", "+260971234567", "new-secret")
+        h_old = _hash_otp("123456", "+260970000000", "old-secret")
+        h_new = _hash_otp("123456", "+260970000000", "new-secret")
         assert h_old != h_new
 
     def test_output_is_64_char_hex(self):
         """SHA-256 → 32 bytes → 64 hex chars. If this changes, the
         algorithm has been swapped."""
-        h = _hash_otp("123456", "+260971234567", SECRET)
+        h = _hash_otp("123456", "+260970000000", SECRET)
         assert len(h) == 64
         assert all(c in "0123456789abcdef" for c in h)
 
@@ -59,10 +59,10 @@ class TestHashOTP:
         OTP row, so this test exists to make that change deliberate."""
         expected = hmac.new(
             SECRET.encode("utf-8"),
-            b"+260971234567:123456",
+            b"+260970000000:123456",
             hashlib.sha256,
         ).hexdigest()
-        actual = _hash_otp("123456", "+260971234567", SECRET)
+        actual = _hash_otp("123456", "+260970000000", SECRET)
         assert actual == expected
 
 
@@ -88,7 +88,7 @@ class TestOTPRequestStoresHash:
 
         resp = client.post(
             "/api/v1/auth/otp/request",
-            json={"phone": "+260971234567"},
+            json={"phone": "+260970000000"},
         )
         assert resp.status_code == 200
 

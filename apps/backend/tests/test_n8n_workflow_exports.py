@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -89,7 +90,7 @@ def test_daily_digest_has_lusaka_timezone() -> None:
 
 def test_bwana_chat_has_no_hardcoded_operator_phone() -> None:
     raw = (N8N_DIR / "bwana_chat_pipeline.json").read_text(encoding="utf-8")
-    assert "+260761359005" not in raw
+    assert re.search(r"\+260\d{9}", raw) is None
     assert "ADMIN_ALERT_PHONE" in raw
 
 

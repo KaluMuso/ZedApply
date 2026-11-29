@@ -36,6 +36,10 @@ os.environ.setdefault("DPO_PAY_COMPANY_TOKEN", "test-dpo-merchant-token")
 # Legacy/back-compat — some older tests or services may still read these.
 # Cheap to keep; safe to remove in a follow-up cleanup.
 os.environ.setdefault("SUPABASE_ANON_KEY", "fake-anon-key")
+# Operator contact settings are blank in code; give tests fake values.
+os.environ.setdefault("ADMIN_ALERT_PHONE", "+260970000099")
+os.environ.setdefault("CONTACT_EMAIL", "ops@example.test")
+os.environ.setdefault("VAPID_CLAIMS_EMAIL", "ops@example.test")
 os.environ.setdefault("SUPABASE_SERVICE_KEY", "fake-service-key")
 os.environ.setdefault("OPENROUTER_API_KEY", "sk-fake-openrouter")
 # Pacing is exercised explicitly in test_whatsapp_pacing.py; keep other tests unthrottled.
@@ -266,7 +270,7 @@ def auth_token():
     return jwt.encode(
         {
             "sub": "test-user-id",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },
@@ -289,7 +293,7 @@ def admin_token():
     return jwt.encode(
         {
             "sub": "admin-user-id",
-            "phone": "+260971111111",
+            "phone": "+260970000011",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },

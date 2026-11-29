@@ -4,7 +4,7 @@ import type { UserProfile } from "@/lib/api";
 
 const baseProfile: UserProfile = {
   id: "u1",
-  phone: "+260971234567",
+  phone: "+260970000000",
   full_name: "Jane Doe",
   email: "jane@example.com",
   skills: ["Excel", "IFRS"],

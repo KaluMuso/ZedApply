@@ -29,12 +29,12 @@ You need 5 sets of credentials before deploying. Collect them all first.
 
 ### 1.1 Supabase Keys
 
-Your project already exists at `chnesgmcuxyhwhzomdov.supabase.co`.
+Your project already exists at `<SUPABASE_PROJECT_REF>.supabase.co`.
 
 1. Go to [Supabase Dashboard](https://supabase.com/dashboard)
 2. Select your project → **Settings** → **API**
 3. Copy:
-   - **URL** (already set: `https://chnesgmcuxyhwhzomdov.supabase.co`)
+   - **URL** (already set: `https://<SUPABASE_PROJECT_REF>.supabase.co`)
    - **service_role key** → `SUPABASE_KEY` (keep this secret!)
 
 ### 1.2 Gemini API Key (Embeddings — FREE)
@@ -215,7 +215,7 @@ nano .env   # fill in real values:
             #   WAHA_API_KEY=<key from Phase 1>
             #   N8N_USER=admin
             #   N8N_PASSWORD=<strong password>
-            #   SUPABASE_URL=https://chnesgmcuxyhwhzomdov.supabase.co
+            #   SUPABASE_URL=https://<SUPABASE_PROJECT_REF>.supabase.co
             #   SUPABASE_KEY=<service role key>
 
 docker compose -f docker-compose.prod.yml up -d --build
@@ -254,7 +254,7 @@ In Vercel Dashboard → Your Project → **Settings** → **Environment Variable
 | Variable                        | Value                                               |
 |---------------------------------|-----------------------------------------------------|
 | `NEXT_PUBLIC_API_URL`           | `https://api.zedcv.com/api/v1`                     |
-| `NEXT_PUBLIC_SUPABASE_URL`      | `https://chnesgmcuxyhwhzomdov.supabase.co`         |
+| `NEXT_PUBLIC_SUPABASE_URL`      | `https://<SUPABASE_PROJECT_REF>.supabase.co`         |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anon key                              |
 
 ### 4.3 Deploy

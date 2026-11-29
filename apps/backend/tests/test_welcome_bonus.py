@@ -117,13 +117,13 @@ def test_admin_can_extend_user_welcome_bonus(client, admin_headers, fake_supabas
     extended = (datetime.now(timezone.utc) + timedelta(days=90)).isoformat()
     admin_row = {
         "id": "admin-user-id",
-        "phone": "+260971111111",
+        "phone": "+260970000011",
         "role": "superadmin",
         "subscription_tier": "super_standard",
     }
     user_row = {
         "id": "user-extend-1",
-        "phone": "+260972222222",
+        "phone": "+260970000012",
         "full_name": "Extend Me",
         "location": None,
         "subscription_tier": "free",

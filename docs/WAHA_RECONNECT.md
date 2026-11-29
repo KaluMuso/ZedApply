@@ -17,7 +17,7 @@ Facts used below (taken from the code):
 
 | Thing | Value |
 |---|---|
-| Server login | `ssh zedapply` (ubuntu@129.151.173.151) |
+| Server login | `ssh zedapply` (ubuntu@<OCI_SERVER_IP>) |
 | Project folder on server | `~/n8n-docker` |
 | Session name | `default` (env `WAHA_SESSION_NAME`, default in `apps/backend/app/core/config.py`) |
 | API key header | `X-Api-Key: <your WAHA_API_KEY>` |

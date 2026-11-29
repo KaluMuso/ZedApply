@@ -6,7 +6,7 @@
 
 If you do not agree with this policy, please do not use the Service.
 
-**Contact:** [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) (subject line: "Privacy request") · Lusaka, Zambia
+**Contact:** [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) (subject line: "Privacy request") · Lusaka, Zambia
 
 ## 1. Who is the data controller?
 
@@ -102,7 +102,7 @@ Under the ZDPA you may have the right to:
 - **Withdraw consent** — where processing is consent-based
 - **Restrict or complain** — contact us first; you may lodge a complaint with the **Office of the Data Protection Commissioner** of Zambia
 
-Exercise rights via account tools (export/delete where available) or email [convergeozambia@gmail.com](mailto:convergeozambia@gmail.com) with your registered phone number. We respond within **30 days**, subject to identity verification.
+Exercise rights via account tools (export/delete where available) or email [<OWNER_EMAIL>](mailto:<OWNER_EMAIL>) with your registered phone number. We respond within **30 days**, subject to identity verification.
 
 ## 10. Security
 
@@ -127,4 +127,4 @@ We may update this policy. The "Last updated" date shows the revision date. Mate
 
 ## 15. Contact
 
-[convergeozambia@gmail.com](mailto:convergeozambia@gmail.com)
+[<OWNER_EMAIL>](mailto:<OWNER_EMAIL>)

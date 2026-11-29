@@ -11,7 +11,7 @@ def _wire_admin_user(fake_supabase) -> None:
             data=[
                 {
                     "id": "admin-user-id",
-                    "phone": "+260971111111",
+                    "phone": "+260970000011",
                     "role": "superadmin",
                     "subscription_tier": "super_standard",
                 }
@@ -76,13 +76,13 @@ class TestAdminPaymentDetail:
                 data=[
                     {
                         "id": "admin-user-id",
-                        "phone": "+260971111111",
+                        "phone": "+260970000011",
                         "role": "superadmin",
                         "subscription_tier": "super_standard",
                     },
                     {
                         "id": "user-1",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "email": "u@example.com",
                         "full_name": "Test User",
                     },

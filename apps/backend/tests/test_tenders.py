@@ -34,7 +34,7 @@ class TestTendersMatches:
                     {
                         "id": "test-user-id",
                         "company_name": "SME Builders Ltd",
-                        "phone_number": "+260971234567",
+                        "phone_number": "+260970000000",
                         "industry_tags": ["construction"],
                         "operating_provinces": ["Lusaka"],
                         "company_bio": "We build roads and bridges.",
@@ -251,7 +251,7 @@ def _full_tender_row(**overrides) -> dict:
         "source_url": "https://rea.org.zm/tender.pdf",
         "contact_name": "Procurement Officer",
         "contact_email": "procurement@rea.org.zm",
-        "contact_phone": "+260971234500",
+        "contact_phone": "+260970000025",
         "document_urls": [{"name": "Bidding Document", "url": "https://x/1.pdf"}],
         "authenticity_status": "verified",
         "authenticity_verified_at": None,
@@ -265,7 +265,7 @@ def _full_tender_row(**overrides) -> dict:
 def _user_row(**overrides) -> dict:
     row = {
         "id": "test-user-id",
-        "phone": "+260971234567",
+        "phone": "+260970000000",
         "role": "user",
         "last_active_at": None,
         "subscription_tier": None,

@@ -15,7 +15,7 @@ def _minimal_valid_parse() -> dict:
     return {
         "full_name": "Jane Banda",
         "email": "jane@example.com",
-        "phone": "+260971234567",
+        "phone": "+260970000000",
         "location": "Lusaka",
         "years_experience": 5,
         "skills": ["python", "sql"],

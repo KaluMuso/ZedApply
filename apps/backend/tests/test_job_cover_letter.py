@@ -25,7 +25,7 @@ def _seed_user(fake_supabase, role="user"):
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "test-user-id", "phone": "+260971234567", "role": role}]
+            data=[{"id": "test-user-id", "phone": "+260970000000", "role": role}]
         ),
     )
 

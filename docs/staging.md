@@ -21,7 +21,7 @@ Use staging to validate migrations, payment sandboxes, and frontend changes **be
 
 Best when production is on Supabase **Pro** and you need prod-like data shape without touching prod.
 
-1. Supabase Dashboard → project `chnesgmcuxyhwhzomdov` → **Branches** → **Create branch**.
+1. Supabase Dashboard → project `<SUPABASE_PROJECT_REF>` → **Branches** → **Create branch**.
 2. Name e.g. `staging` or `preview-<feature>`.
 3. Note branch-specific **URL** and **service_role** / **anon** keys (they differ from prod).
 4. Apply any migrations that exist on `master` but not yet on the branch:
@@ -85,7 +85,7 @@ Run `pytest apps/backend/tests/` and `npm test` — no real WAHA/Resend required
 
 | Variable | Staging typical | Production |
 |----------|-----------------|------------|
-| `SUPABASE_URL` | Branch / staging project URL | `https://chnesgmcuxyhwhzomdov.supabase.co` |
+| `SUPABASE_URL` | Branch / staging project URL | `https://<SUPABASE_PROJECT_REF>.supabase.co` |
 | `SUPABASE_KEY` | Staging **service_role** | Prod service_role |
 | `GEMINI_API_KEY` | Same or dedicated quota key | Prod key |
 | `OPENROUTER_API_KEY` | Same | Prod |

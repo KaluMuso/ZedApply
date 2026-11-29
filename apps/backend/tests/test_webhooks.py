@@ -63,7 +63,7 @@ def _patch_dpo_helpers(parsed_token: str = "TOK-123", is_paid: bool = True):
             "transaction_currency": "ZMW",
             "result_code": "000",
             "result_explanation": "ok",
-            "customer_phone": "+260971234567",
+            "customer_phone": "+260970000000",
         },
     )
     verify = patch(
@@ -74,7 +74,7 @@ def _patch_dpo_helpers(parsed_token: str = "TOK-123", is_paid: bool = True):
             "result_code": "000" if is_paid else "002",
             "result_explanation": "ok" if is_paid else "declined",
             "transaction_ref": "REF-1",
-            "customer_phone": "+260971234567",
+            "customer_phone": "+260970000000",
             "amount": "125.00",
             "currency": "ZMW",
         },
@@ -129,7 +129,7 @@ def test_dpo_webhook_legacy_company_ref_uuid_lookup(client, fake_supabase):
             ]
         ),
     )
-    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260971234567"}]))
+    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260970000000"}]))
 
     parse = patch(
         "app.services.dpo_pay.parse_dpo_webhook_xml",
@@ -142,7 +142,7 @@ def test_dpo_webhook_legacy_company_ref_uuid_lookup(client, fake_supabase):
             "transaction_currency": "ZMW",
             "result_code": "000",
             "result_explanation": "ok",
-            "customer_phone": "+260971234567",
+            "customer_phone": "+260970000000",
         },
     )
     verify = patch(
@@ -153,7 +153,7 @@ def test_dpo_webhook_legacy_company_ref_uuid_lookup(client, fake_supabase):
             "result_code": "000",
             "result_explanation": "ok",
             "transaction_ref": "REF-legacy",
-            "customer_phone": "+260971234567",
+            "customer_phone": "+260970000000",
             "amount": "125.00",
             "currency": "ZMW",
         },
@@ -181,7 +181,7 @@ def test_dpo_webhook_idempotency(client, fake_supabase):
     )
     sub_spy = _UpdateSpyQuery(data=[{"id": "sub-1", "user_id": "test-user-id"}])
     fake_supabase.set_table("subscriptions", sub_spy)
-    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260971234567"}]))
+    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260970000000"}]))
 
     parse, verify = _patch_dpo_helpers()
     with parse, verify, patch(
@@ -213,7 +213,7 @@ def test_dpo_webhook_period_end_safety(client, fake_supabase):
             data=[_payment_row(amount=12500, existing_end=existing_end.isoformat())]
         ),
     )
-    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260971234567"}]))
+    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260970000000"}]))
 
     parse, verify = _patch_dpo_helpers()
     with parse, verify, patch(
@@ -250,7 +250,7 @@ def test_dpo_webhook_tier_mapping_exact_price(
     fake_supabase.set_table(
         "payments", _UpdateSpyQuery(data=[_payment_row(amount=amount)])
     )
-    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260971234567"}]))
+    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260970000000"}]))
 
     parse, verify = _patch_dpo_helpers()
     with parse, verify, patch(
@@ -277,7 +277,7 @@ def test_dpo_webhook_tier_mapping_unknown_amount_logs_warning(
     fake_supabase.set_table(
         "payments", _UpdateSpyQuery(data=[_payment_row(amount=20000)])
     )
-    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260971234567"}]))
+    fake_supabase.set_table("users", _UpdateSpyQuery(data=[{"phone": "+260970000000"}]))
 
     parse, verify = _patch_dpo_helpers()
     with caplog.at_level(logging.WARNING), parse, verify, patch(
@@ -306,7 +306,7 @@ def test_subscription_pay_returns_410_gone(client, auth_headers):
         json={
             "tier": "starter",
             "payment_method": "lenco_mtn_money",
-            "phone": "+260979370372",
+            "phone": "+260970000002",
         },
     )
     assert resp.status_code == 410
@@ -579,7 +579,7 @@ def test_whatsapp_webhook_null_body_ignored(client, fake_supabase):
         json={
             "event": "message",
             "payload": {
-                "from": "260971234567@c.us",
+                "from": "260970000000@c.us",
                 "id": "msg-null-body",
                 "body": None,
             },

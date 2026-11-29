@@ -44,7 +44,7 @@ def cohort_supabase(fake_supabase):
                     "id": MEMBER_ID,
                     "cohort_id": COHORT_ID,
                     "full_name": "Student A",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "trade": "Electrical",
                     "program": "TVET",
                     "placement_status": "pending",

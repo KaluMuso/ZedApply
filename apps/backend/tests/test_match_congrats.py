@@ -17,10 +17,10 @@ from app.services.match_congrats import (
 
 def test_is_eligible_for_congrats():
     assert is_eligible_for_congrats(
-        {"whatsapp_verified": True, "phone": "+260971234567"}
+        {"whatsapp_verified": True, "phone": "+260970000000"}
     )
     assert not is_eligible_for_congrats(
-        {"whatsapp_verified": False, "phone": "+260971234567"}
+        {"whatsapp_verified": False, "phone": "+260970000000"}
     )
     assert not is_eligible_for_congrats({"whatsapp_verified": True, "phone": ""})
 
@@ -64,14 +64,14 @@ async def test_send_congrats_when_eligible_and_unsent():
             fake,
             user_row={
                 "full_name": "Mwila Banda",
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "whatsapp_verified": True,
             },
         )
     assert sent is True
     mock_send.assert_awaited_once()
     args = mock_send.await_args.args
-    assert args[0] == "+260971234567"
+    assert args[0] == "+260970000000"
     assert args[1] == "Mwila Banda"
 
 
@@ -86,7 +86,7 @@ async def test_send_congrats_idempotent_when_already_sent():
             "u1",
             [{"title": "x"}],
             fake,
-            user_row={"phone": "+260971234567", "whatsapp_verified": True},
+            user_row={"phone": "+260970000000", "whatsapp_verified": True},
         )
     assert sent is False
     mock_send.assert_not_awaited()
@@ -103,7 +103,7 @@ async def test_send_congrats_skips_when_not_verified():
             "u1",
             [{"title": "x"}],
             fake,
-            user_row={"phone": "+260971234567", "whatsapp_verified": False},
+            user_row={"phone": "+260970000000", "whatsapp_verified": False},
         )
     assert sent is False
     mock_send.assert_not_awaited()
@@ -120,7 +120,7 @@ async def test_send_congrats_force_bypasses_verification():
             "u1",
             [{"title": "Analyst", "company": "ZANACO", "score": 90}],
             fake,
-            user_row={"phone": "+260971234567", "whatsapp_verified": False},
+            user_row={"phone": "+260970000000", "whatsapp_verified": False},
             force=True,
         )
     assert sent is True
@@ -143,13 +143,13 @@ async def test_whatsapp_ack_and_congrats_text():
     with patch(
         "app.services.whatsapp.send_whatsapp_message", new_callable=AsyncMock
     ) as mock_msg:
-        await whatsapp.send_cv_received_ack("+260971234567", "Mwila Banda")
+        await whatsapp.send_cv_received_ack("+260970000000", "Mwila Banda")
         ack_text = mock_msg.await_args.args[1]
         assert "Mwila" in ack_text
         assert "CV" in ack_text
 
         await whatsapp.send_match_congrats(
-            "+260971234567",
+            "+260970000000",
             "Mwila",
             [
                 {

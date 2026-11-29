@@ -74,7 +74,7 @@ describe("resolveApplyAction", () => {
   it("phone_contact_uses_modal_apply_affordance", () => {
     const action = resolveApplyAction({
       title: "Driver",
-      contact_phone: "0971234567",
+      contact_phone: "0970000000",
     });
     expect(action?.label).toBe("Apply");
     expect(action?.href).toBe("#");
@@ -109,7 +109,7 @@ describe("resolveApplyContactMethods", () => {
       title: "Role",
       apply_url: "https://careers.example.com/apply",
       apply_email: "hr@co.com",
-      contact_phone: "0971234567",
+      contact_phone: "0970000000",
     });
     expect(methods.map((m) => m.kind)).toEqual([
       "website",

@@ -10,9 +10,9 @@ BWANA_ROW = {
     "id": 1,
     "chatbot_display_name": "Bwana",
     "operator_display_name": "ZedApply Support",
-    "support_email": "convergeozambia@gmail.com",
-    "support_phone": "+260761359005",
-    "escalation_whatsapp_phone": "+260761359005",
+    "support_email": "ops@example.test",
+    "support_phone": "+260970000099",
+    "escalation_whatsapp_phone": "+260970000099",
     "escalation_sla_hours": 24,
     "human_escalation_reply_template": "Human {email}",
     "unsatisfied_reply_template": "Sorry {email}",
@@ -30,7 +30,7 @@ def _seed_admin_user(fake_supabase):
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "test-user-id", "phone": "+260971234567", "role": "admin"}]
+            data=[{"id": "test-user-id", "phone": "+260970000000", "role": "admin"}]
         ),
     )
 
@@ -86,7 +86,7 @@ def bwana_admin_tables(fake_supabase):
 def test_get_admin_bwana_config_requires_admin(client, auth_headers, bwana_admin_tables):
     resp = client.get("/api/v1/admin/bwana/config", headers=auth_headers)
     assert resp.status_code == 200
-    assert resp.json()["support_email"] == "convergeozambia@gmail.com"
+    assert resp.json()["support_email"] == "ops@example.test"
 
 
 def test_patch_admin_bwana_config(client, auth_headers, bwana_admin_tables):
@@ -153,7 +153,7 @@ def test_non_admin_denied_bwana_analytics(client, auth_headers, fake_supabase):
     fake_supabase.set_table(
         "users",
         FakeSupabaseQuery(
-            data=[{"id": "test-user-id", "phone": "+260971234567", "role": "user"}]
+            data=[{"id": "test-user-id", "phone": "+260970000000", "role": "user"}]
         ),
     )
     resp = client.get("/api/v1/admin/bwana/analytics", headers=auth_headers)

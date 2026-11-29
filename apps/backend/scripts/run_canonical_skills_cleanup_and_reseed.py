@@ -46,8 +46,11 @@ def main() -> int:
 
     from app.services.canonical_skills_seed import seed_canonical_skills
 
-    url = os.environ.get("SUPABASE_URL", "https://chnesgmcuxyhwhzomdov.supabase.co")
+    url = os.environ.get("SUPABASE_URL", "")
     key = os.environ.get("SUPABASE_SERVICE_KEY") or os.environ.get("SUPABASE_KEY")
+    if not url:
+        print("SUPABASE_URL required", file=sys.stderr)
+        return 2
     if not key:
         print("SUPABASE_KEY required", file=sys.stderr)
         return 2

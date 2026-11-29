@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 export const E2E_USER_ID = "e2e-user-001";
 export const E2E_TOKEN = "e2e-test-jwt";
-export const E2E_PHONE = "+260971234567";
+export const E2E_PHONE = "+260970000000";
 
 export type MockTier = "free" | "starter" | "professional" | "super_standard";
 

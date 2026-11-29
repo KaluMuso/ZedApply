@@ -146,8 +146,8 @@ class TestTriggerDailyDigestEndpoint:
                 data=[
                     {
                         "id": "u1",
-                        "phone": "+260971234567",
-                        "whatsapp_number": "+260971234567",
+                        "phone": "+260970000000",
+                        "whatsapp_number": "+260970000000",
                         "full_name": "Jane Banda",
                         "whatsapp_verified": True,
                         "alert_frequency": "daily",
@@ -164,7 +164,7 @@ class TestTriggerDailyDigestEndpoint:
             return_value=[
                 {
                     "user_id": "u1",
-                    "phone": "+260971234567",
+                    "phone": "+260970000000",
                     "message": "Good morning Jane! ...",
                 }
             ],
@@ -178,7 +178,7 @@ class TestTriggerDailyDigestEndpoint:
         body = resp.json()
         assert len(body["messages"]) == 1
         assert body["messages"][0]["user_id"] == "u1"
-        assert body["messages"][0]["phone"] == "+260971234567"
+        assert body["messages"][0]["phone"] == "+260970000000"
 
     def test_endpoint_requires_api_key(self, client):
         resp = client.get("/api/v1/admin/trigger-daily-digest")
@@ -194,8 +194,8 @@ class TestBuildDailyDigestBatch:
                 data=[
                     {
                         "id": "u1",
-                        "phone": "+260971234567",
-                        "whatsapp_number": "+260971234567",
+                        "phone": "+260970000000",
+                        "whatsapp_number": "+260970000000",
                         "full_name": "Jane",
                         "whatsapp_verified": True,
                         "alert_frequency": "daily",
@@ -227,8 +227,8 @@ class TestBuildDailyDigestBatch:
                 data=[
                     {
                         "id": "u1",
-                        "phone": "+260971234567",
-                        "whatsapp_number": "+260971234567",
+                        "phone": "+260970000000",
+                        "whatsapp_number": "+260970000000",
                         "full_name": "Jane",
                         "whatsapp_verified": True,
                         "alert_frequency": "daily",
@@ -278,8 +278,8 @@ class TestBuildDailyDigestBatch:
                 data=[
                     {
                         "id": "u1",
-                        "phone": "+260971234567",
-                        "whatsapp_number": "+260971234567",
+                        "phone": "+260970000000",
+                        "whatsapp_number": "+260970000000",
                         "full_name": "Jane",
                         "whatsapp_verified": True,
                         "alert_frequency": "daily",
@@ -314,8 +314,8 @@ class TestBuildDailyDigestBatch:
                 data=[
                     {
                         "id": "u1",
-                        "phone": "+260971234567",
-                        "whatsapp_number": "+260971234567",
+                        "phone": "+260970000000",
+                        "whatsapp_number": "+260970000000",
                         "full_name": "Jane",
                         "whatsapp_verified": True,
                         "alert_frequency": "daily",

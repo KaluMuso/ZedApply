@@ -25,7 +25,7 @@ def test_funnel_returns_steps(client, admin_headers, fake_supabase):
         "users",
         FakeSupabaseQuery(
             data=[
-                {"id": "admin-user-id", "phone": "+260971111111", "role": "superadmin"},
+                {"id": "admin-user-id", "phone": "+260970000011", "role": "superadmin"},
                 {"id": "u1"},
                 {"id": "u2"},
             ],

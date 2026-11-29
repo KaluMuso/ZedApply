@@ -101,11 +101,15 @@ async def _send_admin_whatsapp_alert(supabase: Client, settings: Settings, messa
     A "down" alert over WhatsApp is pointless (WhatsApp is what is down) and
     would pile up in the queue and flood the admin once the session returns.
     """
+    admin_chat = admin_chat_id_from_settings(settings)
+    if not admin_chat:
+        logger.warning("WAHA health alert not sent: ADMIN_ALERT_PHONE is not set")
+        return
     queue_id = await enqueue_notification(
         supabase,
         body=message,
         message_type="waha_health_alert",
-        admin_chat_id=admin_chat_id_from_settings(settings),
+        admin_chat_id=admin_chat,
         priority=100,
         idempotency_key=f"waha_recovered:{_utcnow().strftime('%Y%m%d%H%M')}",
     )

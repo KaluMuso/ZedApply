@@ -8,7 +8,7 @@ from tests.conftest import FakeSupabaseQuery
 def _default_user_row(**overrides):
     row = {
         "id": "test-user-id",
-        "phone": "+260971234567",
+        "phone": "+260970000000",
         "subscription_tier": "free",
         "welcome_match_bonus": 7,
         "welcome_match_bonus_until": (
@@ -217,7 +217,7 @@ class TestPaymentInitiate:
             json={
                 "tier": "starter",
                 "payment_method": "lenco_mtn_money",
-                "phone": "+260971234567",
+                "phone": "+260970000000",
             },
         )
         assert resp.status_code == 410

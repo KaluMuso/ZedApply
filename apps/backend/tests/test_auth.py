@@ -10,7 +10,7 @@ class TestOTPRequest:
         """OTP request dispatches via send_otp."""
         fake_supabase.set_table("otp_codes", FakeSupabaseQuery(data=[]))
         resp = client.post(
-            "/api/v1/auth/otp/request", json={"phone": "+260971234567"}
+            "/api/v1/auth/otp/request", json={"phone": "+260970000000"}
         )
         assert resp.status_code == 200
         assert "OTP sent" in resp.json()["message"]
@@ -24,7 +24,7 @@ class TestOTPRequest:
         """When delivery fails, return 503."""
         fake_supabase.set_table("otp_codes", FakeSupabaseQuery(data=[]))
         resp = client.post(
-            "/api/v1/auth/otp/request", json={"phone": "+260971234567"}
+            "/api/v1/auth/otp/request", json={"phone": "+260970000000"}
         )
         assert resp.status_code == 503
         mock_send.assert_awaited_once()
@@ -47,7 +47,7 @@ class TestOTPRequest:
         fake_supabase.set_table("otp_codes", FakeSupabaseQuery(data=[]))
         resp = client.post(
             "/api/v1/auth/otp/request",
-            json={"phone": "+260971234567", "channel": "email"},
+            json={"phone": "+260970000000", "channel": "email"},
         )
         assert resp.status_code == 503
         assert resp.headers["content-type"].startswith("application/problem+json")
@@ -66,7 +66,7 @@ class TestOTPRequest:
             ),
         )
         resp = client.post(
-            "/api/v1/auth/otp/request", json={"phone": "+260971234567"}
+            "/api/v1/auth/otp/request", json={"phone": "+260970000000"}
         )
         assert resp.status_code == 429
 
@@ -82,7 +82,7 @@ class TestOTPRequest:
         fake_supabase.set_table("otp_codes", FakeSupabaseQuery(data=[]))
         resp = client.post(
             "/api/v1/auth/otp/request",
-            json={"phone": "+260971234567", "full_name": "Kaluba Musonda"}
+            json={"phone": "+260970000000", "full_name": "Kaluba Musonda"}
         )
         assert resp.status_code == 200
         assert "OTP sent" in resp.json()["message"]
@@ -95,7 +95,7 @@ class TestOTPVerify:
         fake_supabase.set_table("otp_codes", FakeSupabaseQuery(data=[]))
         resp = client.post(
             "/api/v1/auth/otp/verify",
-            json={"phone": "+260971234567", "code": "000000"},
+            json={"phone": "+260970000000", "code": "000000"},
         )
         assert resp.status_code == 401
 
@@ -131,7 +131,7 @@ class TestOTPVerify:
         fake_supabase.set_table("otp_codes", StubQuery())
         resp = client.post(
             "/api/v1/auth/otp/verify",
-            json={"phone": "+260971234567", "code": "999999"},
+            json={"phone": "+260970000000", "code": "999999"},
         )
         assert resp.status_code == 401
         assert captured.get("payload") == {"attempts": 3}
@@ -145,7 +145,7 @@ class TestOTPVerify:
                 data=[
                     {
                         "id": "otp-1",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "code": "123456",
                         "verified": False,
                         "attempts": 0,
@@ -169,7 +169,7 @@ class TestOTPVerify:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "consent_accepted": True,
                 "email": "newuser@example.com",
@@ -187,7 +187,7 @@ class TestOTPVerify:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "consent_accepted": True,
             },
@@ -205,7 +205,7 @@ class TestOTPVerify:
         self._seed_new_user_verify(fake_supabase)
         resp = client.post(
             "/api/v1/auth/otp/verify",
-            json={"phone": "+260971234567", "code": "123456"},
+            json={"phone": "+260970000000", "code": "123456"},
         )
         assert resp.status_code == 400
         assert resp.json()["detail"] == "Consent required"
@@ -217,7 +217,7 @@ class TestOTPVerify:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "consent_accepted": False,
             },
@@ -235,7 +235,7 @@ class TestOTPVerify:
                 data=[
                     {
                         "id": "otp-2",
-                        "phone": "+260971234567",
+                        "phone": "+260970000000",
                         "code": "123456",
                         "verified": False,
                         "attempts": 0,
@@ -252,7 +252,7 @@ class TestOTPVerify:
         )
         resp = client.post(
             "/api/v1/auth/otp/verify",
-            json={"phone": "+260971234567", "code": "123456"},
+            json={"phone": "+260970000000", "code": "123456"},
         )
         assert resp.status_code == 200
         body = resp.json()
@@ -265,7 +265,7 @@ class TestOTPVerify:
         resp = client.post(
             "/api/v1/auth/otp/verify",
             json={
-                "phone": "+260971234567",
+                "phone": "+260970000000",
                 "code": "123456",
                 "consent_accepted": True,
                 "email": "newuser@example.com",
@@ -275,5 +275,5 @@ class TestOTPVerify:
         assert resp.status_code == 200
         inserted_user = fake_supabase.table("users").execute().data[0]
         assert inserted_user["full_name"] == "Kaluba Musonda"
-        assert inserted_user["phone"] == "+260971234567"
+        assert inserted_user["phone"] == "+260970000000"
         assert inserted_user["email"] == "newuser@example.com"

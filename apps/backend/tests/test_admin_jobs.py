@@ -310,7 +310,7 @@ def jobs_fake():
     # Admin user the JWT claims (auth_headers fixture in conftest uses
     # sub='test-user-id'; require_admin reads this row).
     fake.tables["users"].append(
-        {"id": "test-user-id", "phone": "+260971234567", "role": "superadmin"}
+        {"id": "test-user-id", "phone": "+260970000000", "role": "superadmin"}
     )
     # Seed skills so the Wave-2 resolver's Pass 1 (exact match) hits
     # for the resolver-collapse test. canonical_of links postgres →
@@ -331,7 +331,7 @@ def jobs_fake():
 def regular_user_fake():
     fake = JobsFakeSupabase()
     fake.tables["users"].append(
-        {"id": "test-user-id", "phone": "+260971234567", "role": "user"}
+        {"id": "test-user-id", "phone": "+260970000000", "role": "user"}
     )
     return fake
 
@@ -386,7 +386,7 @@ def auth_headers():
     tok = jwt.encode(
         {
             "sub": "test-user-id",
-            "phone": "+260971234567",
+            "phone": "+260970000000",
             "exp": now + timedelta(hours=24),
             "iat": now,
         },

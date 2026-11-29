@@ -1,6 +1,6 @@
 # Admin WhatsApp alerts
 
-Operational alerts notify Kaluba (`+260761359005`) via WAHA when the job review backlog crosses configured thresholds.
+Operational alerts notify Kaluba (`<ADMIN_PHONE>`) via WAHA when the job review backlog crosses configured thresholds.
 
 ## Review queue alert
 
@@ -45,7 +45,7 @@ Import `infra/n8n/review_queue_alert_hourly.json` into the OCI n8n instance:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ENABLE_ADMIN_WHATSAPP_ALERTS` | `true` | Set `false` to stop sending (cron still runs, returns `reason: disabled`) |
-| `ADMIN_ALERT_PHONE` | `+260761359005` | E.164 recipient for admin alerts |
+| `ADMIN_ALERT_PHONE` | `<ADMIN_PHONE>` | E.164 recipient for admin alerts |
 | `WAHA_API_URL` | `http://waha:3000` (prod) | WAHA base URL |
 | `WAHA_API_KEY` | (required in prod) | WAHA API key |
 | `WAHA_SESSION_NAME` | `default` | WAHA session |
