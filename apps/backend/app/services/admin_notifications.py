@@ -15,7 +15,7 @@ from app.schemas.admin_notifications import (
     NotificationTargetAudience,
 )
 from app.services.in_app_notifications import record_in_app_notification
-from app.services.web_push import send_payload_to_user, vapid_configured
+from app.services.web_push import deliver_payload_to_user, vapid_configured
 
 logger = logging.getLogger(__name__)
 
@@ -252,9 +252,10 @@ async def deliver_campaign(
             processed_ids.add(recipient_id)
             made_progress = True
             try:
-                devices = await send_payload_to_user(
+                delivery = await deliver_payload_to_user(
                     user_id, payload, supabase, settings=settings
                 )
+                devices = delivery.sent
                 if devices > 0:
                     sent_count += 1
                     supabase.table("admin_notification_recipients").update(
@@ -275,12 +276,29 @@ async def deliver_campaign(
                         },
                         supabase,
                     )
+                elif delivery.failed > 0:
+                    # Subscriptions existed but every live one was rejected by
+                    # the push service: a real delivery failure, with reasons.
+                    failed_count += 1
+                    supabase.table("admin_notification_recipients").update(
+                        {
+                            "status": "failed",
+                            "error": (
+                                "all devices failed: "
+                                + ",".join(sorted(set(delivery.errors)))
+                            )[:500],
+                        }
+                    ).eq("id", recipient_id).execute()
                 else:
                     skipped_count += 1
                     supabase.table("admin_notification_recipients").update(
                         {
                             "status": "skipped",
-                            "skip_reason": "no_active_subscriptions",
+                            "skip_reason": (
+                                "subscriptions_expired"
+                                if delivery.stale_removed > 0
+                                else "no_active_subscriptions"
+                            ),
                         }
                     ).eq("id", recipient_id).execute()
             except Exception as exc:

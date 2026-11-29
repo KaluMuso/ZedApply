@@ -102,3 +102,49 @@ class TestHighMatchNotify:
         )
         asyncio.run(notify_high_match_web_pushes("u1", ["j-new"], supabase))
         in_mock.assert_called_with("job_id", ["j-new"])
+
+
+class TestStaleSubscriptionCleanup:
+    """404/410 from the push service must delete the subscription."""
+
+    @staticmethod
+    def _failing_response(status: int):
+        import requests
+
+        resp = requests.Response()
+        resp.status_code = status
+        # requests.Response is falsy for 4xx/5xx -- the original bug.
+        assert not resp
+        return resp
+
+    def _run(self, status: int):
+        from pywebpush import WebPushException
+
+        from app.services import web_push
+
+        exc = WebPushException("gone", response=self._failing_response(status))
+        sub = {"id": "s1", "endpoint": "https://push.example/e1", "p256dh": "k", "auth_secret": "a"}
+        settings = MagicMock(vapid_private_key="p", vapid_public_key="q", vapid_claims_email="a@b.c")
+        with patch.object(web_push, "list_user_subscriptions", new=AsyncMock(return_value=[sub])), \
+             patch.object(web_push, "send_web_push", side_effect=exc), \
+             patch.object(web_push, "delete_subscription_by_endpoint", new=AsyncMock()) as delete:
+            result = asyncio.run(
+                web_push.deliver_payload_to_user("u1", {"title": "x"}, MagicMock(), settings=settings)
+            )
+        return result, delete
+
+    def test_410_deletes_subscription(self):
+        result, delete = self._run(410)
+        delete.assert_awaited_once()
+        assert (result.sent, result.stale_removed, result.failed) == (0, 1, 0)
+
+    def test_404_deletes_subscription(self):
+        result, delete = self._run(404)
+        delete.assert_awaited_once()
+        assert result.stale_removed == 1
+
+    def test_other_errors_keep_subscription_and_record_reason(self):
+        result, delete = self._run(403)
+        delete.assert_not_awaited()
+        assert result.failed == 1
+        assert result.errors == ["push_service_403"]

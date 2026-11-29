@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { apiFetch, ApiError } from "@/lib/api";
 import { businessProfileApi } from "@/lib/business-profile-api";
 import { authPath } from "@/lib/auth-paths";
+import { formatDateLusaka } from "@/lib/format-date-lusaka";
 
 export interface TenderMatch {
   tender_id: string;
@@ -27,10 +28,7 @@ export interface TenderMatch {
 }
 
 function formatClosingDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const ts = new Date(iso).getTime();
-  if (Number.isNaN(ts)) return "—";
-  return new Date(ts).toLocaleDateString();
+  return formatDateLusaka(iso);
 }
 
 export default function TendersMatchesPageClient() {
@@ -154,15 +152,15 @@ export default function TendersMatchesPageClient() {
 
       {/*
         PR Z4a — three states, not two:
-          1. needsProfile         → "Set up your business profile" CTA → /settings/business-profile
+          1. needsProfile         → "Create your business profile" CTA → /settings/business-profile
           2. tenders.length === 0 → "We're adding tenders weekly" with /tenders link, NO profile CTA
           3. tenders found        → list
       */}
       {needsProfile ? (
         <EmptyState
-          title="Set up your business profile"
+          title="Create your business profile"
           description="Tell us about your business — industries, operating provinces, capabilities — so we can match you with the right procurement opportunities."
-          ctaText="Set up business profile"
+          ctaText="Create business profile"
           ctaHref="/settings/business-profile"
         />
       ) : tenders.length === 0 ? (

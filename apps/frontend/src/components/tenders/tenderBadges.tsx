@@ -10,9 +10,12 @@
  * otherwise.
  */
 
+"use client";
+
 import { CalendarDays, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/utils";
+import { useMounted } from "@/hooks/useMounted";
 import { type TenderAuthenticityStatus, daysUntil } from "@/lib/tenders-api";
 
 export interface AuthenticityBadgeSpec {
@@ -104,6 +107,9 @@ export function ClosingCountdownPill({
   format?: "short" | "long";
   className?: string;
 }) {
+  const mounted = useMounted();
+  // Countdown depends on "now"; render it only after mount so SSR markup matches.
+  if (!mounted) return null;
   const spec = closingCountdownSpec(closingDate, format);
   return (
     <Pill variant={spec.variant} className={cn("shrink-0 tabular-nums", className)}>

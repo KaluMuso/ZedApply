@@ -27,6 +27,7 @@ import {
   tenders as tendersApi,
 } from "@/lib/tenders-api";
 import { authPath } from "@/lib/auth-paths";
+import { formatDateLusaka, formatDateTimeLusaka } from "@/lib/format-date-lusaka";
 
 interface Props {
   tenderId: string;
@@ -232,22 +233,18 @@ export default function TenderDetailClient({ tenderId, initialPublic = null }: P
           <MetaItem label="Reference" value={tender.reference_number ?? "—"} />
           <MetaItem
             label="Closing date"
-            value={new Date(tender.closing_date).toLocaleDateString("en-ZM")}
+            value={formatDateLusaka(tender.closing_date)}
           />
           <MetaItem
             label="Opening date"
             value={
-              tender.opening_date
-                ? new Date(tender.opening_date).toLocaleDateString("en-ZM")
-                : "—"
+              formatDateLusaka(tender.opening_date)
             }
           />
           <MetaItem
             label="Pre-bid meeting"
             value={
-              tender.pre_bid_meeting_at
-                ? new Date(tender.pre_bid_meeting_at).toLocaleString("en-ZM")
-                : "—"
+              formatDateTimeLusaka(tender.pre_bid_meeting_at)
             }
           />
           <MetaItem label="Funding source" value={tender.funding_source ?? "—"} />
@@ -297,7 +294,7 @@ export default function TenderDetailClient({ tenderId, initialPublic = null }: P
           <MetaItem label="Reference" value={view.reference_number ?? "—"} />
           <MetaItem
             label="Closing date"
-            value={new Date(view.closing_date).toLocaleDateString("en-ZM")}
+            value={formatDateLusaka(view.closing_date)}
           />
           {view.category ? (
             <MetaItem label="Category" value={view.category} />

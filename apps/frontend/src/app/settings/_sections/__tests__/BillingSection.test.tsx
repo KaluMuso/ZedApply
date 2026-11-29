@@ -119,4 +119,46 @@ describe("BillingSection", () => {
       expect(screen.getByText(/welcome bonus/i)).toBeInTheDocument();
     });
   });
+
+  it("hides abandoned and failed checkouts, shows recent pending as Processing", async () => {
+    const now = Date.now();
+    const row = (id: string, status: string, ageHours: number, amount: number) => ({
+      id,
+      amount,
+      currency: "ZMW",
+      payment_method: "mtn_money",
+      provider: "lenco",
+      status,
+      created_at: new Date(now - ageHours * 3600_000).toISOString(),
+      completed_at: status === "completed" ? new Date(now - ageHours * 3600_000).toISOString() : null,
+    });
+    mockListPayments.mockResolvedValueOnce({
+      payments: [
+        row("p-done", "completed", 100, 12500),
+        row("p-recent", "pending", 1, 20000),
+        row("p-old", "pending", 72, 30000),
+        row("p-fail", "failed", 2, 40000),
+      ],
+      total: 4,
+    });
+    render(<BillingSection />);
+    await waitFor(() => expect(screen.getByText("K125")).toBeInTheDocument());
+    expect(screen.getByText("K200")).toBeInTheDocument();
+    expect(screen.getByText("Processing")).toBeInTheDocument();
+    expect(screen.queryByText("K300")).not.toBeInTheDocument();
+    expect(screen.queryByText("K400")).not.toBeInTheDocument();
+  });
+
+  it("says the plan expired when the subscription is not active", async () => {
+    mockSubGet.mockResolvedValueOnce({
+      tier: "starter",
+      matches_used: 12,
+      matches_limit: 50,
+      active: false,
+      expires_at: "2026-05-01T10:00:00Z",
+    });
+    render(<BillingSection />);
+    await waitFor(() => expect(screen.getByText(/plan expired on/i)).toBeInTheDocument());
+    expect(screen.queryByText(/billing period ends/i)).not.toBeInTheDocument();
+  });
 });

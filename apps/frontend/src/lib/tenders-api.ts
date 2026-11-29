@@ -187,7 +187,7 @@ export function formatNgwee(
 ): string {
   if (ngwee == null) return "—";
   const kwacha = ngwee / 100;
-  const formatted = kwacha.toLocaleString("en-ZM", {
+  const formatted = kwacha.toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });

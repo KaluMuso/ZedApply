@@ -21,7 +21,6 @@ const PUBLIC_COMMANDS: CommandItem[] = [
   { id: "jobs", label: "Browse jobs", href: "/jobs", section: "Navigate" },
   { id: "pricing", label: "Pricing", href: "/pricing", section: "Navigate" },
   { id: "auth", label: "Sign in", href: "/auth", section: "Account" },
-  { id: "employer", label: "For employers", href: "/employer", section: "Navigate" },
   { id: "security", label: "Security & trust", href: "/security", section: "Trust" },
   { id: "contact", label: "Contact", href: "/contact", section: "Trust" },
 ];
