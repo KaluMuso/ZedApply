@@ -61,7 +61,7 @@ async def run_retention_nudges(supabase: Client) -> dict[str, int]:
         users = (
             supabase.table("users")
             .select(
-                "id, email, full_name, phone, whatsapp_number, whatsapp_verified, "
+                "id, email, full_name, phone, whatsapp_number, whatsapp_verified, whatsapp_alerts, alert_frequency, "
                 "preferred_notification_channel, subscription_tier, referral_code, "
                 "last_active_at, email_notifications_enabled"
             )
@@ -108,6 +108,7 @@ async def run_retention_nudges(supabase: Client) -> dict[str, int]:
                             "ZedApply — jobs waiting for you",
                             f"<p>{text.replace(chr(10), '<br>')}</p>",
                             idempotency_key=f"retention/{uid}/{days}/{today}",
+                            unsubscribe_user_id=uid,
                         )
                 if delivered:
                     sent += 1

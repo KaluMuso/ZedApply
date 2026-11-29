@@ -15,7 +15,6 @@ from app.services.notification_queue.processor import dispatch_queue_item
 
 logger = logging.getLogger(__name__)
 
-ALERT_COOLDOWN_HOURS = 1
 RECOVERY_COOLDOWN_MINUTES = 15
 
 # Process-local restart throttle (single prod instance, 300s check loop).
@@ -90,22 +89,25 @@ async def _fetch_sessions(settings: Settings) -> tuple[bool, str | None, list[di
 async def _send_admin_email_alert(
     settings: Settings, message: str, supabase: Client | None = None
 ) -> None:
-    """Throttled (once per cooldown window) so an outage is one email, not hourly."""
-    if supabase is None:
-        return
-    from app.services.notification_queue.session_gate import alert_session_down_once
+    """Plain send; the once-per-incident throttle is claimed by the caller."""
+    from app.services.notification_queue.session_gate import send_session_down_email
 
-    await alert_session_down_once(supabase, settings, message)
+    send_session_down_email(settings, message)
 
 
 async def _send_admin_whatsapp_alert(supabase: Client, settings: Settings, message: str) -> None:
+    """Admin WhatsApp message - used ONLY for the single recovery notice.
+
+    A "down" alert over WhatsApp is pointless (WhatsApp is what is down) and
+    would pile up in the queue and flood the admin once the session returns.
+    """
     queue_id = await enqueue_notification(
         supabase,
         body=message,
         message_type="waha_health_alert",
         admin_chat_id=admin_chat_id_from_settings(settings),
         priority=100,
-        idempotency_key=f"waha_alert:{_utcnow().strftime('%Y%m%d%H')}",
+        idempotency_key=f"waha_recovered:{_utcnow().strftime('%Y%m%d%H%M')}",
     )
     await dispatch_queue_item(supabase, queue_id)
 
@@ -178,36 +180,53 @@ async def run_waha_health_check(
         .limit(1)
         .execute()
     )
-    prior_healthy = True
     last_alert_at: str | None = None
     if last.data:
-        prior_healthy = bool(last.data[0].get("is_healthy"))
         last_alert_at = last.data[0].get("alert_sent_at")
 
+    from app.services.notification_queue.session_gate import (
+        claim_incident_alert,
+        close_incident,
+        send_session_recovered_email,
+    )
+
     alert_sent = False
-    if not is_healthy and (prior_healthy or _should_alert(last_alert_at, now)):
+    recovered_notice = False
+    if not is_healthy:
+        # One alert per incident (email + push). Repeat checks every 5 minutes
+        # stay silent until recovery; a single recovery message follows.
         msg = (
             f"WAHA session '{session_name}' is unhealthy "
             f"(status={session_status or 'unknown'}). OTP and WhatsApp digests may fail."
         )
         if recovery == "auto_restart_failed":
             msg += " Automatic session restart was attempted and failed."
-        try:
-            await _send_admin_email_alert(cfg, msg, supabase)
-        except Exception:
-            logger.exception("waha health email alert failed")
-        try:
-            await _send_admin_whatsapp_alert(supabase, cfg, msg)
-        except Exception:
-            logger.exception("waha health whatsapp alert failed")
-        try:
-            await _send_admin_push_alert(supabase, cfg, msg)
-        except Exception:
-            logger.exception("waha health push alert failed")
-        snapshot["alert_sent_at"] = now.isoformat()
-        alert_sent = True
-    elif last_alert_at:
-        snapshot["alert_sent_at"] = last_alert_at
+        if claim_incident_alert(supabase, cfg, msg):
+            try:
+                await _send_admin_email_alert(cfg, msg, supabase)
+            except Exception:
+                logger.exception("waha health email alert failed")
+            try:
+                await _send_admin_push_alert(supabase, cfg, msg)
+            except Exception:
+                logger.exception("waha health push alert failed")
+            snapshot["alert_sent_at"] = now.isoformat()
+            alert_sent = True
+        elif last_alert_at:
+            snapshot["alert_sent_at"] = last_alert_at
+    else:
+        if close_incident(supabase):
+            recovered_notice = True
+            try:
+                send_session_recovered_email(cfg)
+            except Exception:
+                logger.exception("waha recovery email failed")
+            try:
+                await _send_admin_whatsapp_alert(
+                    supabase, cfg, f"WAHA session '{session_name}' is WORKING again."
+                )
+            except Exception:
+                logger.exception("waha recovery whatsapp notice failed")
 
     supabase.table("waha_health_snapshots").insert(snapshot).execute()
 
@@ -216,21 +235,10 @@ async def run_waha_health_check(
         "session_status": session_status,
         "reachable": reachable,
         "alert_sent": alert_sent,
+        "recovered_notice": recovered_notice,
         "recovery": recovery,
         "checked_at": now.isoformat(),
     }
-
-
-def _should_alert(last_alert_at: str | None, now: datetime) -> bool:
-    if not last_alert_at:
-        return True
-    try:
-        prior = datetime.fromisoformat(last_alert_at.replace("Z", "+00:00"))
-        if prior.tzinfo is None:
-            prior = prior.replace(tzinfo=timezone.utc)
-        return now - prior >= timedelta(hours=ALERT_COOLDOWN_HOURS)
-    except ValueError:
-        return True
 
 
 async def get_latest_waha_health(supabase: Client) -> dict[str, Any] | None:

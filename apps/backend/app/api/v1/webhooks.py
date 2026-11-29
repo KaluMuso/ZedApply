@@ -233,6 +233,17 @@ async def whatsapp_webhook(request: Request, supabase=Depends(get_supabase)):
 
     phone = f"+{from_number}"
 
+    # STOP / UNSUBSCRIBE / START opt-out keywords (must precede every command).
+    from app.services.unsubscribe import handle_whatsapp_keyword
+
+    try:
+        keyword = await handle_whatsapp_keyword(supabase, phone, message_body)
+    except Exception:
+        logger.exception("WhatsApp opt-out handler failed")
+        keyword = None
+    if keyword:
+        return {"status": "ok", "opt_out": keyword == "stop"}
+
     # Employer contact consent (YES / NO) — must run before generic commands.
     if message_body in ("yes", "no"):
         from app.services.employer_contact import resolve_consent_reply

@@ -226,9 +226,10 @@ def create_app() -> FastAPI:
     application.include_router(tier_config_routes.admin_tiers_router, prefix="/api/v1")
     application.include_router(faqs_routes.public_router, prefix="/api/v1")
     application.include_router(faqs_routes.admin_router, prefix="/api/v1")
-    from app.api.v1 import health
+    from app.api.v1 import health, unsubscribe
 
     application.include_router(health.router, prefix="/api/v1")
+    application.include_router(unsubscribe.router, prefix="/api/v1")
 
     @application.on_event("startup")
     async def bootstrap_waha_session() -> None:

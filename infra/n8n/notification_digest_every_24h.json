@@ -1,24 +1,38 @@
 {
   "name": "ZedApply — Notification Digest (Every 24h)",
   "meta": {
-    "description": "Legacy tier-based digest via POST /api/v1/matches/send-notifications. KEEP DISABLED when Daily Digest dual-channel is active — duplicates WhatsApp/email.",
+    "description": "DEPRECATED - /matches/send-notifications now returns 410 Gone (it duplicated the daily digest). Deactivate/delete this workflow in n8n.",
     "n8nWorkflowId": "MW5KETbBdrAOk04y",
     "recommendedActive": false,
-    "requiredEnv": ["FASTAPI_URL", "INGEST_API_KEY"]
+    "requiredEnv": [
+      "FASTAPI_URL",
+      "INGEST_API_KEY"
+    ]
   },
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1"
+  },
   "active": false,
   "nodes": [
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "hours", "hoursInterval": 23, "triggerAtMinute": 59 }]
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 23,
+              "triggerAtMinute": 59
+            }
+          ]
         }
       },
       "name": "Every 24 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [240, 160]
+      "position": [
+        240,
+        160
+      ]
     },
     {
       "parameters": {
@@ -27,7 +41,10 @@
       "name": "ENV script",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [464, 160]
+      "position": [
+        464,
+        160
+      ]
     },
     {
       "parameters": {
@@ -36,26 +53,52 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-INGEST-API-KEY", "value": "={{ $json.ingestKey }}" }
+            {
+              "name": "X-INGEST-API-KEY",
+              "value": "={{ $json.ingestKey }}"
+            }
           ]
         },
         "options": {
           "timeout": 120000,
-          "retry": { "enabled": true, "maxTries": 3, "waitBetween": 1000 }
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetween": 1000
+          }
         }
       },
       "name": "POST send-notifications",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [688, 160]
+      "position": [
+        688,
+        160
+      ]
     }
   ],
   "connections": {
     "Every 24 Hours": {
-      "main": [[{ "node": "ENV script", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "ENV script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "ENV script": {
-      "main": [[{ "node": "POST send-notifications", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "POST send-notifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   }
 }

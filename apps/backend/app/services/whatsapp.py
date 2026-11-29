@@ -51,10 +51,9 @@ _NUMBER_EMOJI = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"]
 
 def _first_name(name: str | None) -> str:
     """Friendly first name for greetings; falls back to a neutral address."""
-    if not name:
-        return "there"
-    first = name.strip().split()[0] if name.strip() else ""
-    return first or "there"
+    from app.services.names import usable_first_name
+
+    return usable_first_name(name) or "there"
 
 
 async def send_cv_received_ack(phone: str, name: str | None = None) -> dict:

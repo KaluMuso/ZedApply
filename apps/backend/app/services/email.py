@@ -1,7 +1,8 @@
 """Email notifications via Resend.
 
-All sends respect the user's `email_notifications_enabled` flag and silently
-no-op when RESEND_API_KEY is unset, so this is safe to deploy before keys are
+Marketing/digest sends respect the user's `email_notifications_enabled` flag and
+carry an unsubscribe link (`unsubscribe_user_id=`); receipts/payment confirmations
+and OTPs are transactional and do not. All sends silently no-op when RESEND_API_KEY is unset, so this is safe to deploy before keys are
 provisioned. The OTP fallback skips the per-user pref check (it's an auth
 delivery channel, not a marketing message).
 
@@ -40,8 +41,14 @@ def _api_ready() -> bool:
     return True
 
 
-async def _resolve_recipient(user_id: str, supabase) -> tuple[bool, Optional[str]]:
-    """Return (notifications_enabled, email) for a user."""
+async def _resolve_recipient(
+    user_id: str, supabase, *, transactional: bool = False
+) -> tuple[bool, Optional[str]]:
+    """Return (notifications_enabled, email) for a user.
+
+    ``transactional=True`` (receipts, payment confirmations) ignores the
+    marketing opt-out: an unsubscribed user still gets proof of payment.
+    """
     res = (
         supabase.table("users")
         .select("email, email_notifications_enabled")
@@ -51,7 +58,7 @@ async def _resolve_recipient(user_id: str, supabase) -> tuple[bool, Optional[str
     )
     if not res.data:
         return False, None
-    enabled = res.data.get("email_notifications_enabled", True)
+    enabled = True if transactional else res.data.get("email_notifications_enabled", True)
     email = res.data.get("email")
     return bool(enabled and email), email
 
@@ -63,17 +70,26 @@ def _send(
     *,
     idempotency_key: str | None = None,
     from_email: str | None = None,
+    unsubscribe_user_id: str | None = None,
 ) -> bool:
+    """Send one email. Pass ``unsubscribe_user_id`` for every NON-transactional
+    message: it appends the unsubscribe footer and List-Unsubscribe headers."""
     if not _api_ready():
         logger.info(f"[email skipped: no api key] to={to} subject={subject}")
         return False
     settings = get_settings()
+    if unsubscribe_user_id:
+        from app.services.unsubscribe import email_footer_html, email_headers
+
+        html = html + email_footer_html(unsubscribe_user_id)
     payload: dict[str, object] = {
         "from": from_email or settings.resend_from_email,
         "to": [to],
         "subject": subject,
         "html": html,
     }
+    if unsubscribe_user_id:
+        payload["headers"] = email_headers(unsubscribe_user_id)
     try:
         def _send_once() -> object:
             if idempotency_key:
@@ -103,17 +119,24 @@ def _send_with_template(
     variables: dict[str, str],
     subject: str,
     idempotency_key: str | None = None,
+    unsubscribe_user_id: str | None = None,
 ) -> bool:
     if not _api_ready():
         logger.info(f"[email skipped: no api key] to={to} template={template_id}")
         return False
     settings = get_settings()
+    if unsubscribe_user_id:
+        from app.services.unsubscribe import email_headers, unsubscribe_url
+
+        variables = {**variables, "UNSUBSCRIBE_URL": unsubscribe_url(unsubscribe_user_id)}
     payload: dict[str, object] = {
         "from": settings.resend_from_email,
         "to": [to],
         "subject": subject,
         "template": {"id": template_id, "variables": variables},
     }
+    if unsubscribe_user_id:
+        payload["headers"] = email_headers(unsubscribe_user_id)
     try:
         def _send_once() -> object:
             if idempotency_key:
@@ -212,6 +235,7 @@ async def send_renewal_reminder_email(
         subject,
         html,
         idempotency_key=f"renewal-reminder/{user_id}/{renew_date}",
+        unsubscribe_user_id=user_id,
     )
 
 
@@ -261,7 +285,9 @@ async def send_daily_digest_email(
     idempotency_key = f"daily-digest-email/{user_id}/{digest_date}"
     upcoming_html = _digest_upcoming_html(upcoming)
     template_id = (settings.resend_daily_digest_template_id or "").strip()
-    if template_id:
+    # The hosted template can only show an unsubscribe link if the owner added
+    # {{{UNSUBSCRIBE_URL}}} to it; until the flag says so, use the inline HTML.
+    if template_id and settings.resend_template_supports_unsubscribe:
         return _send_with_template(
             to,
             template_id=template_id,
@@ -274,6 +300,7 @@ async def send_daily_digest_email(
             },
             subject=subject,
             idempotency_key=idempotency_key,
+            unsubscribe_user_id=user_id,
         )
 
     matches_block = (
@@ -289,7 +316,9 @@ async def send_daily_digest_email(
     <p><a href="{settings.app_url}/applications">View application board</a> ·
     <a href="{settings.app_url}/matches">View all matches</a></p>
     """
-    return _send(to, subject, html, idempotency_key=idempotency_key)
+    return _send(
+        to, subject, html, idempotency_key=idempotency_key, unsubscribe_user_id=user_id
+    )
 
 
 async def send_match_digest_email(user_id: str, matches: list[dict], supabase) -> bool:
@@ -316,7 +345,9 @@ async def send_match_digest_email(user_id: str, matches: list[dict], supabase) -
     <ol>{''.join(rows)}</ol>
     <p><a href="{settings.app_url}/matches">View all matches</a></p>
     """
-    return _send(email, f"{len(matches)} new job matches", html)
+    return _send(
+        email, f"{len(matches)} new job matches", html, unsubscribe_user_id=user_id
+    )
 
 
 async def send_subscription_period_end_reminder_email(
@@ -358,6 +389,7 @@ async def send_subscription_period_end_reminder_email(
         f"Zed Apply — renew your {tier_label} plan by {end_label}",
         html,
         idempotency_key=idempotency_key,
+        unsubscribe_user_id=user_id,
     )
 
 
@@ -366,7 +398,7 @@ async def send_invoice_email(invoice: dict, supabase) -> bool:
     user_id = invoice.get("user_id")
     if not user_id:
         return False
-    enabled, email = await _resolve_recipient(user_id, supabase)
+    enabled, email = await _resolve_recipient(user_id, supabase, transactional=True)
     if not enabled or not email:
         return False
 
@@ -403,7 +435,7 @@ async def send_invoice_email(invoice: dict, supabase) -> bool:
 async def send_payment_confirmation_email(
     user_id: str, tier: str, amount_ngwee: int, supabase
 ) -> bool:
-    enabled, email = await _resolve_recipient(user_id, supabase)
+    enabled, email = await _resolve_recipient(user_id, supabase, transactional=True)
     if not enabled or not email:
         return False
     settings = get_settings()

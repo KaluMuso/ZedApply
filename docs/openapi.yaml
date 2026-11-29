@@ -2217,41 +2217,83 @@ paths:
     post:
       tags:
       - Matching
-      summary: Send Notifications
+      summary: Send Notifications (retired)
+      description: 'Retired legacy digest trigger. Always returns 410 Gone: it duplicated
+        the daily digest. Use POST /api/v1/admin/trigger-daily-digest-email and
+        /api/v1/admin/trigger-daily-digest-whatsapp.'
       operationId: send_notifications_api_v1_matches_send_notifications_post
+      deprecated: true
+      responses:
+        '410':
+          description: Gone - replaced by the admin daily-digest endpoints
+  /api/v1/unsubscribe:
+    get:
+      tags:
+      - Unsubscribe
+      summary: Unsubscribe confirmation page
+      description: Public. Renders an HTML confirmation page for a signed unsubscribe
+        token. Never changes any preference (mail scanners prefetch links).
+      operationId: unsubscribe_confirm_api_v1_unsubscribe_get
       parameters:
-      - name: limit
+      - name: token
         in: query
-        required: false
+        required: true
         schema:
-          type: integer
-          maximum: 500
-          minimum: 1
-          default: 100
-          title: Limit
-      - name: INGEST_API_KEY
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Ingest Api Key
-      - name: X-INGEST-API-KEY
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: X-Ingest-Api-Key
+          type: string
+          minLength: 10
+          maxLength: 300
+          title: Token
       responses:
         '200':
-          description: Successful Response
+          description: HTML confirmation page
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Invalid token (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
+        '422':
+          description: Validation Error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationDigestResponse'
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Unsubscribe
+      summary: Apply an unsubscribe
+      description: Public, token-authenticated. Turns off marketing/digest email
+        (users.email_notifications_enabled) or WhatsApp alerts (users.whatsapp_alerts)
+        for the token's user and records it in consent_log. Also the RFC 8058
+        List-Unsubscribe=One-Click target. Transactional messages (OTP, receipts)
+        are unaffected.
+      operationId: unsubscribe_apply_api_v1_unsubscribe_post
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 10
+          maxLength: 300
+          title: Token
+      responses:
+        '200':
+          description: HTML confirmation
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Invalid token or unknown user (HTML)
+          content:
+            text/html:
+              schema:
+                type: string
         '422':
           description: Validation Error
           content:

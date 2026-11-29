@@ -19,6 +19,7 @@ from app.services.daily_digest import (
 )
 from app.services.email import send_daily_digest_email
 from app.services.notification_channels import wants_email_digest, wants_whatsapp_digest
+from app.services.notification_queue.pacing import SendBudget
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_whatsapp_message
 
@@ -34,7 +35,7 @@ _RETENTION_DAYS: dict[RetentionTier, int] = {
 }
 
 _USER_SELECT = (
-    "id, phone, email, full_name, whatsapp_number, whatsapp_verified, "
+    "id, phone, email, full_name, whatsapp_number, whatsapp_verified, whatsapp_alerts, "
     "alert_frequency, email_notifications_enabled, preferred_notification_channel, "
     "subscription_tier, quiet_hours_start, quiet_hours_end, display_timezone, "
     "referral_code, last_notification_at, last_auto_match_at, updated_at, created_at"
@@ -184,7 +185,7 @@ async def run_referral_weekly_digest(supabase: Client) -> dict[str, int]:
     result = (
         supabase.table("users")
         .select(
-            "id, phone, email, full_name, whatsapp_number, whatsapp_verified, "
+            "id, phone, email, full_name, whatsapp_number, whatsapp_verified, whatsapp_alerts, "
             "referral_code, preferred_notification_channel, subscription_tier, "
             "whatsapp_verified, email_notifications_enabled"
         )
@@ -193,6 +194,7 @@ async def run_referral_weekly_digest(supabase: Client) -> dict[str, int]:
         .execute()
     )
 
+    budget = await SendBudget.create(supabase)
     for user in result.data or []:
         if not isinstance(user, dict):
             continue
@@ -229,7 +231,12 @@ async def run_referral_weekly_digest(supabase: Client) -> dict[str, int]:
         )
 
         phone = _delivery_phone(user)
-        if phone and wants_whatsapp_digest(user) and not user_in_quiet_hours(user, now):
+        if (
+            phone
+            and wants_whatsapp_digest(user)
+            and not user_in_quiet_hours(user, now)
+            and budget.take()
+        ):
             try:
                 await send_whatsapp_message(phone, message)
                 sent += 1

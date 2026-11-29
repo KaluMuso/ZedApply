@@ -194,6 +194,13 @@ def update_preferences(
         raise HTTPException(status_code=422, detail="No fields to update")
 
     supabase.table("users").update(update_data).eq("id", user_id).execute()
+    # Explicit opt-in/out is recorded so it can be told apart from a bad default.
+    from app.services.unsubscribe import log_consent
+
+    if "email_notifications_enabled" in update_data:
+        log_consent(supabase, user_id, "marketing_email", bool(update_data["email_notifications_enabled"]))
+    if "whatsapp_alerts" in update_data:
+        log_consent(supabase, user_id, "marketing_whatsapp", bool(update_data["whatsapp_alerts"]))
     result = (
         supabase.table("users")
         .select("whatsapp_alerts, email_notifications_enabled, language")

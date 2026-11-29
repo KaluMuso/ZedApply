@@ -15,7 +15,8 @@ from app.services.daily_digest import (
     format_weekly_digest_message,
     fetch_upcoming_interviews,
 )
-from app.services.notification_channels import wants_whatsapp_digest
+from app.services.notification_channels import alerts_not_muted, wants_whatsapp_digest
+from app.services.notification_queue.pacing import SendBudget
 from app.services.quiet_hours import user_in_quiet_hours
 from app.services.whatsapp import send_whatsapp_message
 
@@ -57,7 +58,7 @@ async def run_weekly_whatsapp_growth_loop(supabase: Client) -> dict[str, int]:
     users = (
         supabase.table("users")
         .select(
-            "id, phone, full_name, whatsapp_number, whatsapp_verified, "
+            "id, phone, full_name, whatsapp_number, whatsapp_verified, whatsapp_alerts, alert_frequency, "
             "preferred_notification_channel, subscription_tier, referral_code, "
             "quiet_hours_start, quiet_hours_end, display_timezone"
         )
@@ -65,12 +66,21 @@ async def run_weekly_whatsapp_growth_loop(supabase: Client) -> dict[str, int]:
         .execute()
     )
 
+    budget = await SendBudget.create(supabase, settings)
     for user in users.data or []:
         uid = user.get("id")
         phone = _delivery_phone(user)
-        if not uid or not phone or not wants_whatsapp_digest(user):
+        if (
+            not uid
+            or not phone
+            or not wants_whatsapp_digest(user)
+            or not alerts_not_muted(user)
+        ):
             skipped += 1
             continue
+        if not budget.take():
+            logger.warning("weekly growth loop stopped: daily WhatsApp cap reached")
+            break
         if user_in_quiet_hours(user, now):
             skipped += 1
             continue

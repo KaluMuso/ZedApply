@@ -426,6 +426,9 @@ def verify_otp(
             "email": str(body.email),
             "role": role,
             "preferred_notification_channel": "email",
+            # Explicit (not left to the column default) so a drifted DB default
+            # can never silently opt new signups out of notifications.
+            "email_notifications_enabled": True,
             "otp_channel_preference": otp_pref,
             "referral_code": referral_code,
             "full_name": body.full_name.strip() if body.full_name else None,
