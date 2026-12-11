@@ -62,6 +62,13 @@ export default function HomePageClient({
       .finally(() => setStatsLoaded(true));
   }, []);
 
+  // Hide the whole strip if the stats call failed or returned nothing real.
+  const hasAnyStat =
+    !!stats &&
+    [stats.jobs_active, stats.avg_skills_matched, stats.hours_saved_total].some(
+      (v) => typeof v === "number" && v > 0,
+    );
+
   const primaryHref = isAuthenticated ? "/matches" : "/auth";
   const primaryLabel = isAuthenticated ? "Go to dashboard" : "Get matched";
 
@@ -220,46 +227,45 @@ export default function HomePageClient({
       </section>
 
       {/* ───────────────────── SOCIAL PROOF STRIP ───────────────────── */}
-      <section
-        className="section-below-fold"
-        style={{
-          borderTop: "1px solid var(--line)",
-          borderBottom: "1px solid var(--line)",
-          background: "var(--surface)",
-        }}
-      >
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 py-10 sm:py-12">
-          <div className="eyebrow text-center mb-6">
-            Live numbers across the platform
+      {!statsLoaded || hasAnyStat ? (
+        <section
+          className="section-below-fold"
+          style={{
+            borderTop: "1px solid var(--line)",
+            borderBottom: "1px solid var(--line)",
+            background: "var(--surface)",
+          }}
+        >
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 py-10 sm:py-12">
+            <div className="eyebrow text-center mb-6">
+              Live numbers across the platform
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+              <SocialProofCard
+                loaded={statsLoaded}
+                value={stats?.jobs_active}
+                suffix="+"
+                label="Open jobs right now"
+                hint="Updated live from Zambian job boards and employers"
+              />
+              <SocialProofCard
+                loaded={statsLoaded}
+                value={stats?.avg_skills_matched}
+                suffix=""
+                label="Skills matched per user on average"
+                hint="Across vector + skill-overlap scoring"
+              />
+              <SocialProofCard
+                loaded={statsLoaded}
+                value={stats?.hours_saved_total}
+                suffix="+"
+                label="Hours saved across applicants"
+                hint="Half an hour saved per delivered match"
+              />
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            <SocialProofCard
-              loaded={statsLoaded}
-              value={stats?.jobs_active}
-              suffix="+"
-              label="Open jobs right now"
-              hint="Updated live from Zambian job boards and employers"
-              fallback="500+"
-            />
-            <SocialProofCard
-              loaded={statsLoaded}
-              value={stats?.avg_skills_matched}
-              suffix=""
-              label="Skills matched per user on average"
-              hint="Across vector + skill-overlap scoring"
-              fallback="7"
-            />
-            <SocialProofCard
-              loaded={statsLoaded}
-              value={stats?.hours_saved_total}
-              suffix="+"
-              label="Hours saved across applicants"
-              hint="Half an hour saved per delivered match"
-              fallback="1,000+"
-            />
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <FourStepsSection />
 
@@ -413,21 +419,19 @@ function SocialProofCard({
   suffix,
   label,
   hint,
-  fallback,
 }: {
   loaded: boolean;
   value: number | undefined;
   suffix: string;
   label: string;
   hint: string;
-  fallback: string;
 }) {
   // Three display states: skeleton (loading), real number (loaded + value),
-  // fallback copy (loaded but API failed). The fallback never reads "0";
-  // we'd rather show a sensible-looking estimate than zero on a marketing
-  // page during a backend hiccup.
+  // hidden (loaded but the API failed or returned 0). We never show an
+  // invented estimate in place of a real figure.
   const showSkeleton = !loaded;
   const hasNumber = loaded && typeof value === "number" && value > 0;
+  if (loaded && !hasNumber) return null;
 
   return (
     <div
@@ -460,10 +464,8 @@ function SocialProofCard({
             }}
             aria-hidden
           />
-        ) : hasNumber ? (
-          <Counter to={value as number} suffix={suffix} />
         ) : (
-          <span>{fallback}</span>
+          <Counter to={value as number} suffix={suffix} />
         )}
       </div>
       <div className="eyebrow mt-3" style={{ color: "var(--ink-2)" }}>

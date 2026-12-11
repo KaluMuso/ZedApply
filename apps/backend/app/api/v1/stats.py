@@ -4,7 +4,7 @@ Aggregate-only counters safe to expose without auth — used by the home
 page's social-proof strip. Deliberately narrow: this is NOT a downsized
 admin dashboard. We surface:
 
-  - jobs_active        — number of active jobs in the aggregated feed
+  - jobs_active        — number of publicly listed active jobs
   - avg_skills_matched — heuristic average of matched-skill count per user
   - hours_saved_total  — coarse estimate of applicant time saved
 
@@ -51,8 +51,17 @@ def get_public_stats(supabase=Depends(get_supabase)) -> dict:
             supabase.table("jobs")
             .select("id", count="exact")
             .eq("is_active", True)
+            .eq("is_review_required", False)
+            .or_(
+                "apply_url.not.is.null,"
+                "apply_email.not.is.null,"
+                "contact_phone.not.is.null,"
+                "admin_published.eq.true"
+            )
             .execute()
         )
+        # Same "publicly listed" filter as admin jobs_active_public, so the
+        # home tile agrees with the count visitors see on /jobs.
         jobs_active = jobs_resp.count or len(jobs_resp.data or [])
     except Exception:
         # Defensive: a Supabase outage shouldn't 500 the home page; the
