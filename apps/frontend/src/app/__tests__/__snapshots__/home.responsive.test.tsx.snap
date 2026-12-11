@@ -55,7 +55,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               class="mt-6 text-base sm:text-lg leading-relaxed max-w-[560px]"
               style="color: var(--ink-2);"
             >
-              Built on the country's largest aggregated jobs feed, with tailored CVs and WhatsApp delivery. Every job gets a
+              Jobs from across Zambia's job boards and employer sites in one feed, with tailored CVs and WhatsApp delivery. Every job gets a
                
               <strong
                 style="color: var(--ink);"
@@ -686,13 +686,13 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               class="eyebrow mt-3"
               style="color: var(--ink-2);"
             >
-              Jobs aggregated
+              Open jobs right now
             </div>
             <div
               class="text-xs mt-1.5"
               style="color: var(--muted);"
             >
-              Live across every active Zambian board
+              Updated live from Zambian job boards and employers
             </div>
           </div>
           <div
@@ -1660,7 +1660,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               class="text-sm leading-relaxed m-0"
               style="color: var(--ink-2);"
             >
-              3 matches/mo (7 welcome bonus first 1 months) + WhatsApp alerts
+              3 matches/mo (7 in your first month) + WhatsApp alerts
             </p>
             <div
               class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium"
@@ -3622,7 +3622,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               class="mt-6 text-base sm:text-lg leading-relaxed max-w-[560px]"
               style="color: var(--ink-2);"
             >
-              Built on the country's largest aggregated jobs feed, with tailored CVs and WhatsApp delivery. Every job gets a
+              Jobs from across Zambia's job boards and employer sites in one feed, with tailored CVs and WhatsApp delivery. Every job gets a
                
               <strong
                 style="color: var(--ink);"
@@ -4253,13 +4253,13 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               class="eyebrow mt-3"
               style="color: var(--ink-2);"
             >
-              Jobs aggregated
+              Open jobs right now
             </div>
             <div
               class="text-xs mt-1.5"
               style="color: var(--muted);"
             >
-              Live across every active Zambian board
+              Updated live from Zambian job boards and employers
             </div>
           </div>
           <div
@@ -5227,7 +5227,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               class="text-sm leading-relaxed m-0"
               style="color: var(--ink-2);"
             >
-              3 matches/mo (7 welcome bonus first 1 months) + WhatsApp alerts
+              3 matches/mo (7 in your first month) + WhatsApp alerts
             </p>
             <div
               class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium"

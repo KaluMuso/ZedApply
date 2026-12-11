@@ -189,8 +189,8 @@ export default function HomePageClient({
                 className="mt-6 text-base sm:text-lg leading-relaxed max-w-[560px]"
                 style={{ color: "var(--ink-2)" }}
               >
-                Built on the country&apos;s largest aggregated jobs feed, with
-                tailored CVs and WhatsApp delivery. Every job gets a{" "}
+                Jobs from across Zambia&apos;s job boards and employer sites in
+                one feed, with tailored CVs and WhatsApp delivery. Every job gets a{" "}
                 <strong style={{ color: "var(--ink)" }}>0–100 score</strong>{" "}
                 from your CV — skill overlap, career fit, and local signals,
                 all explained.
@@ -237,8 +237,8 @@ export default function HomePageClient({
               loaded={statsLoaded}
               value={stats?.jobs_active}
               suffix="+"
-              label="Jobs aggregated"
-              hint="Live across every active Zambian board"
+              label="Open jobs right now"
+              hint="Updated live from Zambian job boards and employers"
               fallback="500+"
             />
             <SocialProofCard

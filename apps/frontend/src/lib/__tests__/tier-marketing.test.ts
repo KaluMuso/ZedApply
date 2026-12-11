@@ -20,7 +20,7 @@ describe("tier-marketing", () => {
     expect(freeTierMatchesFeatureLine()).toContain("3 job matches");
     expect(freeTierMatchesFeatureLine()).toContain("7");
     expect(freeTierMatchesBlurb()).toContain("3 matches");
-    expect(tierMatchesFaqAnswer()).toContain("3 per month");
+    expect(tierMatchesFaqAnswer()).toContain("3 a month");
   });
 
   it("starter does not claim tailored CVs (professional+ only)", () => {

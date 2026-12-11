@@ -30,6 +30,8 @@ import {
 import type { LencoPayOptions } from "@/types/lenco-pay";
 import {
   buildTierComparisonFeatures,
+  firstMonthBannerLine,
+  freeTierMatchesFeatureLine,
   TIER_MARKETING_FEATURES,
   tierMatchesFaqAnswer,
   type TierComparisonFeature,
@@ -123,7 +125,9 @@ function applyTierConfig(base: Plan[], config: TierConfigRow[], period: 30 | 365
     const matchLine =
       row.matches_limit >= UNLIMITED_MATCHES
         ? "Unlimited job matches"
-        : `${formatMatchesLimit(row.matches_limit)} job matches per month`;
+        : plan.tier === "free"
+          ? freeTierMatchesFeatureLine()
+          : `${formatMatchesLimit(row.matches_limit)} job matches per month`;
     const features = plan.features.map((f, i) =>
       i === 0 && /matches/i.test(f) ? matchLine : f,
     );
@@ -415,7 +419,7 @@ export default function PricingPage() {
             }}
             role="status"
           >
-            First month: 50% off for paid tiers, 7 free matches/month for Free
+            {firstMonthBannerLine()}
           </div>
         ) : (
           <div
