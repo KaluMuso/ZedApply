@@ -9,14 +9,23 @@ export const FREE_TIER_MATCHES_DEFAULT = 3;
 export const FREE_TIER_WELCOME_MATCHES = 7;
 export const FREE_TIER_WELCOME_MONTHS = 1;
 
+/** "month" or "N months" so copy never reads "first 1 months". */
+const FIRST_PERIOD =
+  FREE_TIER_WELCOME_MONTHS === 1 ? "month" : `${FREE_TIER_WELCOME_MONTHS} months`;
+
+/** Pricing banner: single source for the first-month offer line. */
+export function firstMonthBannerLine(): string {
+  return `First month: 50% off paid plans. Free plan: ${FREE_TIER_WELCOME_MATCHES} matches in your first ${FIRST_PERIOD}, then ${FREE_TIER_MATCHES_DEFAULT} a month.`;
+}
+
 /** Full feature bullet for pricing cards */
 export function freeTierMatchesFeatureLine(): string {
-  return `${FREE_TIER_MATCHES_DEFAULT} job matches per month (${FREE_TIER_WELCOME_MATCHES}/mo welcome bonus for your first ${FREE_TIER_WELCOME_MONTHS} months)`;
+  return `${FREE_TIER_MATCHES_DEFAULT} job matches per month (${FREE_TIER_WELCOME_MATCHES} in your first ${FIRST_PERIOD})`;
 }
 
 /** Short homepage / plan blurb */
 export function freeTierMatchesBlurb(): string {
-  return `${FREE_TIER_MATCHES_DEFAULT} matches/mo (${FREE_TIER_WELCOME_MATCHES} welcome bonus first ${FREE_TIER_WELCOME_MONTHS} months)`;
+  return `${FREE_TIER_MATCHES_DEFAULT} matches/mo (${FREE_TIER_WELCOME_MATCHES} in your first ${FIRST_PERIOD})`;
 }
 
 /** Comparison table cell */
@@ -26,7 +35,7 @@ export function freeTierComparisonMatches(): string {
 
 /** FAQ answer fragment */
 export function freeTierFaqMatchExplanation(): string {
-  return `Free includes ${FREE_TIER_WELCOME_MATCHES} matches per month for your first ${FREE_TIER_WELCOME_MONTHS} months, then ${FREE_TIER_MATCHES_DEFAULT} per month.`;
+  return `Free gives you ${FREE_TIER_WELCOME_MATCHES} matches in your first ${FIRST_PERIOD}, then ${FREE_TIER_MATCHES_DEFAULT} a month after that.`;
 }
 
 /** General “what is a match” FAQ can reference free limits */

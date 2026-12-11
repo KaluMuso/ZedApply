@@ -13,7 +13,7 @@ export const SITE_DEFAULT_DESCRIPTION =
   "Find your next role in Zambia. AI-powered matching against your CV, WhatsApp digests, and zero spam. Free to start.";
 
 export const SITE_OG_DESCRIPTION =
-  "Built on the country's largest aggregated jobs feed. Tailored CVs and WhatsApp delivery.";
+  "Zambian jobs from many sources in one feed, scored against your CV. Tailored CVs and WhatsApp delivery.";
 
 const SITE_KEYWORDS = [
   "jobs Zambia",

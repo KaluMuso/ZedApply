@@ -55,7 +55,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               class="mt-6 text-base sm:text-lg leading-relaxed max-w-[560px]"
               style="color: var(--ink-2);"
             >
-              Built on the country's largest aggregated jobs feed, with tailored CVs and WhatsApp delivery. Every job gets a
+              Jobs from across Zambia's job boards and employer sites in one feed, with tailored CVs and WhatsApp delivery. Every job gets a
                
               <strong
                 style="color: var(--ink);"
@@ -117,7 +117,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                 />
               </svg>
               <span>
-                WhatsApp OTP. No email. No password.
+                Sign in with a 6-digit code by WhatsApp or email. No password.
               </span>
             </div>
           </div>
@@ -304,7 +304,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                             >
                                
                               · 
-                              ZANACO
+                              Example Bank
                             </span>
                           </p>
                           <p
@@ -376,7 +376,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                             >
                                
                               · 
-                              MTN
+                              Example Telecom
                             </span>
                           </p>
                           <p
@@ -406,7 +406,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               style="rotate: 2deg;"
             >
               <div
-                aria-label="Apply channels detected for ZANACO Senior Accountant"
+                aria-label="Apply channels detected for Example Bank Senior Accountant (sample)"
                 class="w-full max-w-[300px] rounded-md border border-border bg-card p-4 shadow-xl sm:max-w-[320px]"
                 role="img"
               >
@@ -444,7 +444,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                 <p
                   class="mt-2 font-display text-sm text-foreground"
                 >
-                  ZANACO · Senior Accountant
+                  Example Bank · Senior Accountant
                 </p>
                 <ul
                   class="mt-3 flex flex-col gap-2.5"
@@ -491,7 +491,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                       <p
                         class="mt-1 truncate pl-5 text-[12px] text-muted-foreground"
                       >
-                        careers@zanaco.co.zm
+                        careers@example.com
                       </p>
                     </div>
                     <svg
@@ -550,7 +550,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                       <p
                         class="mt-1 truncate pl-5 text-[12px] text-muted-foreground"
                       >
-                        +260 211 221 222
+                        +260 97X XXX XXX
                       </p>
                     </div>
                     <svg
@@ -617,7 +617,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                       <p
                         class="mt-1 truncate pl-5 text-[12px] text-muted-foreground"
                       >
-                        zanaco.co.zm/careers
+                        example.com/careers
                       </p>
                     </div>
                     <svg
@@ -644,6 +644,11 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                 </ul>
               </div>
             </div>
+            <p
+              class="absolute -bottom-6 left-0 right-0 text-center text-[11px] text-muted-foreground sm:-bottom-8"
+            >
+              Example only. Sample employers and details.
+            </p>
           </div>
         </div>
       </div>
@@ -681,13 +686,13 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               class="eyebrow mt-3"
               style="color: var(--ink-2);"
             >
-              Jobs aggregated
+              Open jobs right now
             </div>
             <div
               class="text-xs mt-1.5"
               style="color: var(--muted);"
             >
-              Live across every active Zambian board
+              Updated live from Zambian job boards and employers
             </div>
           </div>
           <div
@@ -1382,7 +1387,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                   <div
                     class="mt-0.5 text-[13px] text-muted-foreground"
                   >
-                    ZANACO · Lusaka
+                    Example Bank · Lusaka
                   </div>
                 </div>
                 <div
@@ -1562,7 +1567,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
                 <p
                   class="m-0 text-[13px] leading-relaxed"
                 >
-                  Your CV shows strong overlap with Excel and IFRS. Your audit and reconciliation experience matches the existing Senior Audit & Madison experience window the hiring manager… Lusaka matches your profile. Closing 92% — refreshed 2h ago.
+                  Your CV shows strong overlap with Excel and IFRS. Your four years of audit and reconciliation work fit the 3–5 years the employer asks for. You're based in Lusaka, where the role is. Score 92 · refreshed 2h ago.
                 </p>
               </div>
             </div>
@@ -1655,7 +1660,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
               class="text-sm leading-relaxed m-0"
               style="color: var(--ink-2);"
             >
-              3 matches/mo (7 welcome bonus first 1 months) + WhatsApp alerts
+              3 matches/mo (7 in your first month) + WhatsApp alerts
             </p>
             <div
               class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium"
@@ -1902,7 +1907,7 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
           </p>
         </div>
         <ul
-          class="grid gap-4 sm:grid-cols-3 mb-12"
+          class="grid gap-4 sm:grid-cols-3 mb-10"
         >
           <li
             class="rounded-md border border-border bg-card text-foreground shadow-soft p-5 sm:p-6"
@@ -1992,118 +1997,6 @@ exports[`HomePage responsive layout > matches 380px mobile snapshot 1`] = `
             </p>
           </li>
         </ul>
-        <div
-          aria-label="Organizations using ZedApply"
-          class="rounded-md border border-border bg-card text-foreground shadow-soft p-6 sm:p-8 mb-10"
-        >
-          <p
-            class="type-section-title text-center mb-4"
-          >
-            Trusted by teams across Zambia
-          </p>
-          <div
-            class="flex flex-wrap justify-center gap-3"
-          >
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                NGO partners
-              </span>
-            </span>
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                Zambian employers
-              </span>
-            </span>
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                Job boards
-              </span>
-            </span>
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                Career centres
-              </span>
-            </span>
-          </div>
-          <p
-            class="text-center text-xs mt-4"
-            style="color: var(--muted);"
-          >
-            Replace with verified customer logos when available.
-          </p>
-        </div>
-        <div
-          class="grid gap-4 md:grid-cols-2"
-        >
-          <blockquote
-            class="rounded-md border border-border bg-card text-foreground shadow-soft p-5 sm:p-6"
-            style="border-left: 3px solid var(--copper-500);"
-          >
-            <p
-              class="type-body italic"
-              style="color: var(--ink-2);"
-            >
-              “
-              I stopped scrolling five job sites. ZedApply surfaces roles that actually fit my CV.
-              ”
-            </p>
-            <footer
-              class="mt-4 type-caption"
-            >
-              <strong
-                style="color: var(--ink);"
-              >
-                Early user · Lusaka
-              </strong>
-              <span>
-                 · 
-                Finance professional
-              </span>
-            </footer>
-          </blockquote>
-          <blockquote
-            class="rounded-md border border-border bg-card text-foreground shadow-soft p-5 sm:p-6"
-            style="border-left: 3px solid var(--copper-500);"
-          >
-            <p
-              class="type-body italic"
-              style="color: var(--ink-2);"
-            >
-              “
-              The WhatsApp digest means I never miss a closing date. Worth upgrading for tailored CVs.
-              ”
-            </p>
-            <footer
-              class="mt-4 type-caption"
-            >
-              <strong
-                style="color: var(--ink);"
-              >
-                Early user · Kitwe
-              </strong>
-              <span>
-                 · 
-                Engineering graduate
-              </span>
-            </footer>
-          </blockquote>
-        </div>
         <div
           class="mt-10 text-center"
         >
@@ -3729,7 +3622,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               class="mt-6 text-base sm:text-lg leading-relaxed max-w-[560px]"
               style="color: var(--ink-2);"
             >
-              Built on the country's largest aggregated jobs feed, with tailored CVs and WhatsApp delivery. Every job gets a
+              Jobs from across Zambia's job boards and employer sites in one feed, with tailored CVs and WhatsApp delivery. Every job gets a
                
               <strong
                 style="color: var(--ink);"
@@ -3791,7 +3684,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                 />
               </svg>
               <span>
-                WhatsApp OTP. No email. No password.
+                Sign in with a 6-digit code by WhatsApp or email. No password.
               </span>
             </div>
           </div>
@@ -3978,7 +3871,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                             >
                                
                               · 
-                              ZANACO
+                              Example Bank
                             </span>
                           </p>
                           <p
@@ -4050,7 +3943,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                             >
                                
                               · 
-                              MTN
+                              Example Telecom
                             </span>
                           </p>
                           <p
@@ -4080,7 +3973,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               style="rotate: 2deg;"
             >
               <div
-                aria-label="Apply channels detected for ZANACO Senior Accountant"
+                aria-label="Apply channels detected for Example Bank Senior Accountant (sample)"
                 class="w-full max-w-[300px] rounded-md border border-border bg-card p-4 shadow-xl sm:max-w-[320px]"
                 role="img"
               >
@@ -4118,7 +4011,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                 <p
                   class="mt-2 font-display text-sm text-foreground"
                 >
-                  ZANACO · Senior Accountant
+                  Example Bank · Senior Accountant
                 </p>
                 <ul
                   class="mt-3 flex flex-col gap-2.5"
@@ -4165,7 +4058,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                       <p
                         class="mt-1 truncate pl-5 text-[12px] text-muted-foreground"
                       >
-                        careers@zanaco.co.zm
+                        careers@example.com
                       </p>
                     </div>
                     <svg
@@ -4224,7 +4117,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                       <p
                         class="mt-1 truncate pl-5 text-[12px] text-muted-foreground"
                       >
-                        +260 211 221 222
+                        +260 97X XXX XXX
                       </p>
                     </div>
                     <svg
@@ -4291,7 +4184,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                       <p
                         class="mt-1 truncate pl-5 text-[12px] text-muted-foreground"
                       >
-                        zanaco.co.zm/careers
+                        example.com/careers
                       </p>
                     </div>
                     <svg
@@ -4318,6 +4211,11 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                 </ul>
               </div>
             </div>
+            <p
+              class="absolute -bottom-6 left-0 right-0 text-center text-[11px] text-muted-foreground sm:-bottom-8"
+            >
+              Example only. Sample employers and details.
+            </p>
           </div>
         </div>
       </div>
@@ -4355,13 +4253,13 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               class="eyebrow mt-3"
               style="color: var(--ink-2);"
             >
-              Jobs aggregated
+              Open jobs right now
             </div>
             <div
               class="text-xs mt-1.5"
               style="color: var(--muted);"
             >
-              Live across every active Zambian board
+              Updated live from Zambian job boards and employers
             </div>
           </div>
           <div
@@ -5056,7 +4954,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                   <div
                     class="mt-0.5 text-[13px] text-muted-foreground"
                   >
-                    ZANACO · Lusaka
+                    Example Bank · Lusaka
                   </div>
                 </div>
                 <div
@@ -5236,7 +5134,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
                 <p
                   class="m-0 text-[13px] leading-relaxed"
                 >
-                  Your CV shows strong overlap with Excel and IFRS. Your audit and reconciliation experience matches the existing Senior Audit & Madison experience window the hiring manager… Lusaka matches your profile. Closing 92% — refreshed 2h ago.
+                  Your CV shows strong overlap with Excel and IFRS. Your four years of audit and reconciliation work fit the 3–5 years the employer asks for. You're based in Lusaka, where the role is. Score 92 · refreshed 2h ago.
                 </p>
               </div>
             </div>
@@ -5329,7 +5227,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
               class="text-sm leading-relaxed m-0"
               style="color: var(--ink-2);"
             >
-              3 matches/mo (7 welcome bonus first 1 months) + WhatsApp alerts
+              3 matches/mo (7 in your first month) + WhatsApp alerts
             </p>
             <div
               class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium"
@@ -5576,7 +5474,7 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
           </p>
         </div>
         <ul
-          class="grid gap-4 sm:grid-cols-3 mb-12"
+          class="grid gap-4 sm:grid-cols-3 mb-10"
         >
           <li
             class="rounded-md border border-border bg-card text-foreground shadow-soft p-5 sm:p-6"
@@ -5666,118 +5564,6 @@ exports[`HomePage responsive layout > matches 1024px desktop snapshot 1`] = `
             </p>
           </li>
         </ul>
-        <div
-          aria-label="Organizations using ZedApply"
-          class="rounded-md border border-border bg-card text-foreground shadow-soft p-6 sm:p-8 mb-10"
-        >
-          <p
-            class="type-section-title text-center mb-4"
-          >
-            Trusted by teams across Zambia
-          </p>
-          <div
-            class="flex flex-wrap justify-center gap-3"
-          >
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                NGO partners
-              </span>
-            </span>
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                Zambian employers
-              </span>
-            </span>
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                Job boards
-              </span>
-            </span>
-            <span
-              class="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30"
-            >
-              <span
-                class="text-xs font-medium text-muted-foreground"
-              >
-                Career centres
-              </span>
-            </span>
-          </div>
-          <p
-            class="text-center text-xs mt-4"
-            style="color: var(--muted);"
-          >
-            Replace with verified customer logos when available.
-          </p>
-        </div>
-        <div
-          class="grid gap-4 md:grid-cols-2"
-        >
-          <blockquote
-            class="rounded-md border border-border bg-card text-foreground shadow-soft p-5 sm:p-6"
-            style="border-left: 3px solid var(--copper-500);"
-          >
-            <p
-              class="type-body italic"
-              style="color: var(--ink-2);"
-            >
-              “
-              I stopped scrolling five job sites. ZedApply surfaces roles that actually fit my CV.
-              ”
-            </p>
-            <footer
-              class="mt-4 type-caption"
-            >
-              <strong
-                style="color: var(--ink);"
-              >
-                Early user · Lusaka
-              </strong>
-              <span>
-                 · 
-                Finance professional
-              </span>
-            </footer>
-          </blockquote>
-          <blockquote
-            class="rounded-md border border-border bg-card text-foreground shadow-soft p-5 sm:p-6"
-            style="border-left: 3px solid var(--copper-500);"
-          >
-            <p
-              class="type-body italic"
-              style="color: var(--ink-2);"
-            >
-              “
-              The WhatsApp digest means I never miss a closing date. Worth upgrading for tailored CVs.
-              ”
-            </p>
-            <footer
-              class="mt-4 type-caption"
-            >
-              <strong
-                style="color: var(--ink);"
-              >
-                Early user · Kitwe
-              </strong>
-              <span>
-                 · 
-                Engineering graduate
-              </span>
-            </footer>
-          </blockquote>
-        </div>
         <div
           class="mt-10 text-center"
         >

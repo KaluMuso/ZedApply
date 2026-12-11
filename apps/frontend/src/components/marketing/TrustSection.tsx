@@ -21,28 +21,6 @@ const TRUST_ITEMS = [
   },
 ] as const;
 
-const PLACEHOLDER_LOGOS = [
-  "NGO partners",
-  "Zambian employers",
-  "Job boards",
-  "Career centres",
-] as const;
-
-const TESTIMONIALS = [
-  {
-    quote:
-      "I stopped scrolling five job sites. ZedApply surfaces roles that actually fit my CV.",
-    name: "Early user · Lusaka",
-    role: "Finance professional",
-  },
-  {
-    quote:
-      "The WhatsApp digest means I never miss a closing date. Worth upgrading for tailored CVs.",
-    name: "Early user · Kitwe",
-    role: "Engineering graduate",
-  },
-] as const;
-
 /** Optional verified logo — pass `src` only for assets you are licensed to display. */
 export type TrustLogo = {
   name: string;
@@ -55,14 +33,10 @@ export function TrustSection({
   logos,
 }: {
   className?: string;
-  /** Real logo URLs when marketing provides them; otherwise category placeholders */
+  /** Real, licensed logo URLs. The "Trusted by" card renders only when at least one has a src. */
   logos?: TrustLogo[];
 }) {
-  const logoItems: TrustLogo[] =
-    logos ??
-    PLACEHOLDER_LOGOS.map((name) => ({
-      name,
-    }));
+  const logoItems: TrustLogo[] = (logos ?? []).filter((l) => l.src);
 
   return (
     <section className={cn("py-12 sm:py-16 md:py-20", className)} aria-labelledby="trust-heading">
@@ -81,7 +55,7 @@ export function TrustSection({
           </p>
         </div>
 
-        <ul className="grid gap-4 sm:grid-cols-3 mb-12">
+        <ul className="grid gap-4 sm:grid-cols-3 mb-10">
           {TRUST_ITEMS.map((item) => (
             <li key={item.title} className={cn(surfaceCardClass, "p-5 sm:p-6")}>
               <Icon name={item.icon} size={22} className="text-primary mb-3" />
@@ -91,73 +65,52 @@ export function TrustSection({
           ))}
         </ul>
 
-        <div
-          className={cn(surfaceCardClass, "p-6 sm:p-8 mb-10")}
-          aria-label="Organizations using ZedApply"
-        >
-          <p className="type-section-title text-center mb-4">Trusted by teams across Zambia</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            {logoItems.map((logo) => {
-              const inner = logo.src ? (
-                // eslint-disable-next-line @next/next/no-img-element -- marketing URLs vary by deploy
-                <img
-                  src={logo.src}
-                  alt={logo.name}
-                  width={120}
-                  height={40}
-                  className="h-8 w-auto object-contain"
-                  loading="lazy"
-                  decoding="async"
-                />
-              ) : (
-                <span className="text-xs font-medium text-muted-foreground">{logo.name}</span>
-              );
-              const className =
-                "inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30";
-              if (logo.href && logo.src) {
-                return (
-                  <a
-                    key={logo.name}
-                    href={logo.href}
-                    className={className}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    {inner}
-                  </a>
+        {logoItems.length > 0 ? (
+          <div
+            className={cn(surfaceCardClass, "p-6 sm:p-8 mb-10")}
+            aria-label="Organizations using ZedApply"
+          >
+            <p className="type-section-title text-center mb-4">Trusted by teams across Zambia</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {logoItems.map((logo) => {
+                const inner = logo.src ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- marketing URLs vary by deploy
+                  <img
+                    src={logo.src}
+                    alt={logo.name}
+                    width={120}
+                    height={40}
+                    className="h-8 w-auto object-contain"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <span className="text-xs font-medium text-muted-foreground">{logo.name}</span>
                 );
-              }
-              return (
-                <span key={logo.name} className={className}>
-                  {inner}
-                </span>
-              );
-            })}
+                const className =
+                  "inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 bg-muted/30";
+                if (logo.href && logo.src) {
+                  return (
+                    <a
+                      key={logo.name}
+                      href={logo.href}
+                      className={className}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {inner}
+                    </a>
+                  );
+                }
+                return (
+                  <span key={logo.name} className={className}>
+                    {inner}
+                  </span>
+                );
+              })}
+            </div>
           </div>
-          {!logos?.some((l) => l.src) ? (
-            <p className="text-center text-xs mt-4" style={{ color: "var(--muted)" }}>
-              Replace with verified customer logos when available.
-            </p>
-          ) : null}
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {TESTIMONIALS.map((t) => (
-            <blockquote
-              key={t.name}
-              className={cn(surfaceCardClass, "p-5 sm:p-6")}
-              style={{ borderLeft: "3px solid var(--copper-500)" }}
-            >
-              <p className="type-body italic" style={{ color: "var(--ink-2)" }}>
-                &ldquo;{t.quote}&rdquo;
-              </p>
-              <footer className="mt-4 type-caption">
-                <strong style={{ color: "var(--ink)" }}>{t.name}</strong>
-                <span> · {t.role}</span>
-              </footer>
-            </blockquote>
-          ))}
-        </div>
+        ) : null}
 
         <div className="mt-10 text-center">
           <Link

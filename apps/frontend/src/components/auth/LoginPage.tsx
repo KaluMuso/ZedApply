@@ -54,8 +54,8 @@ export function LoginPage({
         Enter your number
       </h2>
       <p className="text-sm mb-4 sm:mb-6 leading-relaxed" style={{ color: "var(--muted)" }}>
-        We&apos;ll send a 6-digit code by email or WhatsApp. Your email receives daily match
-        digests.
+        We&apos;ll send a 6-digit code to your WhatsApp or email. Your daily matches go to
+        WhatsApp and your inbox.
       </p>
       <p
         className="mb-6 sm:mb-8 flex items-center gap-2 text-xs"

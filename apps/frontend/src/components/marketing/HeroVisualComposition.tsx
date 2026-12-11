@@ -34,6 +34,10 @@ export function HeroVisualComposition() {
       >
         <ApplyChannelsDetectedCard />
       </FloatingCard>
+
+      <p className="absolute -bottom-6 left-0 right-0 text-center text-[11px] text-muted-foreground sm:-bottom-8">
+        Example only. Sample employers and details.
+      </p>
     </div>
   );
 }

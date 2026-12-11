@@ -25,7 +25,7 @@ export const DEFAULT_DRAFT: TailoredCvDraft = {
   experience: [
     {
       title: "Senior Accountant",
-      company: "ZANACO",
+      company: "Example Bank",
       location: "Lusaka",
       startDate: "Jan 2019",
       endDate: "Present",

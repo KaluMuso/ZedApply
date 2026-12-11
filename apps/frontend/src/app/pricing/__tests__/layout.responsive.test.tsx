@@ -154,7 +154,7 @@ describe("PricingPage Monthly/Yearly toggle", () => {
 
     // Monthly tab default: 50%-off banner is visible.
     expect(
-      await findByText(/first month: 50% off for paid tiers/i),
+      await findByText(/first month: 50% off paid plans/i),
     ).toBeTruthy();
 
     // Click Yearly. The 50%-off banner must disappear (PR #306 skips the
@@ -163,7 +163,7 @@ describe("PricingPage Monthly/Yearly toggle", () => {
     // plan). The toggle is admin-gated, so await it before clicking.
     await user.click(await findByRole("button", { name: /yearly/i }));
 
-    expect(queryByText(/first month: 50% off for paid tiers/i)).toBeNull();
+    expect(queryByText(/first month: 50% off paid plans/i)).toBeNull();
     expect(
       await findByText(/pay annually and save 30%/i),
     ).toBeTruthy();
@@ -188,7 +188,7 @@ describe("PricingPage Monthly/Yearly toggle", () => {
     const { findByText, queryByRole } = renderWithProviders(<PricingPage />);
     // The monthly banner still renders (it is not gated by the flag).
     expect(
-      await findByText(/first month: 50% off for paid tiers/i),
+      await findByText(/first month: 50% off paid plans/i),
     ).toBeTruthy();
     expect(queryByRole("button", { name: /yearly/i })).toBeNull();
     expect(queryByRole("button", { name: /^monthly$/i })).toBeNull();

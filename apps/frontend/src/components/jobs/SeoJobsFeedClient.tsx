@@ -110,7 +110,7 @@ export function SeoJobsFeedClient({
           ctaHref="/jobs"
         />
       ) : (
-        <div className="space-y-3 mb-8">
+        <div className="space-y-3 mb-8 pb-24 md:pb-0">
           {jobsList.map((job) => (
             <JobCard
               key={job.id}

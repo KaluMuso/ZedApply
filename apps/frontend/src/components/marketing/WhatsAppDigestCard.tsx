@@ -6,14 +6,14 @@ import { cn } from "@/lib/utils";
 const matches = [
   {
     title: "Senior Accountant",
-    company: "ZANACO",
+    company: "Example Bank",
     score: 92,
     meta: "Lusaka · K28–35K · Closes in 5d",
     pill: "bg-emerald-600/90 text-white",
   },
   {
     title: "Frontend Engineer",
-    company: "MTN",
+    company: "Example Telecom",
     score: 88,
     meta: "Lusaka · K32–42K · Hybrid",
     pill: "bg-amber-500/90 text-white",

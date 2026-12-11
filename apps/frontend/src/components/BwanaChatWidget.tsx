@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { MessageCircle, Send, X } from "lucide-react";
 
 import { ApiError, bwana, type BwanaPublicConfig } from "@/lib/api";
@@ -39,6 +40,7 @@ function sourceBadgeLabel(source: BwanaMessageSource): string {
 }
 
 export function BwanaChatWidget({ userName }: BwanaChatWidgetProps) {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [publicConfig, setPublicConfig] = useState<BwanaPublicConfig | null>(
@@ -117,9 +119,12 @@ export function BwanaChatWidget({ userName }: BwanaChatWidgetProps) {
 
   const showIntro = messages.length === 0;
 
+  // The 56px button would cover the phone field on sign-in; that page has its own help text.
+  if (pathname?.startsWith("/auth")) return null;
+
   return (
     <div
-      className="fixed right-4 z-50 flex flex-col items-end gap-3 md:right-6"
+      className="fixed right-3 z-50 flex flex-col items-end gap-3 md:right-6"
       style={{ bottom: "calc(var(--mobile-tabbar-offset, 0px) + 1rem)" }}
     >
       {isOpen ? (
@@ -238,7 +243,7 @@ export function BwanaChatWidget({ userName }: BwanaChatWidgetProps) {
         type="button"
         onClick={toggleOpen}
         className={cn(
-          "flex size-14 items-center justify-center rounded-full shadow-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E5C3A]",
+          "flex size-12 items-center md:size-14 justify-center rounded-full shadow-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E5C3A]",
           isOpen
             ? "bg-[#2a2a2a] text-white"
             : "bg-[#0E5C3A] text-white hover:bg-[#0b4a2f]",

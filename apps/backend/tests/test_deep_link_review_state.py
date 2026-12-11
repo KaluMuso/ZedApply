@@ -1,4 +1,5 @@
 """Deep-link enrichment must recompute review queue flags."""
+from datetime import date, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -21,7 +22,7 @@ async def test_enrich_job_row_clears_review_when_apply_and_deadline_present():
         "contact_phone": None,
         "source_url": "https://employer.example/jobs/1",
         "enrichment_attempted_at": None,
-        "closing_date": "2026-12-01",
+        "closing_date": (date.today() + timedelta(days=30)).isoformat(),
         "is_review_required": True,
         "review_reason": "no_apply_path",
     }

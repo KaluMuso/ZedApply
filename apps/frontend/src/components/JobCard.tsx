@@ -182,15 +182,16 @@ function SkillPill({ skill, matched }: { skill: string; matched: boolean }) {
   return (
     <Badge
       variant="outline"
+      title={skill}
       className={cn(
-        "text-xs font-normal",
+        "min-w-0 max-w-full text-xs font-normal",
         matched
           ? "border-green-500/30 bg-green-500/20 text-green-400"
           : "border-border/60 bg-muted/30 text-muted-foreground",
       )}
     >
       {matched && <Icon name="check" size={10} className="mr-0.5" />}
-      {skill}
+      <span className="truncate">{skill}</span>
     </Badge>
   );
 }
