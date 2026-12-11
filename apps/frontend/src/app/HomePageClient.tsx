@@ -210,7 +210,7 @@ export default function HomePageClient({
                 style={{ color: "var(--muted)" }}
               >
                 <Icon name="whatsapp" size={16} />
-                <span>WhatsApp OTP. No email. No password.</span>
+                <span>Sign in with a 6-digit code by WhatsApp or email. No password.</span>
               </div>
             </div>
 

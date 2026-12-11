@@ -110,7 +110,7 @@ export function ScoreBreakdownMockup() {
             Senior Accountant
           </div>
           <div className="mt-0.5 text-[13px] text-muted-foreground">
-            ZANACO · Lusaka
+            Example Bank · Lusaka
           </div>
         </div>
         <AnimatedScoreRing score={92} />
@@ -127,10 +127,10 @@ export function ScoreBreakdownMockup() {
           Explanation
         </p>
         <p className="m-0 text-[13px] leading-relaxed">
-          Your CV shows strong overlap with Excel and IFRS. Your audit and
-          reconciliation experience matches the existing Senior Audit &amp;
-          Madison experience window the hiring manager… Lusaka matches your
-          profile. Closing 92% — refreshed 2h ago.
+          Your CV shows strong overlap with Excel and IFRS. Your four years of
+          audit and reconciliation work fit the 3–5 years the employer asks
+          for. You&apos;re based in Lusaka, where the role is. Score 92 ·
+          refreshed 2h ago.
         </p>
       </div>
     </div>

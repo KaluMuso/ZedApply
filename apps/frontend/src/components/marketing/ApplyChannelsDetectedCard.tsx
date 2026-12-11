@@ -6,17 +6,17 @@ import { cn } from "@/lib/utils";
 const channels = [
   {
     label: "EMAIL",
-    value: "careers@zanaco.co.zm",
+    value: "careers@example.com",
     icon: Mail,
   },
   {
     label: "WHATSAPP",
-    value: "+260 211 221 222",
+    value: "+260 97X XXX XXX",
     icon: MessageCircle,
   },
   {
     label: "WEBSITE",
-    value: "zanaco.co.zm/careers",
+    value: "example.com/careers",
     icon: Globe,
   },
 ] as const;
@@ -30,7 +30,7 @@ export function ApplyChannelsDetectedCard({ className }: { className?: string })
         className
       )}
       role="img"
-      aria-label="Apply channels detected for ZANACO Senior Accountant"
+      aria-label="Apply channels detected for Example Bank Senior Accountant (sample)"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
         <span className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -42,7 +42,7 @@ export function ApplyChannelsDetectedCard({ className }: { className?: string })
         </span>
       </div>
       <p className="mt-2 font-display text-sm text-foreground">
-        ZANACO · Senior Accountant
+        Example Bank · Senior Accountant
       </p>
       <ul className="mt-3 flex flex-col gap-2.5">
         {channels.map(({ label, value, icon: Icon }) => (
