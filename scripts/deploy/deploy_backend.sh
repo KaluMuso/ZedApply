@@ -4,8 +4,10 @@
 # Usage:  scripts/deploy/deploy_backend.sh [TAG]      (default TAG: latest)
 #   e.g.  scripts/deploy/deploy_backend.sh sha-1a2b3c4
 #
+# The script rewrites the compose `image:` line to the tag it deploys, so the
+# compose file always names the running version.
 # Prerequisite (one time): the compose service uses
-#   image: ghcr.io/kalumuso/zedapply-backend:latest   (no `build:`)
+#   image: ghcr.io/kalumuso/zedapply-backend:<any tag>   (no `build:`)
 # See docs/DEPLOY_PIPELINE.md.
 #
 # Env overrides:
@@ -17,6 +19,7 @@
 #   HEALTH_TIMEOUT   (180)                              seconds to wait for healthy
 #   STATE_DIR        (~/.zedapply-deploy)               rollback state
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 TAG="${1:-latest}"
 COMPOSE_DIR="${COMPOSE_DIR:-$HOME/n8n-docker}"
@@ -27,6 +30,9 @@ IMAGE_REPO="${IMAGE_REPO:-ghcr.io/kalumuso/zedapply-backend}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"
 STATE_DIR="${STATE_DIR:-$HOME/.zedapply-deploy}"
 IMAGE="$IMAGE_REPO:$TAG"
+
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/_compose_pin.sh"
 
 log() { printf '[deploy] %s\n' "$*"; }
 die() { printf '[deploy] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -62,12 +68,20 @@ if ! docker run --rm --env-file "$ENV_FILE" --entrypoint python "$IMAGE" -c "imp
   die "smoke test failed; running container left untouched"
 fi
 
-# 4. Recreate. Compose reads image from the compose file (:latest). If a specific
-#    tag was requested, retag it locally as the compose image reference.
-COMPOSE_IMAGE="$(cd "$COMPOSE_DIR" && docker compose config --images "$SERVICE" 2>/dev/null | head -n1 || true)"
-if [ -n "$COMPOSE_IMAGE" ] && [ "$COMPOSE_IMAGE" != "$IMAGE" ]; then
-  log "compose uses $COMPOSE_IMAGE; tagging $IMAGE as that"
-  docker tag "$IMAGE" "$COMPOSE_IMAGE"
+# 4. Recreate. Name the new version in the compose file (image: ...:sha-xxxx) so the
+#    file always says what is running. If the compose file has no editable
+#    `image: IMAGE_REPO:tag` line, fall back to re-tagging under the compose ref.
+if [ "$TAG" = latest ]; then
+  log "WARNING: deploying :latest; pass an explicit sha-xxxxxxx tag so compose names the running version"
+fi
+if pin_compose_image "$IMAGE"; then
+  log "compose image set to $IMAGE (backup: docker-compose.yml.bak-deploy)"
+else
+  COMPOSE_IMAGE="$(cd "$COMPOSE_DIR" && docker compose config --images "$SERVICE" 2>/dev/null | head -n1 || true)"
+  if [ -n "$COMPOSE_IMAGE" ] && [ "$COMPOSE_IMAGE" != "$IMAGE" ]; then
+    log "WARNING: could not edit compose; tagging $IMAGE as $COMPOSE_IMAGE (compose will NOT name the running version)"
+    docker tag "$IMAGE" "$COMPOSE_IMAGE"
+  fi
 fi
 log "recreating $SERVICE"
 ( cd "$COMPOSE_DIR" && docker compose up -d --no-build --force-recreate "$SERVICE" )
@@ -103,7 +117,6 @@ if [ -z "$PREV_IMAGE_ID" ]; then
   die "unhealthy and no previous image to roll back to"
 fi
 log "rolling back to previous image"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if COMPOSE_DIR="$COMPOSE_DIR" SERVICE="$SERVICE" CONTAINER="$CONTAINER" IMAGE_REPO="$IMAGE_REPO" \
    HEALTH_TIMEOUT="$HEALTH_TIMEOUT" STATE_DIR="$STATE_DIR" "$SCRIPT_DIR/rollback_backend.sh"; then
   die "deploy of $IMAGE failed; rolled back to previous image (service is up)"

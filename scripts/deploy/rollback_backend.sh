@@ -17,6 +17,10 @@ IMAGE_REPO="${IMAGE_REPO:-ghcr.io/kalumuso/zedapply-backend}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"
 STATE_DIR="${STATE_DIR:-$HOME/.zedapply-deploy}"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/_compose_pin.sh"
+
 log() { printf '[rollback] %s\n' "$*"; }
 die() { printf '[rollback] ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -40,10 +44,22 @@ else
   fi
 fi
 
-COMPOSE_IMAGE="$(cd "$COMPOSE_DIR" && docker compose config --images "$SERVICE" 2>/dev/null | head -n1 || true)"
-[ -n "$COMPOSE_IMAGE" ] || die "could not read the image of service $SERVICE from $COMPOSE_DIR"
-log "using $TARGET as $COMPOSE_IMAGE"
-docker tag "$TARGET" "$COMPOSE_IMAGE"
+# Name the version we roll back to in the compose file when we know its tag.
+PIN_REF=""
+if [ $# -ge 1 ] && [ "${TARGET#"$IMAGE_REPO":}" != "$TARGET" ]; then
+  PIN_REF="$TARGET"
+elif [ -n "${PREV_REF:-}" ] && [ "${PREV_REF#"$IMAGE_REPO":}" != "$PREV_REF" ] \
+  && [ "$(docker image inspect -f '{{.Id}}' "$PREV_REF" 2>/dev/null)" = "${PREV_IMAGE_ID:-x}" ]; then
+  PIN_REF="$PREV_REF"   # tag still points at the previous build
+fi
+if [ -n "$PIN_REF" ] && pin_compose_image "$PIN_REF"; then
+  log "compose image set to $PIN_REF"
+else
+  COMPOSE_IMAGE="$(cd "$COMPOSE_DIR" && docker compose config --images "$SERVICE" 2>/dev/null | head -n1 || true)"
+  [ -n "$COMPOSE_IMAGE" ] || die "could not read the image of service $SERVICE from $COMPOSE_DIR"
+  log "WARNING: using $TARGET as $COMPOSE_IMAGE; compose will not name the running build (the previous tag no longer points at it)"
+  docker tag "$TARGET" "$COMPOSE_IMAGE"
+fi
 ( cd "$COMPOSE_DIR" && docker compose up -d --no-build --force-recreate "$SERVICE" )
 
 deadline=$((SECONDS + HEALTH_TIMEOUT))
